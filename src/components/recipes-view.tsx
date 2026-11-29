@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRecipe, useRecipes, useUpdateRecipe } from "@/api";
+import { AddIngredientsContainer } from "@/components/meals/add-ingredients-container";
+import { boardForRecipe } from "@/components/meals/meal-ingredient-extraction";
 import { RecipeCreateSheet } from "@/components/recipes/recipe-create-sheet";
 import { RecipeDetailView } from "@/components/recipes/recipe-detail-view";
 import { RecipeEditSheet } from "@/components/recipes/recipe-edit-sheet";
@@ -91,6 +93,7 @@ export function RecipesView() {
   const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false);
   const [isPacksSheetOpen, setIsPacksSheetOpen] = useState(false);
   const [isEditSheetOpen, setIsEditSheetOpen] = useState(false);
+  const [isAddToListOpen, setIsAddToListOpen] = useState(false);
   const [selectedRecipeId, setSelectedRecipeId] = useState<string | null>(null);
   const [searchValue, setSearchValue] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -102,6 +105,12 @@ export function RecipesView() {
   const recipes = data?.data ?? [];
   const searchQuery = normalizeValue(searchValue);
   const selectedRecipeData = selectedRecipe.data?.data ?? null;
+  // One board per recipe: the ingredients sheet resets its review whenever the
+  // board it gets changes, so a fresh object on every render would wipe picks.
+  const recipeBoard = useMemo(
+    () => (selectedRecipeData ? boardForRecipe(selectedRecipeData) : null),
+    [selectedRecipeData],
+  );
   const updateSelectedRecipe = useUpdateRecipe(selectedRecipeId ?? "none");
   const showDesktopLibraryFilters =
     !isMobile &&
@@ -237,8 +246,10 @@ export function RecipesView() {
                     source: { kind: "recipes-library" },
                   });
                 }}
+                onAddToList={() => setIsAddToListOpen(true)}
                 onBack={() => {
                   setIsEditSheetOpen(false);
+                  setIsAddToListOpen(false);
                   setSelectedRecipeId(null);
                 }}
                 onEdit={() => setIsEditSheetOpen(true)}
@@ -445,6 +456,13 @@ export function RecipesView() {
             recipe={selectedRecipeData}
             isOpen={isEditSheetOpen}
             onOpenChange={setIsEditSheetOpen}
+          />
+        ) : null}
+        {recipeBoard && isAddToListOpen ? (
+          <AddIngredientsContainer
+            isOpen={isAddToListOpen}
+            board={recipeBoard}
+            onOpenChange={setIsAddToListOpen}
           />
         ) : null}
       </div>

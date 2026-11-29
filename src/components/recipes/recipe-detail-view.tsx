@@ -1,4 +1,4 @@
-import { ArrowLeft, Heart, Pencil } from "lucide-react";
+import { ArrowLeft, Heart, Pencil, ShoppingCart } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,8 @@ interface RecipeDetailViewProps {
   isUpdatingFavorite?: boolean;
   onBack: () => void;
   onAddToMeals?: () => void;
+  /** Opens the grocery-list review for this recipe's ingredients. */
+  onAddToList?: () => void;
   onEdit?: () => void;
   onToggleFavorite?: () => void;
 }
@@ -35,6 +37,7 @@ export function RecipeDetailView({
   isUpdatingFavorite = false,
   onBack,
   onAddToMeals,
+  onAddToList,
   onEdit,
   onToggleFavorite,
 }: RecipeDetailViewProps) {
@@ -135,6 +138,12 @@ export function RecipeDetailView({
           {onAddToMeals ? (
             <Button type="button" variant="outline" onClick={onAddToMeals}>
               Add to Meals
+            </Button>
+          ) : null}
+          {onAddToList && recipe.ingredients.length > 0 ? (
+            <Button type="button" variant="outline" onClick={onAddToList}>
+              <ShoppingCart className="h-4 w-4" />
+              Add to grocery list
             </Button>
           ) : null}
           {onToggleFavorite ? (

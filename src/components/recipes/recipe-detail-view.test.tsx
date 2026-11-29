@@ -120,4 +120,34 @@ describe("RecipeDetailView", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText("No photo")).toBeInTheDocument();
   });
+
+  it("offers to add the ingredients to a grocery list", () => {
+    const onAddToList = vi.fn();
+    render(
+      <RecipeDetailView
+        recipe={testRecipeDetail}
+        onBack={vi.fn()}
+        onAddToList={onAddToList}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Add to grocery list" }),
+    );
+    expect(onAddToList).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no grocery list for a recipe without ingredients", () => {
+    render(
+      <RecipeDetailView
+        recipe={{ ...testRecipeDetail, ingredients: [] }}
+        onBack={vi.fn()}
+        onAddToList={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Add to grocery list" }),
+    ).not.toBeInTheDocument();
+  });
 });

@@ -1,3 +1,4 @@
+import { formatLocalDate, getWeekStartSunday } from "@/lib/time-utils";
 import type {
   BulkCreateListItemsRequest,
   MealBoard,
@@ -72,6 +73,47 @@ export interface ReviewModel {
 
 function isRecipeBacked(entry: MealSlotEntry): boolean {
   return entry.sourceType === "recipe" && entry.recipeId !== null;
+}
+
+/**
+ * One recipe as a board with a single planned dinner, so the add-ingredients
+ * review (picking rows, merging duplicates, choosing the grocery list) works for
+ * a recipe opened on its own, not only for a planned week.
+ */
+export function boardForRecipe(recipe: {
+  id: string;
+  title: string;
+  imageUrl: string | null;
+}): MealBoard {
+  const weekStartDate = formatLocalDate(getWeekStartSunday(new Date()));
+  return {
+    weekStartDate,
+    days: [
+      {
+        date: weekStartDate,
+        dayIndex: 0,
+        slots: [
+          {
+            id: null,
+            weekStartDate,
+            dayIndex: 0,
+            mealType: "dinner",
+            primary: {
+              id: `recipe-${recipe.id}`,
+              role: "primary",
+              sourceType: "recipe",
+              recipeId: recipe.id,
+              title: recipe.title,
+              imageUrl: recipe.imageUrl,
+              note: null,
+            },
+            extras: [],
+            note: null,
+          },
+        ],
+      },
+    ],
+  };
 }
 
 export function collectPlannedEntries(board: MealBoard): PlannedEntryRef[] {

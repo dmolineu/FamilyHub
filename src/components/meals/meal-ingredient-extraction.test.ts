@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { MealBoard, RecipeDetail } from "@/lib/types";
 import {
+  boardForRecipe,
   buildReviewModel,
+  collectPlannedEntries,
   distinctRecipeIds,
   hasRecipeBackedEntry,
   mergeDuplicateIngredients,
@@ -302,5 +304,19 @@ describe("mergeDuplicateIngredients", () => {
       ["1 onion", "2 cups rice"],
       ["8 tortillas"],
     ]);
+  });
+});
+
+describe("boardForRecipe", () => {
+  it("wraps one recipe as a one-meal board, so its ingredients can be reviewed alone", () => {
+    const board = boardForRecipe({
+      id: "recipe-9",
+      title: "Easy Chicken Stir Fry",
+      imageUrl: null,
+    });
+
+    expect(distinctRecipeIds(board)).toEqual(["recipe-9"]);
+    expect(hasRecipeBackedEntry(board)).toBe(true);
+    expect(collectPlannedEntries(board)).toHaveLength(1);
   });
 });
