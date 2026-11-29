@@ -272,3 +272,19 @@
   font-size: clamp(20px, 1.15vw, 30px);
 }
 
+/*
+ * A finger has to hit the wall's scrollbars. A USB touchscreen on a Mac acts as a
+ * mouse, so dragging the page selects text rather than scrolling, and the bar is the
+ * only way to scroll. 40px is 5x the standard 8px. Chrome and Safari only: Firefox
+ * has no pixel width for scrollbars. An element that sets scrollbar-width or
+ * scrollbar-color drops these rules in Chrome 121+.
+ */
+:root[data-display="wall"] ::-webkit-scrollbar {
+  width: 40px;
+  height: 40px;
+}
+
+:root[data-display="wall"] ::-webkit-scrollbar-thumb {
+  border-radius: 20px;
+}
+
