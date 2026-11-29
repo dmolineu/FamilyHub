@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { useFamilyMemberById, useSetMemberTheme, useThemePacks } from "@/api";
+import {
+  useFamilyMemberById,
+  useSetMemberNightTheme,
+  useSetMemberTheme,
+  useThemePacks,
+} from "@/api";
+import { Button } from "@/components/ui/button";
 import { memberThemeSelection, memberThemeValue } from "@/lib/member-theme";
 import {
   type AppliedPack,
@@ -34,6 +40,11 @@ export function MemberThemeSection({ memberId }: MemberThemeSectionProps) {
     effectiveSelection({ ...s, person: null }),
   );
   const setTheme = useSetMemberTheme();
+  const setNightTheme = useSetMemberNightTheme();
+  const [nightPending, setNightPending] = useState<string | null | undefined>(
+    undefined,
+  );
+  const [nightOpen, setNightOpen] = useState(false);
   // Shown checked while saving, so the tap answers at once.
   const [pending, setPending] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +74,31 @@ export function MemberThemeSection({ memberId }: MemberThemeSectionProps) {
 
   const isSelected = (selection: ThemeSelection) =>
     current?.kind === selection.kind && current.id === selection.id;
+
+  const nightTheme =
+    nightPending !== undefined ? nightPending : (member.nightTheme ?? null);
+  const nightCurrent =
+    nightTheme?.startsWith("pack:") && !packsQuery.data
+      ? undefined
+      : memberThemeSelection(nightTheme, packs);
+  const isNight = (selection: ThemeSelection) =>
+    nightCurrent?.kind === selection.kind && nightCurrent.id === selection.id;
+  const nightName = nightCurrent ? lookName(nightCurrent, packs) : null;
+  const showNight = nightOpen || nightTheme !== null;
+  const nightGroupName = `member-night-theme-${memberId}`;
+
+  const chooseNight = (selection: ThemeSelection | null) => {
+    const value = memberThemeValue(selection, packs);
+    setError(null);
+    setNightPending(value);
+    setNightTheme.mutate(
+      { id: memberId, theme: value },
+      {
+        onSettled: () => setNightPending(undefined),
+        onError: (failure) => setError(failure.message),
+      },
+    );
+  };
 
   return (
     <section className="space-y-3">
@@ -112,6 +148,70 @@ export function MemberThemeSection({ memberId }: MemberThemeSectionProps) {
           />
         ))}
       </div>
+      <div className="space-y-2 border-t border-border pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium text-foreground">
+            {nightName ? `Night look: ${nightName}` : "Night look: same as day"}
+          </p>
+          {!showNight && (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={!current}
+              onClick={() => setNightOpen(true)}
+            >
+              Change night look
+            </Button>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {current === null
+            ? `Pick a day look for ${member.name} first; the night look takes over from it after sunset.`
+            : `After sunset, ${member.name}'s screen switches to this look, and back at sunrise.`}
+        </p>
+        {showNight && current && (
+          <div
+            role="radiogroup"
+            aria-label={`${member.name}'s night look`}
+            className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+          >
+            <ThemeSwatchCard
+              groupName={nightGroupName}
+              name="Same as day"
+              description="No change after sunset"
+              dark={systemDark(current, packs)}
+              preview={systemPreview(current, packs, appliedPacks)}
+              selected={nightCurrent === null}
+              onSelect={() => chooseNight(null)}
+            />
+            {BUILT_IN_THEMES.map((look) => (
+              <ThemeSwatchCard
+                key={look.id}
+                groupName={nightGroupName}
+                name={look.name}
+                description={look.description}
+                dark={look.dark}
+                preview={look.preview}
+                selected={isNight({ kind: "builtin", id: look.id })}
+                onSelect={() => chooseNight({ kind: "builtin", id: look.id })}
+              />
+            ))}
+            {packs.map((pack) => (
+              <ThemeSwatchCard
+                key={pack.id}
+                groupName={nightGroupName}
+                name={pack.name}
+                description="Imported theme pack"
+                dark={pack.dark}
+                preview={packPreview(pack, appliedPacks[pack.id])}
+                selected={isNight({ kind: "pack", id: pack.id })}
+                onSelect={() => chooseNight({ kind: "pack", id: pack.id })}
+              />
+            ))}
+          </div>
+        )}
+      </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -119,6 +219,15 @@ export function MemberThemeSection({ memberId }: MemberThemeSectionProps) {
       )}
     </section>
   );
+}
+
+/** A look's display name: the built-in's name, or the pack's. */
+function lookName(
+  look: ThemeSelection,
+  packs: ReadonlyArray<ThemePackSummary>,
+): string {
+  if (look.kind === "builtin") return getBuiltInTheme(look.id).name;
+  return packs.find((pack) => pack.id === look.id)?.name ?? "a theme pack";
 }
 
 function systemDark(

@@ -88,6 +88,36 @@ describe("useShowMemberTheme", () => {
   });
 });
 
+describe("useShowMemberTheme with a night look", () => {
+  it("brings the member's night look along with their day look", async () => {
+    const ELLA: FamilyMember = {
+      id: "ella",
+      name: "Ella",
+      color: "purple",
+      theme: "builtin:sunrise",
+      nightTheme: "pack:Jeep (desert)",
+    };
+    seedFamilyStore({ members: [MOM, MAYA, ZEV, ELLA] });
+    render(<Harness />);
+    await act(() => show(ELLA));
+
+    await waitFor(() =>
+      expect(useThemeStore.getState().person?.nightSelection).toEqual({
+        kind: "pack",
+        id: "pack-1",
+      }),
+    );
+    expect(useThemeStore.getState().person?.selection).toEqual({
+      kind: "builtin",
+      id: "sunrise",
+    });
+    // The night pack is fetched and cached, so it paints offline after sunset.
+    expect(useThemeStore.getState().appliedPacks["pack-1"]?.name).toBe(
+      "Jeep (desert)",
+    );
+  });
+});
+
 describe("usePersonTheme", () => {
   it("goes back to the screen's own look after the family's revert time untouched", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

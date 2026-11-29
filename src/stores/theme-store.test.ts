@@ -248,4 +248,60 @@ describe("a person's look on this screen", () => {
 
     expect(useThemeStore.getState().person?.lastActiveAt).toBe(5000);
   });
+
+  describe("with a night look of their own", () => {
+    const MAYA_DAY_AND_NIGHT = {
+      memberId: "maya",
+      selection: { kind: "builtin", id: "sunrise" } as const,
+      nightSelection: { kind: "pack", id: "p1" } as const,
+      lastActiveAt: 1000,
+    };
+
+    it("switches to the night look after sunset and back at sunrise", () => {
+      const s = useThemeStore.getState();
+      s.cachePack(PADRES);
+      s.setDaytime(true);
+      s.showPerson(MAYA_DAY_AND_NIGHT);
+      expect(useThemeStore.getState().resolved.theme).toBe("sunrise");
+
+      useThemeStore.getState().setDaytime(false);
+      expect(useThemeStore.getState().resolved).toEqual({
+        theme: "pack",
+        dark: true,
+      });
+      expect(effectiveSelection(useThemeStore.getState())).toEqual({
+        kind: "pack",
+        id: "p1",
+      });
+
+      useThemeStore.getState().setDaytime(true);
+      expect(useThemeStore.getState().resolved.theme).toBe("sunrise");
+    });
+
+    it("keeps the night look and its pack across a reload", () => {
+      const s = useThemeStore.getState();
+      s.cachePack(PADRES);
+      s.cachePack(POKEMON);
+      s.showPerson(MAYA_DAY_AND_NIGHT);
+
+      const stored = JSON.parse(
+        localStorage.getItem(THEME_STORAGE_KEY) ?? "{}",
+      ).state;
+      expect(Object.keys(stored.appliedPacks)).toEqual(["p1"]);
+      expect(migratePersistedTheme(stored).person).toEqual(MAYA_DAY_AND_NIGHT);
+    });
+
+    it("forgets only the night look when its pack is removed", () => {
+      const s = useThemeStore.getState();
+      s.cachePack(PADRES);
+      s.showPerson(MAYA_DAY_AND_NIGHT);
+      useThemeStore.getState().forgetPack("p1");
+
+      expect(useThemeStore.getState().person).toEqual({
+        memberId: "maya",
+        selection: { kind: "builtin", id: "sunrise" },
+        lastActiveAt: 1000,
+      });
+    });
+  });
 });

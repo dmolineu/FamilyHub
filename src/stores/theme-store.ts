@@ -26,6 +26,8 @@ export interface PersonTheme {
   memberId: string;
   /** Their look when they were tapped; followed if they change it. */
   selection: ThemeSelection;
+  /** Their look after sunset, if they have one; shown while the sun is down. */
+  nightSelection?: ThemeSelection;
   /** When this screen was last touched while their look showed (epoch ms). */
   lastActiveAt: number;
 }
@@ -82,7 +84,11 @@ const DEFAULT_DATA: ThemeData = {
 };
 
 export function effectiveSelection(data: ThemeData): ThemeSelection {
-  if (data.person) return data.person.selection;
+  if (data.person) {
+    return data.person.nightSelection && !data.daytime
+      ? data.person.nightSelection
+      : data.person.selection;
+  }
   if (data.mode === "sun") {
     return data.daytime ? data.daySelection : data.nightSelection;
   }
@@ -129,6 +135,7 @@ function isPerson(value: unknown): value is PersonTheme {
     typeof v.memberId === "string" &&
     v.memberId.length > 0 &&
     isSelection(v.selection) &&
+    (v.nightSelection === undefined || isSelection(v.nightSelection)) &&
     typeof v.lastActiveAt === "number"
   );
 }
@@ -143,6 +150,25 @@ function isPack(value: unknown): value is AppliedPack {
     !!v.tokens &&
     typeof v.tokens === "object"
   );
+}
+
+/**
+ * A person's look with a removed pack taken out: gone altogether when it was
+ * their day look, or just their night look when it was that.
+ */
+function withoutPack(
+  person: PersonTheme | null,
+  packId: string,
+): PersonTheme | null {
+  if (!person) return null;
+  const uses = (selection: ThemeSelection | undefined) =>
+    selection?.kind === "pack" && selection.id === packId;
+  if (uses(person.selection)) return null;
+  if (uses(person.nightSelection)) {
+    const { nightSelection: _dropped, ...rest } = person;
+    return rest;
+  }
+  return person;
 }
 
 /**
@@ -227,11 +253,7 @@ export const useThemeStore = create<ThemeState>()(
                 state.nightSelection,
                 DEFAULT_NIGHT_SELECTION,
               ),
-              person:
-                state.person?.selection.kind === "pack" &&
-                state.person.selection.id === id
-                  ? null
-                  : state.person,
+              person: withoutPack(state.person, id),
             };
             return { ...data, ...derive(data) };
           }),
@@ -247,7 +269,13 @@ export const useThemeStore = create<ThemeState>()(
       partialize: (s) => {
         // Only packs a selection still names are worth keeping on the device.
         const wanted = new Set(
-          [s.selection, s.daySelection, s.nightSelection, s.person?.selection]
+          [
+            s.selection,
+            s.daySelection,
+            s.nightSelection,
+            s.person?.selection,
+            s.person?.nightSelection,
+          ]
             .filter((sel): sel is ThemeSelection => sel?.kind === "pack")
             .map((sel) => sel.id),
         );

@@ -56,14 +56,19 @@ export function sunContextFor(family: FamilyLike | null): SunContext {
 
 /**
  * Paints the device's effective look onto `<html>` and keeps it in step with
- * the theme store. In sun mode it also keeps the store's daytime flag current,
+ * the theme store. In sun mode, or while someone with a night look shows, it
+ * also keeps the store's daytime flag current,
  * re-checking at the next sunrise or sunset (and at least every 15 minutes).
  * Mounted once at the app root; the boot script in index.html paints the last
  * resolved look before React loads so there is no flash.
  */
 export function useApplyTheme(): void {
   const family = useFamilyData();
-  const mode = useThemeStore((s) => s.mode);
+  // The sun's time matters in sun mode, and whenever someone with a night look
+  // of their own is showing on this screen.
+  const followsSun = useThemeStore(
+    (s) => s.mode === "sun" || Boolean(s.person?.nightSelection),
+  );
   const selection = useThemeStore(effectiveSelection);
   const activePack = useThemeStore((s) =>
     s.activePackId ? (s.appliedPacks[s.activePackId] ?? null) : null,
@@ -73,7 +78,7 @@ export function useApplyTheme(): void {
   const longitude = family?.longitude;
 
   useEffect(() => {
-    if (mode !== "sun") return;
+    if (!followsSun) return;
     const sun = sunContextFor({ timezone: timeZone, latitude, longitude });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
@@ -94,7 +99,7 @@ export function useApplyTheme(): void {
     return () => {
       if (timer) clearTimeout(timer);
     };
-  }, [mode, timeZone, latitude, longitude]);
+  }, [followsSun, timeZone, latitude, longitude]);
 
   useLayoutEffect(() => {
     applyThemeToDocument(selection, activePack);

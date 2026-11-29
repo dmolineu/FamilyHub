@@ -30,7 +30,10 @@ export function useShowMemberTheme() {
   return useCallback(
     async (member: FamilyMember, options?: { keepActivity?: boolean }) => {
       try {
-        const packs = member.theme?.startsWith("pack:")
+        const needsPacks = [member.theme, member.nightTheme].some((theme) =>
+          theme?.startsWith("pack:"),
+        );
+        const packs = needsPacks
           ? await queryClient.ensureQueryData({
               queryKey: themePackKeys.list(),
               queryFn: themePackService.list,
@@ -41,24 +44,29 @@ export function useShowMemberTheme() {
           useThemeStore.getState().showPerson(null);
           return;
         }
-        if (
-          selection.kind === "pack" &&
-          !useThemeStore.getState().appliedPacks[selection.id]
-        ) {
-          const document = await themePackService.getDocument(selection.id);
-          useThemeStore.getState().cachePack({
-            id: selection.id,
-            name: document.name,
-            dark: document.dark,
-            tokens: document.tokens,
-            images: document.images ?? {},
-            slots: document.slots,
-          });
+        const nightSelection =
+          memberThemeSelection(member.nightTheme ?? null, packs) ?? undefined;
+        for (const wanted of [selection, nightSelection]) {
+          if (
+            wanted?.kind === "pack" &&
+            !useThemeStore.getState().appliedPacks[wanted.id]
+          ) {
+            const document = await themePackService.getDocument(wanted.id);
+            useThemeStore.getState().cachePack({
+              id: wanted.id,
+              name: document.name,
+              dark: document.dark,
+              tokens: document.tokens,
+              images: document.images ?? {},
+              slots: document.slots,
+            });
+          }
         }
         const current = useThemeStore.getState().person;
         useThemeStore.getState().showPerson({
           memberId: member.id,
           selection,
+          ...(nightSelection ? { nightSelection } : {}),
           // Following a changed look is not a touch: the countdown carries on.
           lastActiveAt:
             options?.keepActivity && current
@@ -89,7 +97,10 @@ export function usePersonTheme(): void {
     ? members.find((candidate) => candidate.id === personId)
     : undefined;
   const memberTheme = member?.theme ?? null;
-  const needsPacks = memberTheme?.startsWith("pack:") ?? false;
+  const memberNightTheme = member?.nightTheme ?? null;
+  const needsPacks = [memberTheme, memberNightTheme].some((theme) =>
+    theme?.startsWith("pack:"),
+  );
   const packs = useThemePacks({
     enabled: personId !== null && needsPacks,
   }).data;
@@ -146,8 +157,24 @@ export function usePersonTheme(): void {
       useThemeStore.getState().showPerson(null);
       return;
     }
-    if (!sameSelection(wanted, current.selection)) {
+    const wantedNight =
+      memberThemeSelection(memberNightTheme, packs ?? []) ?? undefined;
+    const nightChanged =
+      Boolean(wantedNight) !== Boolean(current.nightSelection) ||
+      (wantedNight &&
+        current.nightSelection &&
+        !sameSelection(wantedNight, current.nightSelection));
+    if (!sameSelection(wanted, current.selection) || nightChanged) {
       void show(member, { keepActivity: true });
     }
-  }, [personId, member, members.length, memberTheme, needsPacks, packs, show]);
+  }, [
+    personId,
+    member,
+    members.length,
+    memberTheme,
+    memberNightTheme,
+    needsPacks,
+    packs,
+    show,
+  ]);
 }

@@ -102,4 +102,28 @@ describe("useApplyTheme", () => {
     });
     expect(useThemeStore.getState().daytime).toBe(false);
   });
+
+  it("keeps the sun's time for someone with a night look, even in single mode", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-21T19:00:00Z")); // noon in San Diego
+    useThemeStore.setState({
+      mode: "single",
+      daytime: false,
+      person: {
+        memberId: "maya",
+        selection: { kind: "builtin", id: "sunrise" },
+        nightSelection: { kind: "builtin", id: "midnight" },
+        lastActiveAt: Date.now(),
+      },
+    });
+
+    render(<Probe />, { queryClient: clientWith(SAN_DIEGO_FAMILY) });
+    expect(useThemeStore.getState().daytime).toBe(true);
+    expect(html().dataset.theme).toBe("sunrise");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9 * 60 * 60 * 1000);
+    });
+    expect(html().dataset.theme).toBe("midnight");
+  });
 });
