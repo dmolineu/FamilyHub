@@ -50,14 +50,19 @@ describe("SidebarMenu", () => {
     ).not.toBeNull();
   });
 
-  it("orders menu rows: Settings, Install app, Sign Out", () => {
+  it("orders menu rows: Message the wall, Settings, Install app, Sign Out", () => {
     renderWithUser(<SidebarMenu />);
 
     const nav = screen.getByRole("navigation");
     const labels = within(nav)
       .getAllByRole("button")
       .map((button) => button.textContent?.trim());
-    expect(labels).toEqual(["Settings", "Install app", "Sign Out"]);
+    expect(labels).toEqual([
+      "Message the wall",
+      "Settings",
+      "Install app",
+      "Sign Out",
+    ]);
   });
 
   it("opens the one Settings screen from the Settings row", async () => {

@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { useSetupComplete } from "@/api";
 import { CalendarModule } from "@/components/calendar";
 import { HomeDashboard } from "@/components/home";
+import { WallMessageBanner } from "@/components/messages/wall-message-banner";
 import { ScreensaverHost } from "@/components/screensaver/screensaver-host";
 import {
   AppHeader,
@@ -189,6 +190,7 @@ export default function FamilyHub() {
 
         <OfflineBanner />
         <ScreensaverHost enabled={isAuthenticated && setupComplete} />
+        <WallMessageBanner enabled={isAuthenticated && setupComplete} />
         {isMobile && isAuthenticated && setupComplete && <MobileBottomNav />}
         <SidebarMenu />
       </div>

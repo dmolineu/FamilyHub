@@ -1,7 +1,8 @@
-import { LogOut, Settings, X } from "lucide-react";
+import { LogOut, MessageSquare, Settings, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import { useFamilyMembers, useFamilyName, useLogout } from "@/api";
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
+import { WallMessageSheet } from "@/components/messages/wall-message-sheet";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -48,6 +49,7 @@ export function SidebarMenu() {
   const logout = useLogout();
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isMessageOpen, setIsMessageOpen] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   useBackHandler(showSignOutConfirm, () => setShowSignOutConfirm(false));
@@ -65,6 +67,11 @@ export function SidebarMenu() {
   const pressable = usePressable();
 
   const menuItems = [
+    {
+      icon: MessageSquare,
+      label: "Message the wall",
+      action: () => setIsMessageOpen(true),
+    },
     {
       icon: Settings,
       label: "Settings",
@@ -175,6 +182,11 @@ export function SidebarMenu() {
           <p className="text-xs text-muted-foreground">v{__APP_VERSION__}</p>
         </div>
       </SideSheet>
+
+      <WallMessageSheet
+        isOpen={isMessageOpen}
+        onClose={() => setIsMessageOpen(false)}
+      />
 
       {/* Settings sheet (code-split, see above) */}
       <OptionalChunkBoundary>
