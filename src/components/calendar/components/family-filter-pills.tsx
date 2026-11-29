@@ -133,6 +133,7 @@ export function FamilyFilterPills() {
                 name={member.name}
                 color={member.color}
                 avatarUrl={member.avatarUrl}
+                hat={member.hat}
                 className="h-6 w-6 ring-1 ring-white/70"
               />
             )}

@@ -193,6 +193,7 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
                 name={member.name}
                 color={member.color}
                 avatarUrl={member.avatarUrl}
+                hat={member.hat}
                 className="h-12 w-12 text-lg"
               />
               {member.name}
@@ -252,6 +253,7 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
               name={member.name}
               color={member.color}
               avatarUrl={member.avatarUrl}
+              hat={member.hat}
               className="h-12 w-12 text-lg"
             />
           )}

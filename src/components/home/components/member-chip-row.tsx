@@ -46,6 +46,7 @@ export function MemberChipRow({
                 name={member.name}
                 color={member.color}
                 avatarUrl={member.avatarUrl}
+                hat={member.hat}
                 className="h-9 w-9 text-sm font-semibold leading-none"
               />
             </button>

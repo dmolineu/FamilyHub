@@ -133,6 +133,7 @@ function FollowedTeamCard({ team }: { team: FollowedTeam }) {
                   name={member.name}
                   color={member.color}
                   avatarUrl={member.avatarUrl}
+                  hat={member.hat}
                   className="h-7 w-7 text-xs"
                 />
                 {member.name}

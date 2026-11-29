@@ -232,6 +232,7 @@ export function ParentPinPad({
                   name={parent.name}
                   color={parent.color}
                   avatarUrl={parent.avatarUrl}
+                  hat={parent.hat}
                   className="h-11 w-11 text-base font-normal"
                 />
                 {parent.name}

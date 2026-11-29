@@ -1,3 +1,4 @@
+import { MEMBER_HATS } from "@/components/shared/member-hat-art";
 import { colorMap } from "@/lib/types";
 import { render, screen } from "@/test/test-utils";
 import { MemberAvatar } from "./member-avatar";
@@ -84,5 +85,41 @@ describe("MemberAvatar", () => {
     render(<MemberAvatar name="Fay" color="teal" className="h-20 w-20" />);
     expect(screen.getByText("F")).toHaveClass("h-20", "w-20");
     expect(screen.getByText("F")).not.toHaveClass("w-6");
+  });
+
+  it("puts the member's hat on top of the circle", () => {
+    render(<MemberAvatar name="Alice" color="coral" hat="santa" />);
+    expect(screen.getByTestId("member-hat-santa")).toBeInTheDocument();
+    // The circle itself is unchanged under the hat.
+    expect(screen.getByText("A")).toHaveClass("bg-[#b95443]");
+  });
+
+  it("draws every hat the server allows", () => {
+    for (const hat of MEMBER_HATS) {
+      const { unmount } = render(
+        <MemberAvatar name="Alice" color="coral" hat={hat.id} />,
+      );
+      expect(screen.getByTestId(`member-hat-${hat.id}`)).toBeInTheDocument();
+      unmount();
+    }
+    expect(MEMBER_HATS.map((hat) => hat.id)).toEqual([
+      "party",
+      "crown",
+      "santa",
+      "witch",
+      "bunny",
+      "beanie",
+      "cowboy",
+      "pirate",
+    ]);
+  });
+
+  it("shows no hat for none or for one this version does not know", () => {
+    const { container, rerender } = render(
+      <MemberAvatar name="Alice" color="coral" hat={null} />,
+    );
+    expect(container.querySelector("[data-testid^='member-hat']")).toBeNull();
+    rerender(<MemberAvatar name="Alice" color="coral" hat="tiara" />);
+    expect(container.querySelector("[data-testid^='member-hat']")).toBeNull();
   });
 });

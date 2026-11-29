@@ -23,6 +23,7 @@ import {
 } from "@/lib/validations/family";
 import { AvatarPicker } from "./avatar-picker";
 import { GoogleCalendarSection } from "./google-calendar-section";
+import { MemberHatSection } from "./member-hat-section";
 import { MemberRoleSection } from "./member-role-section";
 import { MemberThemeSection } from "./member-theme-section";
 import { ParentLock } from "./parent-lock";
@@ -236,6 +237,7 @@ export function MemberProfileModal({
                   name={member.name}
                   color={selectedColor}
                   avatarUrl={member.avatarUrl}
+                  hat={member.hat}
                   className="h-20 w-20 text-2xl"
                 />
                 <span className="absolute -bottom-1 -right-1 flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md">
@@ -375,6 +377,7 @@ export function MemberProfileModal({
 
             {/* Their own look, shown on a screen when they are tapped */}
             <MemberThemeSection memberId={memberId} />
+            <MemberHatSection memberId={memberId} />
 
             {/* Parent or kid, and a parent's own PIN for approving chores */}
             <MemberRoleSection

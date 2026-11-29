@@ -181,6 +181,7 @@ export function DayLanesCalendar({
                       name={member.name}
                       color={member.color}
                       avatarUrl={member.avatarUrl}
+                      hat={member.hat}
                       size="md"
                     />
                     <span className="truncate text-sm font-semibold text-foreground">

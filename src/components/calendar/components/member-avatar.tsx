@@ -1,5 +1,9 @@
 import { useState } from "react";
 import { BuiltInAvatarArt } from "@/components/shared/built-in-avatar-art";
+import {
+  findMemberHat,
+  MemberHatArt,
+} from "@/components/shared/member-hat-art";
 import { parseAvatar } from "@/lib/avatars";
 import { memberColor } from "@/lib/member-color";
 import type { FamilyColor } from "@/lib/types";
@@ -20,6 +24,8 @@ interface MemberAvatarProps {
   variant?: "filled" | "ring";
   /** Extra classes; sizing classes here win over `size`. */
   className?: string;
+  /** A hat drawn above the circle (party, crown...); none when null or unknown. */
+  hat?: string | null;
 }
 
 /**
@@ -33,6 +39,7 @@ export function MemberAvatar({
   size = "md",
   variant = "filled",
   className,
+  hat,
 }: MemberAvatarProps) {
   const colors = memberColor(color);
   const initial = name.charAt(0).toUpperCase();
@@ -42,7 +49,7 @@ export function MemberAvatar({
   const imageSrc = avatar.kind === "image" ? avatar.src : null;
   const showImage = imageSrc !== null && failedSrc !== imageSrc;
 
-  return (
+  const circle = (
     <span
       aria-hidden="true"
       className={cn(
@@ -74,6 +81,20 @@ export function MemberAvatar({
       ) : (
         initial
       )}
+    </span>
+  );
+
+  const hatToWear = findMemberHat(hat);
+  if (!hatToWear) return circle;
+  // The circle clips its picture, so the hat sits beside it in a wrapper that
+  // takes the circle's size, perched over its top edge.
+  return (
+    <span aria-hidden="true" className="relative inline-flex shrink-0">
+      {circle}
+      <MemberHatArt
+        hat={hatToWear}
+        className="pointer-events-none absolute bottom-[62%] left-1/2 w-[115%] -translate-x-1/2 overflow-visible drop-shadow-sm"
+      />
     </span>
   );
 }

@@ -120,6 +120,7 @@ export function MobileToolbar({ members }: MobileToolbarProps) {
                 name={member.name}
                 color={member.color}
                 avatarUrl={member.avatarUrl}
+                hat={member.hat}
                 size="md"
                 variant={isIncluded ? "filled" : "ring"}
               />

@@ -39,6 +39,7 @@ export function MemberThemeSwitcher({ className }: { className?: string }) {
               name={member.name}
               color={member.color}
               avatarUrl={member.avatarUrl}
+              hat={member.hat}
               className={cn(
                 "h-8 w-8 text-sm font-normal",
                 active && "ring-2 ring-primary ring-offset-2 ring-offset-card",

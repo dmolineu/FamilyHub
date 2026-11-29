@@ -98,6 +98,7 @@ export function ChoreAssigneeGroup({
               name={member.name}
               color={member.color}
               avatarUrl={memberMap.get(member.id)?.avatarUrl}
+              hat={memberMap.get(member.id)?.hat}
               className="h-10 w-10 text-sm"
             />
           ) : (

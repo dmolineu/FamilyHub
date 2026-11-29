@@ -126,6 +126,7 @@ export function SidebarMenu() {
                       name={member.name}
                       color={member.color}
                       avatarUrl={member.avatarUrl}
+                      hat={member.hat}
                       className="h-8 w-8 text-sm"
                     />
                     <span className="text-sm font-medium text-foreground">
