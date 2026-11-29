@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { FollowedTeam } from "@/lib/types";
+import { useCalendarStore } from "@/stores/calendar-store";
 import { useSportsStore } from "@/stores/sports-store";
 import { seedMockSports, setupMswServer } from "@/test/mocks/server";
 import { renderWithUser, screen, seedFamilyStore } from "@/test/test-utils";
@@ -48,6 +49,18 @@ describe("FamilyFilterPills", () => {
     await user.click(pill);
 
     expect(useSportsStore.getState().hideSports).toBe(true);
+    expect(pill).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("shows and hides the planned meals on this device", async () => {
+    useCalendarStore.setState({ showMeals: true });
+    const { user } = renderWithUser(<FamilyFilterPills />);
+
+    const pill = await screen.findByRole("button", { name: "Meals" });
+    expect(pill).toHaveAttribute("aria-pressed", "true");
+    await user.click(pill);
+
+    expect(useCalendarStore.getState().showMeals).toBe(false);
     expect(pill).toHaveAttribute("aria-pressed", "false");
   });
 });

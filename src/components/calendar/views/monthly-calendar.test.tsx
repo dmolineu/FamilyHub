@@ -1,8 +1,14 @@
 import { fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CalendarEvent } from "@/lib/types";
+import type { CalendarEvent, MealBoard } from "@/lib/types";
+import { useCalendarStore } from "@/stores/calendar-store";
 import { createTestEvent, testMembers } from "@/test/fixtures";
+import {
+  resetMockMeals,
+  seedMockMealsBoard,
+  setupMswServer,
+} from "@/test/mocks/server";
 import {
   render,
   resetViewportWidth,
@@ -11,6 +17,8 @@ import {
   setViewportWidth,
 } from "@/test/test-utils";
 import { MonthlyCalendar } from "./monthly-calendar";
+
+setupMswServer();
 
 const filter = {
   selectedMembers: testMembers.map((member) => member.id),
@@ -413,3 +421,67 @@ describe("MonthlyCalendar large query states", () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 });
+
+describe("MonthlyCalendar planned meals", () => {
+  beforeEach(() => {
+    stubResizeObserver();
+    setViewportWidth(1280);
+    seedFamilyStore({ name: "Test Family", members: testMembers });
+    resetMockMeals();
+    seedMockMealsBoard(dinnerWeek("2026-03-08", "Tacos"));
+  });
+  afterEach(() => {
+    resetViewportWidth();
+    useCalendarStore.setState({ showMeals: true });
+  });
+
+  it("names each day's planned dinner beside its date", async () => {
+    useCalendarStore.setState({ showMeals: true });
+    setup();
+
+    const meal = await screen.findByText(/Tacos/);
+    expect(meal.closest("[data-date]")).toHaveAttribute(
+      "data-date",
+      "2026-03-08",
+    );
+  });
+
+  it("leaves meals off when this device hides them", async () => {
+    useCalendarStore.setState({ showMeals: false });
+    setup();
+
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(/Tacos/)).not.toBeInTheDocument();
+  });
+});
+
+function dinnerWeek(weekStartDate: string, title: string): MealBoard {
+  return {
+    weekStartDate,
+    days: [
+      {
+        date: weekStartDate,
+        dayIndex: 0,
+        slots: [
+          {
+            id: "dinner-1",
+            weekStartDate,
+            dayIndex: 0,
+            mealType: "dinner",
+            primary: {
+              id: "entry-1",
+              role: "primary",
+              sourceType: "quick",
+              recipeId: null,
+              title,
+              imageUrl: null,
+              note: null,
+            },
+            extras: [],
+            note: null,
+          },
+        ],
+      },
+    ],
+  };
+}

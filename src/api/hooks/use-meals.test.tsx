@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import type { ReactNode } from "react";
 import {
   afterAll,
@@ -14,6 +15,7 @@ import {
 import type { ApiResponse, MealBoard } from "@/lib/types";
 import { testRecipeDetail } from "@/test/fixtures/recipes";
 import {
+  API_BASE,
   getMockMealsBoard,
   resetMockMeals,
   seedMockMealsBoard,
@@ -24,6 +26,7 @@ import {
   mealsKeys,
   useDuplicateMealSlot,
   useMealsBoard,
+  useMealsByDate,
   useMoveMealSlot,
   useRemoveMealSlot,
   useSaveMealPlan,
@@ -858,6 +861,95 @@ describe("useMeals", () => {
       const mondayDinner = result.current.board.data?.data.days[1].slots[2];
       expect(mondayDinner?.primary?.title).toBe("Pasta");
       expect(mondayDinner?.extras.map((e) => e.title)).toEqual(["Toast"]);
+    });
+  });
+
+  describe("useMealsByDate", () => {
+    it("fetches each meal week the range touches, once, and names each day's meal", async () => {
+      const asked: string[] = [];
+      server.use(
+        http.get(`${API_BASE}/meals/board`, ({ request }) => {
+          const week =
+            new URL(request.url).searchParams.get("weekStartDate") ?? "";
+          asked.push(week);
+          return HttpResponse.json({
+            data: {
+              weekStartDate: week,
+              days: [
+                {
+                  date: week,
+                  dayIndex: 0,
+                  slots: [
+                    {
+                      id: `s-${week}`,
+                      weekStartDate: week,
+                      dayIndex: 0,
+                      mealType: "dinner",
+                      primary: {
+                        id: `e-${week}`,
+                        role: "primary",
+                        sourceType: "quick",
+                        recipeId: null,
+                        title: `Dinner on ${week}`,
+                        imageUrl: null,
+                        note: null,
+                      },
+                      extras: [],
+                      note: null,
+                    },
+                  ],
+                },
+              ],
+            },
+            message: "",
+          });
+        }),
+      );
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+      });
+
+      const { result } = renderHook(
+        () =>
+          useMealsByDate(new Date(2026, 10, 29), new Date(2026, 11, 12), true),
+        {
+          wrapper: ({ children }) => (
+            <QueryClientProvider client={queryClient}>
+              {children}
+            </QueryClientProvider>
+          ),
+        },
+      );
+
+      await waitFor(() => expect(result.current.size).toBe(2));
+      expect(result.current.get("2026-11-29")).toBe("Dinner on 2026-11-29");
+      expect(result.current.get("2026-12-06")).toBe("Dinner on 2026-12-06");
+      expect([...asked].sort()).toEqual(["2026-11-29", "2026-12-06"]);
+    });
+
+    it("asks for nothing when meals are hidden", async () => {
+      let asked = 0;
+      server.use(
+        http.get(`${API_BASE}/meals/board`, () => {
+          asked++;
+          return HttpResponse.json({ data: null, message: "" });
+        }),
+      );
+      const queryClient = new QueryClient();
+      const { result } = renderHook(
+        () =>
+          useMealsByDate(new Date(2026, 10, 29), new Date(2026, 11, 12), false),
+        {
+          wrapper: ({ children }) => (
+            <QueryClientProvider client={queryClient}>
+              {children}
+            </QueryClientProvider>
+          ),
+        },
+      );
+      await new Promise((r) => setTimeout(r, 50));
+      expect(result.current.size).toBe(0);
+      expect(asked).toBe(0);
     });
   });
 });

@@ -105,6 +105,7 @@ export {
   useLogin,
   useLogout,
   useMealsBoard,
+  useMealsByDate,
   useMoveMealSlot,
   useMovePhotoStorage,
   useOpenPendingApprovals,

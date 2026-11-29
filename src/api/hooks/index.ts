@@ -114,6 +114,7 @@ export {
   mealsKeys,
   useDuplicateMealSlot,
   useMealsBoard,
+  useMealsByDate,
   useMoveMealSlot,
   useRemoveMealSlot,
   useSaveMealPlan,

@@ -42,6 +42,8 @@ interface MonthDayCellProps {
   onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>, date: Date) => void;
   popoverOpen: boolean;
   onPopoverOpenChange: (open: boolean) => void;
+  /** The day's planned dinner (or first planned meal), shown beside the date. */
+  meal?: string | null;
 }
 
 function memberSummary(names: string[]): string {
@@ -70,6 +72,7 @@ export function MonthDayCell({
   onKeyDown,
   popoverOpen,
   onPopoverOpenChange,
+  meal,
 }: MonthDayCellProps) {
   const cellRef = useRef<HTMLDivElement>(null);
 
@@ -139,6 +142,16 @@ export function MonthDayCell({
         >
           {date.getDate()}
         </span>
+        {meal && (
+          // In the numeral row, so it never takes a slot from the day's events.
+          <span
+            data-testid="month-day-meal"
+            title={meal}
+            className="mx-1 min-w-0 flex-1 truncate rounded border border-border/70 px-1 text-[11px] leading-4 text-muted-foreground"
+          >
+            🍽️ {meal}
+          </span>
+        )}
         {memberColors.length > 0 && (
           <span className="flex items-center gap-0.5">
             {memberColors.slice(0, 4).map((color, index) => (

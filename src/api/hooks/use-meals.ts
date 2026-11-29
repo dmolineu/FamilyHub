@@ -1,6 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useMemo } from "react";
 import { FAMILY_DATA_REFRESH_MS } from "@/api/live-refresh";
 import { mealsService } from "@/api/services";
+import { mealByDate } from "@/lib/meal-calendar";
+import {
+  addWeeksLocal,
+  formatLocalDate,
+  getWeekStartSunday,
+  parseLocalDate,
+} from "@/lib/time-utils";
 import type {
   DuplicateMealSlotRequest,
   MealBoardApiResponse,
@@ -40,6 +53,47 @@ export function useMealsBoard(weekStartDate: string) {
     queryFn: () => mealsService.getBoard(weekStartDate),
     refetchInterval: FAMILY_DATA_REFRESH_MS,
   });
+}
+
+/**
+ * The meal to show on each calendar day from `start` to `end` (by "yyyy-mm-dd"):
+ * the day's dinner, or its first planned meal. Fetches each meal week the range
+ * touches through the same cache as the Meals screen, so a plan changed there
+ * shows on the calendar at once. Nothing is fetched while `enabled` is false.
+ */
+export function useMealsByDate(
+  start: Date,
+  end: Date,
+  enabled: boolean,
+): Map<string, string> {
+  // Keyed on the dates' text, so a new Date for the same day refetches nothing.
+  const startKey = formatLocalDate(getWeekStartSunday(start));
+  const endKey = formatLocalDate(end);
+  const weeks = useMemo(() => {
+    const result: string[] = [];
+    let week = parseLocalDate(startKey);
+    while (formatLocalDate(week) <= endKey && result.length < 8) {
+      result.push(formatLocalDate(week));
+      week = addWeeksLocal(week, 1);
+    }
+    return result;
+  }, [startKey, endKey]);
+  const results = useQueries({
+    queries: weeks.map((week) => ({
+      queryKey: mealsKeys.board(week),
+      queryFn: () => mealsService.getBoard(week),
+      refetchInterval: FAMILY_DATA_REFRESH_MS,
+      enabled,
+    })),
+  });
+  const boards = results.map((result) =>
+    enabled ? result.data?.data : undefined,
+  );
+  const boardsKey = results
+    .map((result) => (enabled ? result.dataUpdatedAt : 0))
+    .join("|");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: boardsKey tracks every board
+  return useMemo(() => mealByDate(boards), [boardsKey]);
 }
 
 export function useUpsertMealSlot(callbacks?: {

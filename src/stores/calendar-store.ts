@@ -10,6 +10,9 @@ interface CalendarState {
   calendarView: CalendarViewType;
   hasUserSetView: boolean; // Track if user explicitly changed view (for smart defaulting)
   filter: FilterState;
+  /** Planned meals named on the calendar's days; per device, on by default. */
+  showMeals: boolean;
+  setShowMeals: (showMeals: boolean) => void;
   isAddEventModalOpen: boolean;
   /** User preference: hide the Day view mini-month rail even when it would fit. */
   dayRailHidden: boolean;
@@ -65,6 +68,8 @@ export const useCalendarStore = create<CalendarState>()(
         selectedMembers: [], // Will be initialized when family members are loaded
         showAllDayEvents: true,
       },
+      showMeals: true,
+      setShowMeals: (showMeals) => set({ showMeals }),
       isAddEventModalOpen: false,
       dayRailHidden: false,
       addEventDefaults: null,
@@ -245,6 +250,7 @@ export const useCalendarStore = create<CalendarState>()(
         calendarView: state.calendarView,
         hasUserSetView: state.hasUserSetView,
         dayRailHidden: state.dayRailHidden,
+        showMeals: state.showMeals,
       }),
     },
   ),

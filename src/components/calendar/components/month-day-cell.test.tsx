@@ -164,4 +164,14 @@ describe("MonthDayCell", () => {
     expect(cell.className).toMatch(/ring-primary/); // today
     expect(cell.className).toMatch(/outline-ring/); // selected
   });
+
+  it("names the day's planned meal beside the date", () => {
+    renderCell({ meal: "Tacos" });
+    expect(screen.getByTestId("month-day-meal")).toHaveTextContent("Tacos");
+  });
+
+  it("shows no meal line when nothing is planned", () => {
+    renderCell();
+    expect(screen.queryByTestId("month-day-meal")).not.toBeInTheDocument();
+  });
 });

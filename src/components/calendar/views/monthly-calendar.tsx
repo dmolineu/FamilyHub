@@ -8,7 +8,7 @@ import {
 } from "date-fns";
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFamilyMembers } from "@/api";
+import { useFamilyMembers, useMealsByDate } from "@/api";
 import { useIsLargeScreen, useOnlineStatus } from "@/hooks";
 import { matchesMemberFilter } from "@/lib/calendar-members";
 import { memberColor } from "@/lib/member-color";
@@ -24,6 +24,7 @@ import {
   getFamilyMember,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useCalendarStore } from "@/stores/calendar-store";
 import { GoogleBadge, isGoogleEvent } from "../components/calendar-event";
 import type { FilterState } from "../components/calendar-filter";
 import {
@@ -330,6 +331,8 @@ function MonthlyCalendarLarge({
     [events, filter.selectedMembers, filter.showAllDayEvents],
   );
   const days = useMemo(() => buildMonthMatrix(currentDate), [currentDate]);
+  const showMeals = useCalendarStore((s) => s.showMeals);
+  const meals = useMealsByDate(days[0], days[days.length - 1], showMeals);
   const weekCount = days.length / 7;
   const weeks = useMemo(
     () =>
@@ -608,6 +611,7 @@ function MonthlyCalendarLarge({
                     isOutsideMonth={day.getMonth() !== currentDate.getMonth()}
                     isWeekend={day.getDay() === 0 || day.getDay() === 6}
                     rowHeight={rowHeight}
+                    meal={meals.get(formatLocalDate(day))}
                     onActivateDay={handleActivateDay}
                     onSelectDay={handleSelectDay}
                     onEventClick={(event) => handleEventClick(event, day)}

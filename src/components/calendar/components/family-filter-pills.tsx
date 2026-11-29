@@ -1,4 +1,4 @@
-import { Check, Trophy } from "lucide-react";
+import { Check, Trophy, UtensilsCrossed } from "lucide-react";
 import { useEffect } from "react";
 import { useFamilyMembers, useFollowedTeams } from "@/api";
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
@@ -6,12 +6,15 @@ import { parseAvatar } from "@/lib/avatars";
 import { memberColor } from "@/lib/member-color";
 import { cn } from "@/lib/utils";
 import { useFilterPillsState } from "@/stores";
+import { useCalendarStore } from "@/stores/calendar-store";
 import { useSportsStore } from "@/stores/sports-store";
 
 export function FamilyFilterPills() {
   const familyMembers = useFamilyMembers();
   const followsAnyTeam = (useFollowedTeams().data?.length ?? 0) > 0;
   const hideSports = useSportsStore((s) => s.hideSports);
+  const showMeals = useCalendarStore((s) => s.showMeals);
+  const setShowMeals = useCalendarStore((s) => s.setShowMeals);
   const setHideSports = useSportsStore((s) => s.setHideSports);
 
   // Compound selector with shallow comparison (4 separate calls → 1)
@@ -78,6 +81,23 @@ export function FamilyFilterPills() {
         <span className="text-[10px] font-bold">24h</span>
         <span className="hidden sm:inline">All Day</span>
         {filter.showAllDayEvents && <Check className="h-3 w-3" />}
+      </button>
+
+      <button
+        type="button"
+        aria-pressed={showMeals}
+        aria-label="Meals"
+        onClick={() => setShowMeals(!showMeals)}
+        className={cn(
+          "flex min-h-11 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all border",
+          showMeals
+            ? "bg-primary/10 text-primary border-primary/30"
+            : "bg-muted/50 text-muted-foreground border-border hover:bg-muted",
+        )}
+      >
+        <UtensilsCrossed className="h-3 w-3" aria-hidden="true" />
+        <span className="hidden sm:inline">Meals</span>
+        {showMeals && <Check className="h-3 w-3" aria-hidden="true" />}
       </button>
 
       {followsAnyTeam && (
