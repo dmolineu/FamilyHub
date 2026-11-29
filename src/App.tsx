@@ -2,7 +2,6 @@ import { lazy, Suspense, useState } from "react";
 import { useSetupComplete } from "@/api";
 import { CalendarModule } from "@/components/calendar";
 import { HomeDashboard } from "@/components/home";
-import { WallMessageBanner } from "@/components/messages/wall-message-banner";
 import { ScreensaverHost } from "@/components/screensaver/screensaver-host";
 import {
   AppHeader,
@@ -30,8 +29,15 @@ import {
   useHasHydrated,
   useIsAuthenticated,
 } from "@/stores";
+import { useDisplayStore } from "@/stores/display-store";
 
 // Lazy load non-primary modules for code splitting
+// Only a wall-mode screen shows messages, so phones never load this chunk.
+const WallMessageBanner = lazy(() =>
+  import("@/components/messages/wall-message-banner").then((m) => ({
+    default: m.WallMessageBanner,
+  })),
+);
 const ChoresView = lazy(() =>
   import("@/components/chores-view").then((m) => ({ default: m.ChoresView })),
 );
@@ -116,6 +122,7 @@ export default function FamilyHub() {
   const isAuthenticated = useIsAuthenticated();
   const setupComplete = useSetupComplete();
   const isMobile = useIsMobile();
+  const isWallDisplay = useDisplayStore((s) => s.mode === "wall");
   const setActiveModule = useAppStore((state) => state.setActiveModule);
 
   useApplyTheme();
@@ -190,7 +197,11 @@ export default function FamilyHub() {
 
         <OfflineBanner />
         <ScreensaverHost enabled={isAuthenticated && setupComplete} />
-        <WallMessageBanner enabled={isAuthenticated && setupComplete} />
+        {isWallDisplay && isAuthenticated && setupComplete && (
+          <Suspense fallback={null}>
+            <WallMessageBanner enabled />
+          </Suspense>
+        )}
         {isMobile && isAuthenticated && setupComplete && <MobileBottomNav />}
         <SidebarMenu />
       </div>

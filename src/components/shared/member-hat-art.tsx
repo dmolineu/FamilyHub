@@ -1,25 +1,21 @@
 import type { ReactNode } from "react";
 
 /**
- * The hats a member can wear over their picture, drawn here as simple vector
+ * The drawings of the hats a member can wear over their picture: simple vector
  * shapes (original art, no images to load), so a hat paints offline and at any
- * size. The ids match the server's list (MemberHats in the API); a hat this
- * version does not know is not drawn.
+ * size. Their ids and names live in lib/member-hats; this module is loaded lazily.
  *
  * Each drawing sits in a 100 x 70 box whose bottom edge rests on the top of the
  * picture's circle.
  */
-export interface MemberHat {
+interface HatDrawing {
   id: string;
-  /** The name read out by the picker. */
-  label: string;
   art: ReactNode;
 }
 
-export const MEMBER_HATS: readonly MemberHat[] = [
+const HAT_DRAWINGS: readonly HatDrawing[] = [
   {
     id: "party",
-    label: "Party hat",
     art: (
       <>
         <path d="M50 4 L76 66 L24 66 Z" fill="#f472b6" />
@@ -41,7 +37,6 @@ export const MEMBER_HATS: readonly MemberHat[] = [
   },
   {
     id: "crown",
-    label: "Crown",
     art: (
       <>
         <path
@@ -60,7 +55,6 @@ export const MEMBER_HATS: readonly MemberHat[] = [
   },
   {
     id: "santa",
-    label: "Santa hat",
     art: (
       <>
         <path
@@ -74,7 +68,6 @@ export const MEMBER_HATS: readonly MemberHat[] = [
   },
   {
     id: "witch",
-    label: "Witch hat",
     art: (
       <>
         <path d="M34 58 L56 2 Q60 0 60 6 L66 58 Z" fill="#1f2937" />
@@ -94,7 +87,6 @@ export const MEMBER_HATS: readonly MemberHat[] = [
   },
   {
     id: "bunny",
-    label: "Bunny ears",
     art: (
       <>
         <ellipse
@@ -145,7 +137,6 @@ export const MEMBER_HATS: readonly MemberHat[] = [
   },
   {
     id: "beanie",
-    label: "Beanie",
     art: (
       <>
         <path d="M18 60 Q18 18 50 18 Q82 18 82 60 Z" fill="#2563eb" />
@@ -161,7 +152,6 @@ export const MEMBER_HATS: readonly MemberHat[] = [
   },
   {
     id: "cowboy",
-    label: "Cowboy hat",
     art: (
       <>
         <path
@@ -178,7 +168,6 @@ export const MEMBER_HATS: readonly MemberHat[] = [
   },
   {
     id: "pirate",
-    label: "Pirate hat",
     art: (
       <>
         <path
@@ -205,30 +194,25 @@ export const MEMBER_HATS: readonly MemberHat[] = [
   },
 ];
 
-/** A hat by its id, or undefined for none or one this version does not draw. */
-export function findMemberHat(
-  id: string | null | undefined,
-): MemberHat | undefined {
-  return id ? MEMBER_HATS.find((hat) => hat.id === id) : undefined;
-}
-
-/** The drawing of one hat, filling its box; decorative. */
+/** The drawing of one hat, filling its box; decorative. Nothing for an unknown id. */
 export function MemberHatArt({
-  hat,
+  hatId,
   className,
 }: {
-  hat: MemberHat;
+  hatId: string;
   className?: string;
 }) {
+  const drawing = HAT_DRAWINGS.find((hat) => hat.id === hatId);
+  if (!drawing) return null;
   return (
     <svg
-      data-testid={`member-hat-${hat.id}`}
+      data-testid={`member-hat-${drawing.id}`}
       viewBox="0 0 100 70"
       aria-hidden="true"
       focusable="false"
       className={className}
     >
-      {hat.art}
+      {drawing.art}
     </svg>
   );
 }

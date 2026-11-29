@@ -2,7 +2,6 @@ import { LogOut, MessageSquare, Settings, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import { useFamilyMembers, useFamilyName, useLogout } from "@/api";
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
-import { WallMessageSheet } from "@/components/messages/wall-message-sheet";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,6 +25,13 @@ import { OptionalChunkBoundary } from "./lazy-module";
 const SettingsSheet = lazy(() =>
   import("@/components/settings/settings-sheet").then((m) => ({
     default: m.SettingsSheet,
+  })),
+);
+// Sending a message to the wall is opened only from here; split out like the
+// profile and mounted on first open.
+const WallMessageSheet = lazy(() =>
+  import("@/components/messages/wall-message-sheet").then((m) => ({
+    default: m.WallMessageSheet,
   })),
 );
 // A member's profile (with the parent/kid and PIN controls) is opened only from
@@ -183,10 +189,16 @@ export function SidebarMenu() {
         </div>
       </SideSheet>
 
-      <WallMessageSheet
-        isOpen={isMessageOpen}
-        onClose={() => setIsMessageOpen(false)}
-      />
+      {isMessageOpen && (
+        <OptionalChunkBoundary>
+          <Suspense fallback={null}>
+            <WallMessageSheet
+              isOpen={isMessageOpen}
+              onClose={() => setIsMessageOpen(false)}
+            />
+          </Suspense>
+        </OptionalChunkBoundary>
+      )}
 
       {/* Settings sheet (code-split, see above) */}
       <OptionalChunkBoundary>

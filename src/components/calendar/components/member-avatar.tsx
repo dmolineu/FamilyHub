@@ -1,13 +1,18 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { BuiltInAvatarArt } from "@/components/shared/built-in-avatar-art";
-import {
-  findMemberHat,
-  MemberHatArt,
-} from "@/components/shared/member-hat-art";
 import { parseAvatar } from "@/lib/avatars";
 import { memberColor } from "@/lib/member-color";
+import { isKnownHat } from "@/lib/member-hats";
 import type { FamilyColor } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+// The drawings load after the first paint: most pictures wear no hat, and the
+// entry chunk is on a budget.
+const MemberHatArt = lazy(() =>
+  import("@/components/shared/member-hat-art").then((m) => ({
+    default: m.MemberHatArt,
+  })),
+);
 
 const sizeClasses = {
   sm: "w-5 h-5 text-[8px]",
@@ -84,17 +89,18 @@ export function MemberAvatar({
     </span>
   );
 
-  const hatToWear = findMemberHat(hat);
-  if (!hatToWear) return circle;
+  if (!isKnownHat(hat)) return circle;
   // The circle clips its picture, so the hat sits beside it in a wrapper that
   // takes the circle's size, perched over its top edge.
   return (
     <span aria-hidden="true" className="relative inline-flex shrink-0">
       {circle}
-      <MemberHatArt
-        hat={hatToWear}
-        className="pointer-events-none absolute bottom-[62%] left-1/2 w-[115%] -translate-x-1/2 overflow-visible drop-shadow-sm"
-      />
+      <Suspense fallback={null}>
+        <MemberHatArt
+          hatId={hat}
+          className="pointer-events-none absolute bottom-[62%] left-1/2 w-[115%] -translate-x-1/2 overflow-visible drop-shadow-sm"
+        />
+      </Suspense>
     </span>
   );
 }

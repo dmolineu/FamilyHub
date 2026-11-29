@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useFamilyMemberById, useSetMemberHat } from "@/api";
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
-import { MEMBER_HATS } from "@/components/shared/member-hat-art";
+import { MEMBER_HAT_CHOICES } from "@/lib/member-hats";
 import { cn } from "@/lib/utils";
 
 interface MemberHatSectionProps {
@@ -39,7 +39,7 @@ export function MemberHatSection({ memberId }: MemberHatSectionProps) {
 
   const options = [
     { id: null, label: "No hat" },
-    ...MEMBER_HATS.map((h) => ({ id: h.id, label: h.label })),
+    ...MEMBER_HAT_CHOICES.map((h) => ({ id: h.id, label: h.label })),
   ];
 
   return (

@@ -1,4 +1,4 @@
-import { MEMBER_HATS } from "@/components/shared/member-hat-art";
+import { MEMBER_HAT_CHOICES } from "@/lib/member-hats";
 import { colorMap } from "@/lib/types";
 import { render, screen } from "@/test/test-utils";
 import { MemberAvatar } from "./member-avatar";
@@ -87,22 +87,24 @@ describe("MemberAvatar", () => {
     expect(screen.getByText("F")).not.toHaveClass("w-6");
   });
 
-  it("puts the member's hat on top of the circle", () => {
+  it("puts the member's hat on top of the circle", async () => {
     render(<MemberAvatar name="Alice" color="coral" hat="santa" />);
-    expect(screen.getByTestId("member-hat-santa")).toBeInTheDocument();
+    expect(await screen.findByTestId("member-hat-santa")).toBeInTheDocument();
     // The circle itself is unchanged under the hat.
     expect(screen.getByText("A")).toHaveClass("bg-[#b95443]");
   });
 
-  it("draws every hat the server allows", () => {
-    for (const hat of MEMBER_HATS) {
+  it("draws every hat the server allows", async () => {
+    for (const hat of MEMBER_HAT_CHOICES) {
       const { unmount } = render(
         <MemberAvatar name="Alice" color="coral" hat={hat.id} />,
       );
-      expect(screen.getByTestId(`member-hat-${hat.id}`)).toBeInTheDocument();
+      expect(
+        await screen.findByTestId(`member-hat-${hat.id}`),
+      ).toBeInTheDocument();
       unmount();
     }
-    expect(MEMBER_HATS.map((hat) => hat.id)).toEqual([
+    expect(MEMBER_HAT_CHOICES.map((hat) => hat.id)).toEqual([
       "party",
       "crown",
       "santa",
