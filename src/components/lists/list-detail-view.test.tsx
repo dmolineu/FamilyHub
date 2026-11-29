@@ -567,3 +567,46 @@ describe("ListDetailView options placement", () => {
     });
   });
 });
+
+describe("ListDetailView sorting into aisles", () => {
+  it("sorts a grocery list into aisles from the header", async () => {
+    let organized = 0;
+    server.use(
+      http.post(`${API_BASE}/lists/:id/organize`, () => {
+        organized++;
+        return HttpResponse.json({ data: groceryList, message: "" });
+      }),
+    );
+    const { user } = renderDetail();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Sort into aisles" }),
+    );
+
+    await waitFor(() => expect(organized).toBe(1));
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Sorted into aisles" }),
+      ),
+    );
+  });
+
+  it("offers no aisles for a to-do list", async () => {
+    seedMockLists([
+      {
+        ...groceryList,
+        kind: "to-do",
+        name: "Chores",
+        categoryDisplayMode: "flat",
+        categories: [],
+        items: [],
+      },
+    ]);
+    renderDetail();
+
+    expect(await screen.findByText("Chores")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Sort into aisles" }),
+    ).not.toBeInTheDocument();
+  });
+});

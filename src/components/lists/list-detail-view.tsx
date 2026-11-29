@@ -3,6 +3,7 @@ import {
   Pencil,
   Plus,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -11,6 +12,7 @@ import {
   useClearCompleted,
   useDeleteListItem,
   useList,
+  useOrganizeList,
   useUpdateList,
   useUpdateListItem,
   useUpdateListPreferences,
@@ -59,6 +61,7 @@ export function ListDetailView({
   const updateItem = useUpdateListItem(listId);
   const deleteItem = useDeleteListItem(listId);
   const clearCompleted = useClearCompleted(listId);
+  const organize = useOrganizeList(listId);
   const updatePreferences = useUpdateListPreferences();
   const isMobile = useIsMobile();
   // The row overflow control and its actions sheet share this one gate. Using
@@ -218,6 +221,36 @@ export function ListDetailView({
                 </h2>
               </div>
               <div className="flex shrink-0 items-center gap-2">
+                {list.kind === "grocery" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    disabled={organize.isPending}
+                    onClick={() =>
+                      organize.mutate(undefined, {
+                        onSuccess: () =>
+                          toast({
+                            title: "Sorted into aisles",
+                            description:
+                              "Items without an aisle were sorted where they belong.",
+                          }),
+                        onError: (error) =>
+                          toast({
+                            title: "Couldn't sort the list",
+                            description:
+                              error instanceof Error
+                                ? error.message
+                                : "Try again in a moment.",
+                            variant: "destructive",
+                          }),
+                      })
+                    }
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    Sort into aisles
+                  </Button>
+                )}
                 {!isMobile && (
                   <Button
                     type="button"
