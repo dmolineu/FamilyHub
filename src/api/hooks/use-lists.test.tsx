@@ -41,6 +41,7 @@ import {
   useListCategories,
   useListPreferences,
   useLists,
+  useOrganizeList,
   useRenameListCategory,
   useReorderListCategories,
   useUpdateList,
@@ -1614,5 +1615,48 @@ describe("useLists", () => {
       expect(reorderSpy).not.toHaveBeenCalled();
       expectGroceryStateUnchanged(groceryWithCat.id);
     });
+  });
+
+  it("files a grocery list into aisles and shows the list the server sends back", async () => {
+    seedMockLists([groceryList]);
+    const organized: ListDetail = {
+      ...groceryList,
+      categories: [
+        ...groceryList.categories,
+        {
+          id: "00000000-0000-4000-8000-000000000299",
+          kind: "grocery",
+          name: "Meat & Seafood",
+          sortOrder: groceryList.categories.length,
+        },
+      ],
+    };
+    let organizeCalls = 0;
+    server.use(
+      http.post(`${API_BASE}/lists/:id/organize`, () => {
+        organizeCalls++;
+        return HttpResponse.json({
+          data: organized,
+          message: "List organized",
+        });
+      }),
+    );
+    const { result: watched } = renderHook(() => useList(groceryList.id), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(watched.current.isSuccess).toBe(true));
+
+    const { result } = renderHook(() => useOrganizeList(groceryList.id), {
+      wrapper: createWrapper(),
+    });
+    result.current.mutate();
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(organizeCalls).toBe(1);
+    expect(
+      queryClient
+        .getQueryData<ApiResponse<ListDetail>>(listsKeys.detail(groceryList.id))
+        ?.data.categories.map((c) => c.name),
+    ).toContain("Meat & Seafood");
   });
 });

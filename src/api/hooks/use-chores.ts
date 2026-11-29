@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiException } from "@/api/client";
 import { FAMILY_DATA_REFRESH_MS } from "@/api/live-refresh";
 import { choreService } from "@/api/services";
+import { assertOnlineForWrite } from "@/lib/offline/read-only-guard";
 import type {
   ApiResponse,
   ChoreActivityEntry,
@@ -21,6 +22,7 @@ import type {
   ParentPinRequest,
   PendingApprovalCount,
   PendingChoreApproval,
+  PointsAdjustmentRequest,
   UpdateChoreTemplateRequest,
   UpdateCurrentPeriodCompletionRequest,
 } from "@/lib/types";
@@ -468,6 +470,28 @@ export function useDecideChoreApprovals() {
     mutationFn: (request) => choreService.decideApprovals(request),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: choreKeys.all });
+    },
+  });
+}
+
+/**
+ * A parent gives or takes away points by hand with their PIN; the balances and
+ * the board's points refresh.
+ */
+export function useAdjustPoints() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    ApiResponse<ChorePoints>,
+    ApiException,
+    PointsAdjustmentRequest
+  >({
+    mutationFn: (request) => {
+      assertOnlineForWrite();
+      return choreService.adjustPoints(request);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: choreKeys.points() });
     },
   });
 }

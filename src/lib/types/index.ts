@@ -14,4 +14,5 @@ export * from "./recipes";
 export * from "./rewards";
 export * from "./sports";
 export * from "./theme";
+export * from "./wall-messages";
 export * from "./weather";

@@ -20,6 +20,7 @@ import type {
   FamilyMutationResponse,
   MemberMutationResponse,
   ParentPinRequest,
+  SetMemberHatRequest,
   SetMemberPinRequest,
   SetMemberRoleRequest,
   SetMemberThemeRequest,
@@ -480,6 +481,36 @@ export function useSetMemberTheme() {
     mutationFn: ({ id, ...body }: { id: string } & SetMemberThemeRequest) => {
       assertOnlineForWrite();
       return familyService.setMemberTheme(id, body);
+    },
+    onSuccess: (response, variables) => {
+      patchCachedMember(queryClient, variables.id, () => response.data);
+    },
+  });
+}
+
+/** Sets a member's night look (`builtin:<id>`, `pack:<name>` or null), leaving the day look. */
+export function useSetMemberNightTheme() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string } & SetMemberThemeRequest) => {
+      assertOnlineForWrite();
+      return familyService.setMemberNightTheme(id, body);
+    },
+    onSuccess: (response, variables) => {
+      patchCachedMember(queryClient, variables.id, () => response.data);
+    },
+  });
+}
+
+/** Puts a hat on a member's picture, or (null) takes it off. */
+export function useSetMemberHat() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string } & SetMemberHatRequest) => {
+      assertOnlineForWrite();
+      return familyService.setMemberHat(id, body);
     },
     onSuccess: (response, variables) => {
       patchCachedMember(queryClient, variables.id, () => response.data);

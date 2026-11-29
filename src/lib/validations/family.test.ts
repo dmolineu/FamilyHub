@@ -315,6 +315,23 @@ describe("family validations", () => {
         ).toBeNull();
       });
 
+      it("keeps a member's night look and hat, and drops unreadable ones", () => {
+        expect(
+          familyMemberSchema.parse({
+            ...validMember,
+            nightTheme: "builtin:midnight",
+            hat: "santa",
+          }),
+        ).toMatchObject({ nightTheme: "builtin:midnight", hat: "santa" });
+        const bad = familyMemberSchema.parse({
+          ...validMember,
+          nightTheme: 42,
+          hat: { not: "a hat" },
+        });
+        expect(bad.nightTheme).toBeNull();
+        expect(bad.hat).toBeNull();
+      });
+
       it("keeps the family's revert time", () => {
         expect(
           validateFamilyData({

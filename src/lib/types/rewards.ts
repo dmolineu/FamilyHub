@@ -4,6 +4,15 @@ export interface Reward {
   title: string;
   description: string | null;
   points: number;
+  /** One emoji, or null; absent from servers before icons. */
+  icon?: string | null;
+  /** Who may ask for it; empty or absent means everyone. */
+  memberIds?: string[];
+}
+
+/** True when the member may ask for the reward: it is for everyone, or for them. */
+export function isRewardOfferedTo(reward: Reward, memberId: string): boolean {
+  return !reward.memberIds?.length || reward.memberIds.includes(memberId);
 }
 
 export type RedemptionStatus =
@@ -37,6 +46,10 @@ export interface RewardWriteRequest {
   title: string;
   description?: string | null;
   points: number;
+  /** One emoji; null or omitted for none. */
+  icon?: string | null;
+  /** Who it is for; omitted or empty means everyone. */
+  memberIds?: string[];
 }
 
 /** A parent's decision on waiting asks, with their own PIN. */

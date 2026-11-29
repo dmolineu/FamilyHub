@@ -1,6 +1,7 @@
 import type { FamilyColor } from "./family";
 
-export type ChoreCadence = "DAILY" | "WEEKLY" | "MONTHLY";
+/** AFTER_DONE comes back `repeatEveryDays` after it was last done (a shower every 2 days). */
+export type ChoreCadence = "DAILY" | "WEEKLY" | "MONTHLY" | "AFTER_DONE";
 
 /** java.time.DayOfWeek names, as the API sends them (ISO order, Monday first). */
 export type DayOfWeek =
@@ -39,6 +40,12 @@ export interface ChoreBoardItem {
   status?: ChoreCompletionStatus | null;
   /** The chore's points; null for chores made before points existed. */
   points?: number | null;
+  /** AFTER_DONE only: days from one completion until it is due again. */
+  repeatEveryDays?: number | null;
+  /** "HH:mm" when in the day it is meant to be done; null for any time. */
+  timeOfDay?: string | null;
+  /** One emoji, or null. */
+  icon?: string | null;
 }
 
 export type ChoreCompletionStatus = "PENDING" | "APPROVED";
@@ -87,6 +94,12 @@ export interface CreateChoreTemplateRequest {
   activeFrom: string;
   /** 1 to 100; the form always asks for it. */
   points?: number;
+  /** AFTER_DONE only, and required for it: 1 to 60. */
+  repeatEveryDays?: number;
+  /** "HH:mm"; omitted for any time. */
+  timeOfDay?: string;
+  /** One emoji; omitted for none. */
+  icon?: string;
 }
 
 export interface UpdateChoreTemplateRequest {
@@ -98,6 +111,13 @@ export interface UpdateChoreTemplateRequest {
   activeFrom?: string;
   archived?: boolean;
   points?: number;
+  repeatEveryDays?: number;
+  /** "HH:mm"; omit to leave unchanged. */
+  timeOfDay?: string;
+  /** True makes it an any-time chore again. */
+  clearTimeOfDay?: boolean;
+  /** Omit to leave unchanged; "" removes the icon. */
+  icon?: string;
 }
 
 export interface ChoreTemplate {
@@ -111,6 +131,9 @@ export interface ChoreTemplate {
   createdAt: string;
   updatedAt: string;
   points?: number | null;
+  repeatEveryDays?: number | null;
+  timeOfDay?: string | null;
+  icon?: string | null;
 }
 
 export interface UpdateCurrentPeriodCompletionRequest {
@@ -174,7 +197,9 @@ export type ChoreActivityKind =
   | "UNCOMPLETED"
   | "REVERSED"
   | "REDEEMED"
-  | "DECLINED";
+  | "DECLINED"
+  /** A parent gave (positive) or took away (negative) points by hand. */
+  | "ADJUSTED";
 
 /** One line of the chore log. */
 export interface ChoreActivityEntry {
@@ -198,6 +223,15 @@ export interface ChoreActivityRequest {
   approverMemberId: string;
   pin: string;
   memberId?: string;
+}
+
+/** A parent giving (positive) or taking away (negative) points by hand, with their PIN. */
+export interface PointsAdjustmentRequest {
+  approverMemberId: string;
+  pin: string;
+  memberId: string;
+  points: number;
+  reason?: string;
 }
 
 /** A parent naming themselves with their own PIN (opens the approvals list). */

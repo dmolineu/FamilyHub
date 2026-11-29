@@ -19,4 +19,5 @@ export {
   themePackFileName,
   themePackService,
 } from "./theme-pack.service";
+export { wallMessagesService } from "./wall-messages.service";
 export { weatherService } from "./weather.service";

@@ -18,6 +18,7 @@ import {
 import { createTestQueryClient, seedFamilyStore } from "@/test/test-utils";
 import {
   choreKeys,
+  useAdjustPoints,
   useChoresBoard,
   useCompleteChoreForCurrentPeriod,
   useUncompleteChoreForCurrentPeriod,
@@ -793,5 +794,49 @@ describe("useChores hooks", () => {
     await waitFor(() => {
       expect(capturedUpdateTemplateBody).toEqual({ archived: true });
     });
+  });
+
+  it("gives or takes away points with a parent's PIN and refreshes the balances", async () => {
+    let capturedBody: unknown;
+    server.use(
+      http.post(`${API_BASE}/chores/points/adjust`, async ({ request }) => {
+        capturedBody = await request.json();
+        return HttpResponse.json({
+          data: {
+            memberId: "member-1",
+            memberName: "Leo",
+            role: "KID",
+            points: 39,
+          },
+          message: "Points changed",
+        });
+      }),
+    );
+    const queryClient = createCacheQueryClient();
+    queryClient.setQueryData(choreKeys.points(), { data: [], message: "" });
+
+    const { result } = renderHook(() => useAdjustPoints(), {
+      wrapper: createWrapper(queryClient),
+    });
+    result.current.mutate({
+      approverMemberId: "parent-1",
+      pin: "2468",
+      memberId: "member-1",
+      points: 39,
+      reason: "Carried over from Skylight",
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(capturedBody).toEqual({
+      approverMemberId: "parent-1",
+      pin: "2468",
+      memberId: "member-1",
+      points: 39,
+      reason: "Carried over from Skylight",
+    });
+    expect(result.current.data?.data.points).toBe(39);
+    expect(queryClient.getQueryState(choreKeys.points())?.isInvalidated).toBe(
+      true,
+    );
   });
 });

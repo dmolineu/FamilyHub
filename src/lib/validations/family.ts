@@ -268,6 +268,10 @@ export const familyMemberSchema = z.object({
   role: z.enum(["PARENT", "KID"]).optional().catch(undefined),
   hasPin: z.boolean().optional().catch(undefined),
   theme: z.string().max(100).nullish().catch(null),
+  /** Their look after sunset; same forms as `theme`. */
+  nightTheme: z.string().max(100).nullish().catch(null),
+  /** A hat drawn over their picture (see member-hats). */
+  hat: z.string().max(20).nullish().catch(null),
 });
 
 /**

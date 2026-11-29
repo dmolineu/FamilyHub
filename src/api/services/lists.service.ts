@@ -82,6 +82,11 @@ export const listsService = {
     );
   },
 
+  /** Files a grocery list's uncategorized items into aisles, adding missing aisles. */
+  organize(listId: string): Promise<ListDetailApiResponse> {
+    return httpClient.post<ListDetailApiResponse>(`/lists/${listId}/organize`);
+  },
+
   getPreferences(): Promise<ListPreferencesApiResponse> {
     return httpClient.get<ListPreferencesApiResponse>("/lists/preferences");
   },

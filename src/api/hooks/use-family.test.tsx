@@ -14,7 +14,11 @@ import {
 } from "vitest";
 import { FAMILY_STORAGE_KEY } from "@/lib/constants";
 import type { FamilyApiResponse, FamilyData, FamilyMember } from "@/lib/types";
-import { resetMockFamily, seedMockFamily } from "@/test/mocks/handlers";
+import {
+  API_BASE,
+  resetMockFamily,
+  seedMockFamily,
+} from "@/test/mocks/handlers";
 import { server } from "@/test/mocks/server";
 import { seedAuthStore } from "@/test/test-utils";
 import {
@@ -29,6 +33,8 @@ import {
   useFamilyMembers,
   useFamilyName,
   useRemoveMember,
+  useSetMemberHat,
+  useSetMemberNightTheme,
   useSetupComplete,
   useUnusedColors,
   useUpdateFamily,
@@ -637,6 +643,80 @@ describe("useUpdateMember", () => {
       (m: FamilyMember) => m.id === "member-1",
     );
     expect(updatedMember.color).toBe("purple");
+  });
+});
+
+describe("useSetMemberNightTheme and useSetMemberHat", () => {
+  beforeEach(() => {
+    seedMockFamily(testFamily);
+    queryClient.setQueryData<FamilyApiResponse>(familyKeys.family(), {
+      data: testFamily,
+    });
+  });
+
+  it("sets a member's night look without touching the day look", async () => {
+    let capturedBody: unknown;
+    server.use(
+      http.put(
+        `${API_BASE}/family/members/:id/night-theme`,
+        async ({ request }) => {
+          capturedBody = await request.json();
+          return HttpResponse.json({
+            data: { ...testMember1, nightTheme: "builtin:midnight" },
+            message: "Night theme updated",
+          });
+        },
+      ),
+    );
+    const { result: watched } = renderHook(() => useFamily(), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(watched.current.isSuccess).toBe(true));
+    const { result } = renderHook(() => useSetMemberNightTheme(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({ id: "member-1", theme: "builtin:midnight" });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(capturedBody).toEqual({ theme: "builtin:midnight" });
+    const cached = queryClient.getQueryData<FamilyApiResponse>(
+      familyKeys.family(),
+    );
+    expect(
+      cached?.data.members.find((m) => m.id === "member-1")?.nightTheme,
+    ).toBe("builtin:midnight");
+  });
+
+  it("puts a hat on a member and keeps it in the cached family", async () => {
+    let capturedBody: unknown;
+    server.use(
+      http.put(`${API_BASE}/family/members/:id/hat`, async ({ request }) => {
+        capturedBody = await request.json();
+        return HttpResponse.json({
+          data: { ...testMember1, hat: "santa" },
+          message: "Hat updated",
+        });
+      }),
+    );
+    const { result: watched } = renderHook(() => useFamily(), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(watched.current.isSuccess).toBe(true));
+    const { result } = renderHook(() => useSetMemberHat(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({ id: "member-1", hat: "santa" });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(capturedBody).toEqual({ hat: "santa" });
+    const cached = queryClient.getQueryData<FamilyApiResponse>(
+      familyKeys.family(),
+    );
+    expect(cached?.data.members.find((m) => m.id === "member-1")?.hat).toBe(
+      "santa",
+    );
   });
 });
 

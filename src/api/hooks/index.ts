@@ -33,6 +33,7 @@ export {
 export {
   choreKeys,
   isStaleChorePeriodError,
+  useAdjustPoints,
   useChoreActivity,
   useChorePoints,
   useChoresBoard,
@@ -61,6 +62,8 @@ export {
   useFamilyName,
   useParentUnlock,
   useRemoveMember,
+  useSetMemberHat,
+  useSetMemberNightTheme,
   useSetMemberPin,
   useSetMemberRole,
   useSetMemberTheme,
@@ -100,6 +103,7 @@ export {
   useListCategories,
   useListPreferences,
   useLists,
+  useOrganizeList,
   useRenameListCategory,
   useReorderListCategories,
   useUpdateList,
@@ -171,4 +175,10 @@ export {
   useSelectThemePack,
   useThemePacks,
 } from "./use-theme-packs";
+export {
+  useDismissWallMessage,
+  useSendWallMessage,
+  useWallMessages,
+  wallMessageKeys,
+} from "./use-wall-messages";
 export { useWeather, weatherKeys } from "./use-weather";

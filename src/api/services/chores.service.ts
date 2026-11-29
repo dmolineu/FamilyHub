@@ -13,6 +13,7 @@ import type {
   ParentPinRequest,
   PendingApprovalCount,
   PendingChoreApproval,
+  PointsAdjustmentRequest,
   UpdateChoreTemplateRequest,
   UpdateCurrentPeriodCompletionRequest,
 } from "@/lib/types";
@@ -92,6 +93,16 @@ export const choreService = {
   /** Every member's points balance. */
   async getPoints(): Promise<ApiResponse<ChorePoints[]>> {
     return httpClient.get<ApiResponse<ChorePoints[]>>("/chores/points");
+  },
+
+  /** A parent gives or takes away points by hand; returns the member's new balance. */
+  async adjustPoints(
+    request: PointsAdjustmentRequest,
+  ): Promise<ApiResponse<ChorePoints>> {
+    return httpClient.post<ApiResponse<ChorePoints>>(
+      "/chores/points/adjust",
+      request,
+    );
   },
 
   /** The chore log; a POST so the PIN never sits in a URL. */

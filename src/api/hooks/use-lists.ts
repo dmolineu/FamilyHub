@@ -389,6 +389,32 @@ export function useClearCompleted(listId: string) {
   });
 }
 
+/**
+ * Files a grocery list's uncategorized items into their aisles. The server may add
+ * an aisle (say Meat & Seafood), so the list comes back whole and the grocery
+ * category catalog is refetched.
+ */
+export function useOrganizeList(listId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => {
+      assertOnlineForWrite();
+      return listsService.organize(listId);
+    },
+    onSuccess: (response) => {
+      queryClient.setQueryData<ListDetailApiResponse>(
+        listsKeys.detail(listId),
+        response,
+      );
+      queryClient.invalidateQueries({ queryKey: listsKeys.hub() });
+      queryClient.invalidateQueries({
+        queryKey: listsKeys.categories("grocery"),
+      });
+    },
+  });
+}
+
 export function useUpdateListPreferences() {
   const queryClient = useQueryClient();
 

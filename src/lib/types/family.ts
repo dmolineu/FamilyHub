@@ -49,6 +49,10 @@ export interface FamilyMember {
    * `pack:<pack name>`. Null or absent: the screen keeps its own look.
    */
   theme?: string | null;
+  /** Their look after sunset, in the same forms; null keeps `theme` on at night. */
+  nightTheme?: string | null;
+  /** A hat drawn over their picture (party, crown, santa...); null for none. */
+  hat?: string | null;
 }
 
 /**
@@ -206,6 +210,11 @@ export interface UpdateMemberRequest {
 /** A member's own look: `builtin:<id>`, `pack:<pack name>`, or null for the screen's own. */
 export interface SetMemberThemeRequest {
   theme: string | null;
+}
+
+/** A hat over a member's picture, or null to take it off. */
+export interface SetMemberHatRequest {
+  hat: string | null;
 }
 
 export interface SetMemberRoleRequest {

@@ -5,6 +5,7 @@ import type {
   FamilyMutationResponse,
   MemberMutationResponse,
   ParentPinRequest,
+  SetMemberHatRequest,
   SetMemberPinRequest,
   SetMemberRoleRequest,
   SetMemberThemeRequest,
@@ -57,6 +58,28 @@ export const familyService = {
   ): Promise<MemberMutationResponse> {
     return httpClient.put<MemberMutationResponse>(
       `/family/members/${id}/theme`,
+      request,
+    );
+  },
+
+  /** Sets the look this member's screen switches to after sunset; null keeps their day look. */
+  async setMemberNightTheme(
+    id: string,
+    request: SetMemberThemeRequest,
+  ): Promise<MemberMutationResponse> {
+    return httpClient.put<MemberMutationResponse>(
+      `/family/members/${id}/night-theme`,
+      request,
+    );
+  },
+
+  /** Puts a hat on a member's picture, or (null) takes it off. */
+  async setMemberHat(
+    id: string,
+    request: SetMemberHatRequest,
+  ): Promise<MemberMutationResponse> {
+    return httpClient.put<MemberMutationResponse>(
+      `/family/members/${id}/hat`,
       request,
     );
   },
