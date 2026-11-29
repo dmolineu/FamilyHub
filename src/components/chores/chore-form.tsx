@@ -30,6 +30,22 @@ const DAY_CHIPS: ReadonlyArray<{
   { value: "SATURDAY", label: "Saturday", short: "Sa" },
 ];
 
+/** Quick picks for a chore's icon; any emoji can be typed instead. */
+const ICON_CHOICES = [
+  "🧹",
+  "🧺",
+  "👕",
+  "🛁",
+  "🗑️",
+  "🍽️",
+  "🛏️",
+  "🦷",
+  "🐶",
+  "📚",
+  "🌱",
+  "⭐",
+] as const;
+
 interface ChoreFormProps {
   defaultValues?: Partial<ChoreFormInput>;
   onSubmit: (data: ChoreFormData) => void;
@@ -56,6 +72,13 @@ export function ChoreForm({
     defaultValues?.points === undefined || defaultValues?.points === null
       ? ""
       : String(defaultValues.points);
+  const defaultGap =
+    defaultValues?.repeatEveryDays === undefined ||
+    defaultValues?.repeatEveryDays === null
+      ? ""
+      : String(defaultValues.repeatEveryDays);
+  const defaultTime = defaultValues?.timeOfDay ?? "";
+  const defaultIcon = defaultValues?.icon ?? "";
   const titleRef = useRef<HTMLInputElement | null>(null);
 
   const initialValues = useMemo(
@@ -70,6 +93,9 @@ export function ChoreForm({
         ? (defaultDaysKey.split("|") as DayOfWeek[])
         : [],
       points: defaultPoints,
+      repeatEveryDays: defaultGap,
+      timeOfDay: defaultTime,
+      icon: defaultIcon,
     }),
     [
       defaultTitle,
@@ -77,6 +103,9 @@ export function ChoreForm({
       defaultCadence,
       defaultDaysKey,
       defaultPoints,
+      defaultGap,
+      defaultTime,
+      defaultIcon,
     ],
   );
 
@@ -106,6 +135,7 @@ export function ChoreForm({
   const assignedToMemberIds = watch("assignedToMemberIds") ?? [];
   const cadence = watch("cadence") ?? "DAILY";
   const daysOfWeek = watch("daysOfWeek") ?? [];
+  const icon = watch("icon") ?? "";
 
   const toggleDay = (day: DayOfWeek) => {
     const next = daysOfWeek.includes(day)
@@ -125,6 +155,7 @@ export function ChoreForm({
     { value: "DAILY", label: "Daily" },
     { value: "WEEKLY", label: "Weekly" },
     { value: "MONTHLY", label: "Monthly" },
+    { value: "AFTER_DONE", label: "After it's done" },
   ];
 
   return (
@@ -170,7 +201,7 @@ export function ChoreForm({
 
       <div className="space-y-2">
         <Label>Repeats</Label>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {cadenceOptions.map((option) => (
             <Button
               key={option.value}
@@ -186,6 +217,9 @@ export function ChoreForm({
                 if (option.value !== "WEEKLY") {
                   setValue("daysOfWeek", [], { shouldDirty: true });
                 }
+                if (option.value !== "AFTER_DONE") {
+                  setValue("repeatEveryDays", "", { shouldDirty: true });
+                }
               }}
               className="min-w-0"
             >
@@ -194,6 +228,30 @@ export function ChoreForm({
           ))}
         </div>
         <FormError message={errors.cadence?.message} />
+        {cadence === "AFTER_DONE" && (
+          <div className="space-y-1 pt-2">
+            <Label htmlFor="chore-gap" className="text-xs font-normal">
+              Days until it's due again
+            </Label>
+            <Input
+              id="chore-gap"
+              type="text"
+              inputMode="numeric"
+              maxLength={2}
+              placeholder="2"
+              {...register("repeatEveryDays")}
+              className={cn(
+                "w-24 bg-input",
+                errors.repeatEveryDays && "border-destructive",
+              )}
+              aria-invalid={!!errors.repeatEveryDays}
+            />
+            <p className="text-xs text-muted-foreground">
+              Counted from the day it's done, like a shower every 2 days.
+            </p>
+            <FormError message={errors.repeatEveryDays?.message} />
+          </div>
+        )}
         {cadence === "WEEKLY" && (
           <fieldset className="m-0 border-0 p-0 pt-2">
             <legend className="mb-2 text-xs text-muted-foreground">
@@ -223,6 +281,62 @@ export function ChoreForm({
             </div>
           </fieldset>
         )}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="chore-time">Time of day (optional)</Label>
+        <Input
+          id="chore-time"
+          type="time"
+          {...register("timeOfDay")}
+          className={cn(
+            "w-36 bg-input",
+            errors.timeOfDay && "border-destructive",
+          )}
+          aria-invalid={!!errors.timeOfDay}
+        />
+        <p className="text-xs text-muted-foreground">
+          Puts it under Morning, Afternoon or Evening on the board.
+        </p>
+        <FormError message={errors.timeOfDay?.message} />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="chore-icon">Icon (optional)</Label>
+        <div className="flex flex-wrap items-center gap-2">
+          {ICON_CHOICES.map((choice) => {
+            const pressed = icon === choice;
+            return (
+              <button
+                key={choice}
+                type="button"
+                aria-label={`Icon ${choice}`}
+                aria-pressed={pressed}
+                onClick={() =>
+                  setValue("icon", pressed ? "" : choice, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                className={cn(
+                  "flex h-11 w-11 items-center justify-center rounded-full text-xl transition-all",
+                  pressed ? "bg-primary/20 ring-2 ring-primary" : "bg-muted",
+                )}
+              >
+                {choice}
+              </button>
+            );
+          })}
+          <Input
+            id="chore-icon"
+            {...register("icon")}
+            placeholder="or type one"
+            maxLength={16}
+            className={cn("w-28 bg-input", errors.icon && "border-destructive")}
+            aria-invalid={!!errors.icon}
+          />
+        </div>
+        <FormError message={errors.icon?.message} />
       </div>
 
       <div className="space-y-2">

@@ -161,6 +161,49 @@ describe("ChoreLogSheet", () => {
     expect(items[1]).toHaveTextContent("-20");
   });
 
+  it("says who gave or took away points by hand, and why", async () => {
+    server.use(
+      http.post(`${API_BASE}/chores/activity`, () =>
+        HttpResponse.json({
+          data: [
+            entry({
+              id: "p2",
+              kind: "ADJUSTED",
+              choreTemplateId: null,
+              choreTitle: "Points taken away",
+              points: -3,
+              actorMemberId: "dad",
+              actorName: "Dad",
+              reason: null,
+              occurredAt: "2026-10-26T01:00:00Z",
+            }),
+            entry({
+              id: "p1",
+              kind: "ADJUSTED",
+              choreTemplateId: null,
+              choreTitle: "Points added",
+              points: 39,
+              actorMemberId: "mom",
+              actorName: "Mom",
+              reason: "Carried over from Skylight",
+              occurredAt: "2026-10-26T00:30:00Z",
+            }),
+          ],
+          message: "",
+        }),
+      ),
+    );
+    await open();
+
+    const items = await screen.findAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Taken away by Dad");
+    expect(items[0]).toHaveTextContent("-3");
+    expect(items[1]).toHaveTextContent(
+      "Given by Mom: Carried over from Skylight",
+    );
+    expect(items[1]).toHaveTextContent("+39");
+  });
+
   it("shows the kids' points balances", async () => {
     await open();
 

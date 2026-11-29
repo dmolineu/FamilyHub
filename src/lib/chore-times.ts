@@ -80,3 +80,15 @@ export function formatDateTimeInZone(
     timeZone: zoneOrDevice(timeZone),
   });
 }
+
+/** Where a chore sits in the day on the board. */
+export type PartOfDay = "Morning" | "Afternoon" | "Evening" | "Any time";
+
+/** The part of the day an "HH:mm" chore time falls in; no time is "Any time". */
+export function partOfDay(timeOfDay: string | null | undefined): PartOfDay {
+  if (!timeOfDay) return "Any time";
+  const hour = Number.parseInt(timeOfDay.slice(0, 2), 10);
+  if (hour < 12) return "Morning";
+  if (hour < 17) return "Afternoon";
+  return "Evening";
+}

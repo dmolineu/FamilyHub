@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  fireEvent,
   renderWithUser,
   screen,
   seedFamilyStore,
@@ -179,6 +180,74 @@ describe("ChoreForm", () => {
           daysOfWeek: [],
           points: 1,
         });
+      },
+      { timeout: TEST_TIMEOUTS.FORM_SUBMIT },
+    );
+  });
+
+  it("repeats a chore a number of days after it's done", async () => {
+    const { user } = renderWithUser(
+      <ChoreForm onSubmit={onSubmit} onCancel={onCancel} />,
+    );
+
+    expect(
+      screen.queryByLabelText(/days until it's due again/i),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "After it's done" }));
+    await typeAndWait(user, screen.getByLabelText(/chore name/i), "Shower");
+    await typeAndWait(
+      user,
+      screen.getByLabelText(/days until it's due again/i),
+      "2",
+    );
+    await typeAndWait(user, screen.getByLabelText("Points"), "1");
+    await user.click(screen.getByRole("button", { name: /save chore/i }));
+
+    await waitFor(
+      () => {
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Shower",
+            cadence: "AFTER_DONE",
+            repeatEveryDays: 2,
+            daysOfWeek: [],
+          }),
+        );
+      },
+      { timeout: TEST_TIMEOUTS.FORM_SUBMIT },
+    );
+  });
+
+  it("takes a time of day and an icon picked from the quick row", async () => {
+    const { user } = renderWithUser(
+      <ChoreForm onSubmit={onSubmit} onCancel={onCancel} />,
+    );
+
+    await typeAndWait(
+      user,
+      screen.getByLabelText(/chore name/i),
+      "Fold laundry",
+    );
+    await typeAndWait(user, screen.getByLabelText("Points"), "1");
+    fireEvent.change(screen.getByLabelText(/time of day/i), {
+      target: { value: "20:00" },
+    });
+    await user.click(screen.getByRole("button", { name: "Icon 🧺" }));
+    expect(screen.getByRole("button", { name: "Icon 🧺" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: /save chore/i }));
+
+    await waitFor(
+      () => {
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Fold laundry",
+            timeOfDay: "20:00",
+            icon: "🧺",
+          }),
+        );
       },
       { timeout: TEST_TIMEOUTS.FORM_SUBMIT },
     );

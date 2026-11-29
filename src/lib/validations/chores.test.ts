@@ -98,4 +98,72 @@ describe("choreFormSchema", () => {
 
     expect(result.success).toBe(false);
   });
+
+  const base = {
+    title: "Shower",
+    assignedToMemberIds: ["member-1"],
+    points: "1",
+  };
+
+  it("needs a gap of 1 to 60 days for a chore that repeats after it's done", () => {
+    const ok = choreFormSchema.safeParse({
+      ...base,
+      cadence: "AFTER_DONE",
+      repeatEveryDays: "2",
+    });
+    expect(ok.success && ok.data.repeatEveryDays).toBe(2);
+    for (const bad of ["", "0", "61", "1.5"]) {
+      expect(
+        choreFormSchema.safeParse({
+          ...base,
+          cadence: "AFTER_DONE",
+          repeatEveryDays: bad,
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("drops the gap for any other cadence", () => {
+    const result = choreFormSchema.safeParse({
+      ...base,
+      cadence: "DAILY",
+      repeatEveryDays: "3",
+    });
+    expect(result.success && result.data.repeatEveryDays).toBeUndefined();
+  });
+
+  it("keeps a time of day and an icon, and leaves them out when empty", () => {
+    const set = choreFormSchema.safeParse({
+      ...base,
+      cadence: "DAILY",
+      timeOfDay: "20:00",
+      icon: " 👕 ",
+    });
+    expect(set.success && set.data).toMatchObject({
+      timeOfDay: "20:00",
+      icon: "👕",
+    });
+    const empty = choreFormSchema.safeParse({
+      ...base,
+      cadence: "DAILY",
+      timeOfDay: "",
+      icon: "",
+    });
+    expect(empty.success && empty.data.timeOfDay).toBeUndefined();
+    expect(empty.success && empty.data.icon).toBeUndefined();
+    expect(
+      choreFormSchema.safeParse({
+        ...base,
+        cadence: "DAILY",
+        timeOfDay: "25:00",
+      }).success,
+    ).toBe(false);
+    expect(
+      choreFormSchema.safeParse({
+        ...base,
+        cadence: "DAILY",
+        icon: "not an icon at all",
+      }).success,
+    ).toBe(false);
+  });
 });

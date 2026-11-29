@@ -220,3 +220,45 @@ describe("ChoreRow approvals", () => {
     expect(screen.queryByText(/pts/)).not.toBeInTheDocument();
   });
 });
+
+describe("ChoreRow icons, times and after-done chores", () => {
+  it("shows the chore's icon before its title", () => {
+    render(
+      <ChoreRow chore={{ ...baseChore, icon: "🧺" }} onComplete={() => {}} />,
+    );
+    expect(screen.getByTestId("chore-icon")).toHaveTextContent("🧺");
+  });
+
+  it("shows when in the day it is meant to be done", () => {
+    render(
+      <ChoreRow
+        chore={{ ...baseChore, timeOfDay: "20:00" }}
+        activeScope="TODAY"
+        onComplete={() => {}}
+      />,
+    );
+    expect(screen.getByText("8:00 PM")).toBeInTheDocument();
+  });
+
+  it("says how long an after-done chore rests, even among today's chores", () => {
+    render(
+      <ChoreRow
+        chore={{ ...baseChore, cadence: "AFTER_DONE", repeatEveryDays: 2 }}
+        activeScope="TODAY"
+        onComplete={() => {}}
+      />,
+    );
+    expect(screen.getByText("Every 2 days after done")).toBeInTheDocument();
+  });
+
+  it("says every day for a one-day gap", () => {
+    render(
+      <ChoreRow
+        chore={{ ...baseChore, cadence: "AFTER_DONE", repeatEveryDays: 1 }}
+        activeScope="TODAY"
+        onComplete={() => {}}
+      />,
+    );
+    expect(screen.getByText("The day after done")).toBeInTheDocument();
+  });
+});

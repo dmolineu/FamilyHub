@@ -136,6 +136,9 @@ export function ChoresView() {
       daysOfWeek: values.daysOfWeek,
       activeFrom,
       points: values.points,
+      repeatEveryDays: values.repeatEveryDays,
+      timeOfDay: values.timeOfDay,
+      icon: values.icon,
     });
   };
 

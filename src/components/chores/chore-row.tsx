@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { haptics } from "@/lib/haptics";
 import { memberColor } from "@/lib/member-color";
+import { format24hTo12h } from "@/lib/time-utils";
 import type {
   ChoreBoardItem,
   ChoreCadence,
@@ -45,6 +46,10 @@ function cadenceLabel(chore: ChoreBoardItem): string {
       ? chore.daysOfWeek.map((day) => SHORT_DAY[day]).join(" · ")
       : "Weekly";
   }
+  if (chore.cadence === "AFTER_DONE") {
+    const gap = chore.repeatEveryDays ?? 1;
+    return gap === 1 ? "The day after done" : `Every ${gap} days after done`;
+  }
   return "Monthly";
 }
 
@@ -52,6 +57,8 @@ const IMPLIED_BY: Record<ChoreCadence, ChoreScope> = {
   DAILY: "TODAY",
   WEEKLY: "THIS_WEEK",
   MONTHLY: "THIS_MONTH",
+  // Due on the days after its gap, but never implied: the gap is worth reading.
+  AFTER_DONE: "TODAY" as ChoreScope,
 };
 
 export function ChoreRow({
@@ -63,7 +70,9 @@ export function ChoreRow({
   onComplete,
   onUncomplete,
 }: ChoreRowProps) {
-  const showCadence = IMPLIED_BY[chore.cadence] !== activeScope;
+  const showCadence =
+    chore.cadence === "AFTER_DONE" || IMPLIED_BY[chore.cadence] !== activeScope;
+  const timeLabel = chore.timeOfDay ? format24hTo12h(chore.timeOfDay) : null;
   // A kid's tick that a parent has not approved yet: done, but no points yet.
   const isPending = chore.completed && chore.status === "PENDING";
   const hasPoints = typeof chore.points === "number" && chore.points > 0;
@@ -142,6 +151,15 @@ export function ChoreRow({
             )}
           </span>
 
+          {chore.icon && (
+            <span
+              data-testid="chore-icon"
+              aria-hidden="true"
+              className="shrink-0 text-2xl leading-none"
+            >
+              {chore.icon}
+            </span>
+          )}
           <span className="flex min-w-0 flex-1 flex-col">
             <span
               data-testid="chore-title"
@@ -155,13 +173,15 @@ export function ChoreRow({
             {(chore.completed && completedByName) ||
             showCadence ||
             isPending ||
-            hasPoints ? (
+            hasPoints ||
+            timeLabel ? (
               <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-muted-foreground">
                 {chore.completed && completedByName ? (
                   <span>Done by {completedByName}</span>
                 ) : (
                   showCadence && <span>{cadenceLabel(chore)}</span>
                 )}
+                {timeLabel && <span>{timeLabel}</span>}
                 {isPending && (
                   <span className="font-semibold text-amber-700 dark:text-amber-300">
                     Waiting for a parent

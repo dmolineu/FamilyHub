@@ -5,6 +5,7 @@ import {
   formatDayInZone,
   formatTimeInZone,
   parseServerInstant,
+  partOfDay,
 } from "./chore-times";
 
 const LA = "America/Los_Angeles";
@@ -44,5 +45,18 @@ describe("chore times", () => {
     expect(() =>
       formatTimeInZone("2026-10-25T16:10:00Z", undefined),
     ).not.toThrow();
+  });
+});
+
+describe("partOfDay", () => {
+  it("puts a chore's time of day into morning, afternoon or evening", () => {
+    expect(partOfDay("07:30")).toBe("Morning");
+    expect(partOfDay("11:59")).toBe("Morning");
+    expect(partOfDay("12:00")).toBe("Afternoon");
+    expect(partOfDay("16:59")).toBe("Afternoon");
+    expect(partOfDay("17:00")).toBe("Evening");
+    expect(partOfDay("20:00")).toBe("Evening");
+    expect(partOfDay(null)).toBe("Any time");
+    expect(partOfDay(undefined)).toBe("Any time");
   });
 });
