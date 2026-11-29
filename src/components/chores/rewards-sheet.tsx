@@ -2,6 +2,7 @@ import { ArrowLeft, Gift, Lock, Minus, Plus, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useReducer, useState } from "react";
 import {
   ApiException,
+  useAdjustPoints,
   useArchiveReward,
   useAskForReward,
   useCancelRedemption,
@@ -16,8 +17,10 @@ import { MemberAvatar } from "@/components/calendar/components/member-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MemberMultiSelect } from "@/components/ui/member-multi-select";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
-import type { Reward } from "@/lib/types";
+import { isRewardOfferedTo, type Reward } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { useScreensaverStore } from "@/stores";
 import { APPROVALS_AUTO_LOCK_MS } from "./chore-approvals-sheet";
 import { ParentPinPad } from "./parent-pin-pad";
@@ -45,12 +48,39 @@ interface Draft {
   title: string;
   description: string;
   points: string;
+  icon: string;
+  /** Who it is for; empty means everyone. */
+  memberIds: string[];
 }
+
+/** A parent's hand-made change to someone's points, before it is sent. */
+interface PointsDraft {
+  memberId: string | null;
+  amount: string;
+  reason: string;
+}
+
+const EMPTY_POINTS_DRAFT: PointsDraft = {
+  memberId: null,
+  amount: "",
+  reason: "",
+};
 
 const MAX_POINTS = 10_000;
 
 function pointsText(points: number): string {
   return `${points} point${points === 1 ? "" : "s"}`;
+}
+
+/** A reward's emoji, or the gift icon when it has none. */
+function RewardIcon({ icon }: { icon?: string | null }) {
+  return icon ? (
+    <span className="w-6 shrink-0 text-center text-2xl leading-none">
+      {icon}
+    </span>
+  ) : (
+    <Gift className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+  );
 }
 
 function messageOf(error: unknown): string {
@@ -73,6 +103,7 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
   const createReward = useCreateReward();
   const updateReward = useUpdateReward();
   const archiveReward = useArchiveReward();
+  const adjustPoints = useAdjustPoints();
   const screensaverActive = useScreensaverStore((s) => s.isActive);
 
   const [view, setView] = useState<View>({ kind: "who" });
@@ -80,6 +111,8 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [pointsDraft, setPointsDraft] =
+    useState<PointsDraft>(EMPTY_POINTS_DRAFT);
   const [activity, touched] = useReducer((n: number) => n + 1, 0);
 
   const rewards = shop.data?.rewards ?? [];
@@ -91,6 +124,7 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
     setError(null);
     setDraft(null);
     setRemovingId(null);
+    setPointsDraft(EMPTY_POINTS_DRAFT);
   }, []);
 
   const lock = useCallback(
@@ -125,6 +159,14 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
     ...members.filter((m) => m.role === "KID"),
     ...members.filter((m) => m.role !== "KID"),
   ];
+
+  const forWhom = (reward: Reward) => {
+    if (!reward.memberIds?.length) return "Everyone";
+    const names = reward.memberIds
+      .map((id) => members.find((m) => m.id === id)?.name)
+      .filter(Boolean);
+    return `For ${names.join(", ")}`;
+  };
 
   const balanceOf = (memberId: string) =>
     points.data?.find((p) => p.memberId === memberId)?.points ?? 0;
@@ -176,6 +218,9 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
     const held = heldBy(memberId);
     const available = Math.max(0, balanceOf(memberId) - held);
     const mine = waiting.filter((r) => r.memberId === memberId);
+    const offered = rewards.filter((reward) =>
+      isRewardOfferedTo(reward, memberId),
+    );
 
     const askFor = async (reward: Reward) => {
       setStatus(null);
@@ -230,23 +275,20 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
           </p>
         )}
 
-        {rewards.length === 0 ? (
+        {offered.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No rewards yet. A parent can add some with Manage rewards.
           </p>
         ) : (
           <ul aria-label="Rewards" className="space-y-2">
-            {rewards.map((reward) => {
+            {offered.map((reward) => {
               const short = reward.points - available;
               return (
                 <li
                   key={reward.id}
                   className="flex items-center gap-3 rounded-xl border border-border bg-card p-3"
                 >
-                  <Gift
-                    className="h-6 w-6 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
+                  <RewardIcon icon={reward.icon} />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-foreground">
                       {reward.title}
@@ -393,6 +435,8 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
         title,
         description: draft.description.trim() || null,
         points: value,
+        icon: draft.icon.trim() || null,
+        memberIds: draft.memberIds,
       };
       try {
         if (draft.id) await updateReward.mutateAsync({ id: draft.id, ...body });
@@ -403,6 +447,127 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
         failed(e);
       }
     };
+
+    const changePoints = async (sign: 1 | -1) => {
+      setStatus(null);
+      setError(null);
+      const amount = Number(pointsDraft.amount);
+      const member = members.find((m) => m.id === pointsDraft.memberId);
+      if (!member) {
+        setError("Choose whose points change.");
+        return;
+      }
+      if (!Number.isInteger(amount) || amount < 1 || amount > MAX_POINTS) {
+        setError("Change points by 1 to 10,000.");
+        return;
+      }
+      try {
+        const result = await adjustPoints.mutateAsync({
+          approverMemberId: session.approverMemberId,
+          pin: session.pin,
+          memberId: member.id,
+          points: sign * amount,
+          reason: pointsDraft.reason.trim() || undefined,
+        });
+        setStatus(
+          `${sign > 0 ? "Gave" : "Took away"} ${member.name} ${pointsText(amount)}. ${member.name} has ${result.data.points} now.`,
+        );
+        setPointsDraft({ ...pointsDraft, amount: "", reason: "" });
+      } catch (e) {
+        failed(e);
+      }
+    };
+
+    const pointsPanel = (
+      <section
+        aria-labelledby="points-by-hand"
+        className="space-y-3 rounded-xl border border-border bg-card p-3"
+      >
+        <h3
+          id="points-by-hand"
+          className="text-sm font-semibold uppercase tracking-wider text-muted-foreground"
+        >
+          Give or take away points
+        </h3>
+        {/* biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons */}
+        <div
+          role="group"
+          aria-label="Whose points"
+          className="flex flex-wrap gap-2"
+        >
+          {members.map((member) => {
+            const pressed = pointsDraft.memberId === member.id;
+            return (
+              <button
+                key={member.id}
+                type="button"
+                aria-pressed={pressed}
+                onClick={() =>
+                  setPointsDraft({ ...pointsDraft, memberId: member.id })
+                }
+                className={cn(
+                  "min-h-11 rounded-full px-4 text-sm font-medium",
+                  pressed
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-foreground",
+                )}
+              >
+                {member.name}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1">
+            <Label htmlFor="points-amount">How many points</Label>
+            <Input
+              id="points-amount"
+              inputMode="numeric"
+              value={pointsDraft.amount}
+              onChange={(e) =>
+                setPointsDraft({
+                  ...pointsDraft,
+                  amount: e.target.value.replace(/\D/g, ""),
+                })
+              }
+              className="h-11 w-24 bg-input text-center"
+            />
+          </div>
+          <div className="min-w-40 flex-1 space-y-1">
+            <Label htmlFor="points-reason">Why (optional)</Label>
+            <Input
+              id="points-reason"
+              value={pointsDraft.reason}
+              maxLength={200}
+              placeholder="Carried over from Skylight"
+              onChange={(e) =>
+                setPointsDraft({ ...pointsDraft, reason: e.target.value })
+              }
+              className="h-11 bg-input"
+            />
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            className="min-h-11 flex-1"
+            disabled={adjustPoints.isPending}
+            onClick={() => changePoints(1)}
+          >
+            Give points
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 flex-1"
+            disabled={adjustPoints.isPending}
+            onClick={() => changePoints(-1)}
+          >
+            Take away points
+          </Button>
+        </div>
+      </section>
+    );
 
     const step = (delta: number) =>
       setDraft((current) =>
@@ -443,6 +608,27 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
               setDraft({ ...draft, description: e.target.value })
             }
             className="bg-input"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="reward-icon">Icon (optional)</Label>
+          <Input
+            id="reward-icon"
+            value={draft.icon}
+            maxLength={16}
+            placeholder="🍦"
+            onChange={(e) => setDraft({ ...draft, icon: e.target.value })}
+            className="w-28 bg-input text-xl"
+          />
+        </div>
+        {/* biome-ignore lint/a11y/useSemanticElements: the picker renders its own buttons */}
+        <div role="group" aria-label="Who it's for" className="space-y-1">
+          <p className="text-sm font-medium text-foreground">Who it's for</p>
+          <MemberMultiSelect
+            members={members}
+            value={draft.memberIds}
+            anyoneLabel="Everyone"
+            onChange={(memberIds) => setDraft({ ...draft, memberIds })}
           />
         </div>
         <div className="space-y-1">
@@ -539,13 +725,22 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
             type="button"
             className="h-11 w-full gap-2"
             onClick={() =>
-              setDraft({ id: null, title: "", description: "", points: "10" })
+              setDraft({
+                id: null,
+                title: "",
+                description: "",
+                points: "10",
+                icon: "",
+                memberIds: [],
+              })
             }
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add a reward
           </Button>
         )}
+
+        {pointsPanel}
 
         <ul aria-label="Rewards on offer" className="space-y-2">
           {rewards.map((reward) =>
@@ -557,6 +752,7 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
                 className="space-y-2 rounded-xl border border-border bg-card p-3"
               >
                 <div className="flex items-center gap-2">
+                  <RewardIcon icon={reward.icon} />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-foreground">
                       {reward.title}
@@ -567,7 +763,8 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
                       </p>
                     )}
                     <p className="text-sm text-muted-foreground">
-                      {pointsText(reward.points)}
+                      <span>{pointsText(reward.points)}</span>
+                      <span> · {forWhom(reward)}</span>
                     </p>
                   </div>
                   <Button
@@ -581,6 +778,8 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
                         title: reward.title,
                         description: reward.description ?? "",
                         points: String(reward.points),
+                        icon: reward.icon ?? "",
+                        memberIds: reward.memberIds ?? [],
                       })
                     }
                   >

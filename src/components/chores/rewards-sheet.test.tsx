@@ -172,4 +172,130 @@ describe("RewardsSheet", () => {
       screen.queryByText("Changing rewards as Mom"),
     ).not.toBeInTheDocument();
   });
+
+  it("shows each person only the rewards offered to them, with their icons", async () => {
+    seedMockRewardShop({
+      rewards: [
+        {
+          id: "date",
+          title: "Parent date",
+          description: null,
+          points: 10,
+          icon: "🫶",
+          memberIds: ["mom"],
+        },
+        {
+          id: "ice",
+          title: "Ice cream",
+          description: null,
+          points: 5,
+          icon: "🍦",
+          memberIds: ["maya"],
+        },
+        { id: "movie", title: "Movie night", description: null, points: 30 },
+      ],
+      waiting: [],
+    });
+    const { user } = open();
+    await user.click(await screen.findByRole("button", { name: "Maya" }));
+
+    const list = await screen.findByRole("list", { name: "Rewards" });
+    expect(within(list).getByText("Ice cream")).toBeInTheDocument();
+    expect(within(list).getByText("Movie night")).toBeInTheDocument();
+    expect(within(list).queryByText("Parent date")).not.toBeInTheDocument();
+    expect(within(list).getByText("🍦")).toBeInTheDocument();
+  });
+
+  it("a parent picks who a reward is for and its icon", async () => {
+    let posted: Record<string, unknown> | null = null;
+    server.use(
+      http.post(`${API_BASE}/rewards`, async ({ request }) => {
+        posted = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          {
+            data: {
+              id: "new",
+              title: posted.title,
+              description: null,
+              points: posted.points,
+              icon: posted.icon,
+              memberIds: posted.memberIds,
+            },
+            message: "",
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    const { user } = open();
+    await user.click(
+      await screen.findByRole("button", { name: "Manage rewards" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Mom" }));
+    await tapPin(user, "2468");
+    await screen.findByText("Changing rewards as Mom");
+
+    await user.click(screen.getByRole("button", { name: "Add a reward" }));
+    await user.type(screen.getByLabelText("Reward"), "Ice cream");
+    await user.type(screen.getByLabelText("Icon (optional)"), "🍦");
+    const forWhom = screen.getByRole("group", { name: "Who it's for" });
+    await user.click(within(forWhom).getByRole("button", { name: "Maya" }));
+    await user.click(screen.getByRole("button", { name: "Save reward" }));
+
+    await waitFor(() =>
+      expect(posted).toMatchObject({
+        title: "Ice cream",
+        icon: "🍦",
+        memberIds: ["maya"],
+      }),
+    );
+  });
+
+  it("a parent gives and takes away points by hand", async () => {
+    const adjusted: Array<Record<string, unknown>> = [];
+    server.use(
+      http.post(`${API_BASE}/chores/points/adjust`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        adjusted.push(body);
+        return HttpResponse.json({
+          data: {
+            memberId: "maya",
+            memberName: "Maya",
+            role: "KID",
+            points: 30 + Number(body.points),
+          },
+          message: "",
+        });
+      }),
+    );
+    const { user } = open();
+    await user.click(
+      await screen.findByRole("button", { name: "Manage rewards" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Mom" }));
+    await tapPin(user, "2468");
+    await screen.findByText("Changing rewards as Mom");
+
+    const whose = screen.getByRole("group", { name: "Whose points" });
+    await user.click(within(whose).getByRole("button", { name: "Maya" }));
+    await user.type(screen.getByLabelText("How many points"), "39");
+    await user.type(screen.getByLabelText("Why (optional)"), "From Skylight");
+    await user.click(screen.getByRole("button", { name: "Give points" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Gave Maya 39 points. Maya has 69 now.",
+    );
+    await user.type(screen.getByLabelText("How many points"), "5");
+    await user.click(screen.getByRole("button", { name: "Take away points" }));
+
+    await waitFor(() => expect(adjusted).toHaveLength(2));
+    expect(adjusted[0]).toEqual({
+      approverMemberId: "mom",
+      pin: "2468",
+      memberId: "maya",
+      points: 39,
+      reason: "From Skylight",
+    });
+    expect(adjusted[1]).toMatchObject({ memberId: "maya", points: -5 });
+  });
 });
