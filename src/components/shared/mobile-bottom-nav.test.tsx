@@ -79,4 +79,11 @@ describe("MobileBottomNav", () => {
       screen.getByRole("button", { name: /^calendar$/i }).className,
     ).toContain("active:scale-[0.97]");
   });
+
+  it("keeps Games in the More sheet on phones", async () => {
+    const { user } = renderWithUser(<MobileBottomNav />);
+    await user.click(screen.getByRole("button", { name: /^more$/i }));
+    await user.click(await screen.findByRole("button", { name: /^games$/i }));
+    expect(useAppStore.getState().activeModule).toBe("games");
+  });
 });

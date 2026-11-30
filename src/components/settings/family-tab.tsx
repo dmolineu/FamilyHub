@@ -24,6 +24,7 @@ import {
   type memberFormSchema,
 } from "@/lib/validations/family";
 import { AvatarPacksSection } from "./avatar-packs-section";
+import { GamesSettingsSection } from "./games-settings-section";
 import { ThemeRevertSection } from "./theme-revert-section";
 
 type FamilyNameFormData = z.infer<typeof familyNameSchema>;
@@ -58,6 +59,7 @@ export function FamilyTab({ onDirtyChange }: FamilyTabProps) {
       <FamilyMembersSection />
       <AvatarPacksSection />
       <ThemeRevertSection />
+      <GamesSettingsSection />
     </>
   );
 }

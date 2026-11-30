@@ -1159,6 +1159,27 @@ export const handlers = [
   // Meals API Handlers
   // ============================================================================
 
+  // Games: the defaults (on, 1 point per 3 minutes, no limits) and nobody playing.
+  http.get(`${API_BASE}/games/settings`, () =>
+    HttpResponse.json(
+      createApiResponse({
+        enabled: true,
+        pointsPerBlock: 1,
+        blockMinutes: 3,
+        allowedHoursEnabled: false,
+        allowedFrom: null,
+        allowedUntil: null,
+        dailyCapEnabled: false,
+        dailyCapMinutes: null,
+        choresFirst: false,
+        pinToStart: false,
+      }),
+    ),
+  ),
+  http.get(`${API_BASE}/games/sessions/active`, () =>
+    HttpResponse.json(createApiResponse([])),
+  ),
+
   // GET /meals/board - Week board
   http.get(`${API_BASE}/meals/board`, ({ request }) => {
     const url = new URL(request.url);

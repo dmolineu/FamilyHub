@@ -2,6 +2,7 @@ import {
   BookOpenText,
   Calendar,
   CheckSquare,
+  Gamepad2,
   Home,
   ListTodo,
   type LucideIcon,
@@ -26,6 +27,7 @@ const MODULES: NavModule[] = [
   { id: "chores", label: "Chores", icon: CheckSquare },
   { id: "meals", label: "Meals", icon: UtensilsCrossed },
   { id: "recipes", label: "Recipes", icon: BookOpenText },
+  { id: "games", label: "Games", icon: Gamepad2 },
 ];
 const PRIMARY_COUNT = 4;
 const primaryModules = MODULES.slice(0, PRIMARY_COUNT);

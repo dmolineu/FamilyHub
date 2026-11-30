@@ -55,6 +55,9 @@ const ListsView = lazy(() =>
 const PhotosView = lazy(() =>
   import("@/components/photos-view").then((m) => ({ default: m.PhotosView })),
 );
+const GamesView = lazy(() =>
+  import("@/components/games-view").then((m) => ({ default: m.GamesView })),
+);
 const OnboardingFlow = lazy(() =>
   import("@/components/onboarding").then((m) => ({
     default: m.OnboardingFlow,
@@ -100,6 +103,12 @@ function renderModule(activeModule: ModuleType | null) {
       return (
         <LazyModule label="photos">
           <PhotosView />
+        </LazyModule>
+      );
+    case "games":
+      return (
+        <LazyModule label="games">
+          <GamesView />
         </LazyModule>
       );
     default:

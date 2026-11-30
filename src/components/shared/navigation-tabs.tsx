@@ -2,6 +2,7 @@ import {
   BookOpenText,
   Calendar,
   CheckSquare,
+  Gamepad2,
   Home,
   ImageIcon,
   ListTodo,
@@ -28,6 +29,7 @@ const tabs: DesktopNavItem[] = [
   { id: "meals", label: "Meals", icon: UtensilsCrossed },
   { id: "recipes", label: "Recipes", icon: BookOpenText },
   { id: "photos", label: "Photos", icon: ImageIcon },
+  { id: "games", label: "Games", icon: Gamepad2 },
 ];
 
 export function NavigationTabs() {

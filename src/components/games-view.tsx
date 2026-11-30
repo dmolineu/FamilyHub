@@ -1,0 +1,344 @@
+import { Gamepad2 } from "lucide-react";
+import { useCallback, useState } from "react";
+import {
+  ApiException,
+  useActiveGameSessions,
+  useChorePoints,
+  useFamilyMembers,
+  useGameSettings,
+  useRewardShop,
+  useStartGameSession,
+} from "@/api";
+import { MemberAvatar } from "@/components/calendar/components/member-avatar";
+import { ParentPinPad } from "@/components/chores/parent-pin-pad";
+import { Button } from "@/components/ui/button";
+import type { GameSession, GameSettings } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { HUB_GAMES, type HubGame } from "./games/catalog";
+import { GamePlayer } from "./games/game-player";
+
+/** Lengths offered, when the family's block size divides them. */
+const LENGTHS = [15, 30, 45, 60];
+
+type Step =
+  | { kind: "who" }
+  | { kind: "length"; memberId: string }
+  | { kind: "pin"; memberId: string; minutes: number }
+  | { kind: "pick"; memberId: string }
+  | { kind: "play"; memberId: string; gameId: string };
+
+function lengthsFor(settings: GameSettings): number[] {
+  const fitting = LENGTHS.filter((m) => m % settings.blockMinutes === 0);
+  return fitting.length > 0
+    ? fitting
+    : [1, 2, 3, 4].map((blocks) => blocks * settings.blockMinutes);
+}
+
+function costOf(minutes: number, settings: GameSettings): number {
+  return (minutes / settings.blockMinutes) * settings.pointsPerBlock;
+}
+
+/** The limits that apply to kids, in a line, so nobody is surprised by a no. */
+function limitsNote(settings: GameSettings): string | null {
+  const notes: string[] = [];
+  if (
+    settings.allowedHoursEnabled &&
+    settings.allowedFrom &&
+    settings.allowedUntil
+  ) {
+    notes.push(`games ${settings.allowedFrom}–${settings.allowedUntil}`);
+  }
+  if (settings.dailyCapEnabled && settings.dailyCapMinutes) {
+    notes.push(`up to ${settings.dailyCapMinutes} minutes a day`);
+  }
+  if (settings.choresFirst) notes.push("chores first");
+  if (settings.pinToStart) notes.push("a parent says yes");
+  return notes.length > 0 ? `For kids: ${notes.join(", ")}.` : null;
+}
+
+/**
+ * Games: pick who is playing and how long, spend the points, then play any of the
+ * hub's games until the time runs out. Prices and kids' limits come from the
+ * family's game settings; the server has the last word on every rule.
+ */
+export function GamesView() {
+  const members = useFamilyMembers();
+  const settingsQuery = useGameSettings();
+  const active = useActiveGameSessions().data ?? [];
+  const points = useChorePoints().data ?? [];
+  const waiting = useRewardShop().data?.waiting ?? [];
+  const startSession = useStartGameSession();
+  const [step, setStep] = useState<Step>({ kind: "who" });
+  const [error, setError] = useState<string | null>(null);
+
+  const backToStart = useCallback(() => {
+    setStep({ kind: "who" });
+    setError(null);
+  }, []);
+
+  const settings = settingsQuery.data;
+  if (!settings) {
+    return (
+      <p className="p-6 text-muted-foreground">
+        {settingsQuery.isError ? "Games could not load." : "Loading…"}
+      </p>
+    );
+  }
+  if (!settings.enabled) {
+    return (
+      <p className="p-6 text-lg text-muted-foreground">
+        Games are switched off. A parent can turn them on in Settings.
+      </p>
+    );
+  }
+
+  const sessionOf = (memberId: string): GameSession | undefined =>
+    active.find(
+      (s) =>
+        s.memberId === memberId && new Date(s.endsAt).getTime() > Date.now(),
+    );
+  const freePoints = (memberId: string) =>
+    (points.find((p) => p.memberId === memberId)?.points ?? 0) -
+    waiting
+      .filter((r) => r.memberId === memberId)
+      .reduce((sum, r) => sum + r.points, 0);
+  const memberName = (memberId: string) =>
+    members.find((m) => m.id === memberId)?.name ?? "Someone";
+
+  const buy = async (
+    memberId: string,
+    minutes: number,
+    approver?: { id: string; pin: string },
+  ) => {
+    setError(null);
+    try {
+      await startSession.mutateAsync({
+        memberId,
+        minutes,
+        ...(approver
+          ? { approverMemberId: approver.id, pin: approver.pin }
+          : {}),
+      });
+      setStep({ kind: "pick", memberId });
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : "That didn't go through.";
+      if (approver) throw e;
+      setError(message);
+      if (e instanceof ApiException && e.status === 403)
+        setStep({ kind: "pin", memberId, minutes });
+    }
+  };
+
+  const choose = (memberId: string) => {
+    setError(null);
+    setStep(
+      sessionOf(memberId)
+        ? { kind: "pick", memberId }
+        : { kind: "length", memberId },
+    );
+  };
+
+  if (step.kind === "play") {
+    const session =
+      sessionOf(step.memberId) ??
+      active.find((s) => s.memberId === step.memberId);
+    const game = HUB_GAMES.find((g) => g.id === step.gameId);
+    if (session && game) {
+      return (
+        <GamePlayer
+          session={session}
+          game={game}
+          onChangeGame={() =>
+            setStep({ kind: "pick", memberId: step.memberId })
+          }
+          onDone={backToStart}
+        />
+      );
+    }
+  }
+
+  const kidsFirst = [
+    ...members.filter((m) => m.role === "KID"),
+    ...members.filter((m) => m.role !== "KID"),
+  ];
+
+  return (
+    <section className="mx-auto w-full max-w-3xl space-y-5 overflow-y-auto p-4 sm:p-6">
+      <h2 className="flex items-center gap-2 text-2xl font-semibold text-foreground">
+        <Gamepad2 className="h-6 w-6" aria-hidden="true" />
+        Games
+      </h2>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
+      {step.kind === "who" && (
+        <fieldset className="space-y-3">
+          <legend className="mb-3 text-lg font-semibold text-foreground">
+            Who is playing?
+          </legend>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {kidsFirst.map((member) => {
+              const running = sessionOf(member.id);
+              return (
+                <button
+                  key={member.id}
+                  type="button"
+                  onClick={() => choose(member.id)}
+                  className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card p-3 font-medium hover:bg-muted active:scale-[0.97]"
+                >
+                  <MemberAvatar
+                    name={member.name}
+                    color={member.color}
+                    avatarUrl={member.avatarUrl}
+                    hat={member.hat}
+                    className="h-12 w-12 text-lg"
+                  />
+                  {member.name}
+                  <span className="text-xs text-muted-foreground">
+                    {running
+                      ? "Playing now"
+                      : `${freePoints(member.id)} points`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {limitsNote(settings) && (
+            <p className="text-sm text-muted-foreground">
+              {limitsNote(settings)}
+            </p>
+          )}
+        </fieldset>
+      )}
+
+      {step.kind === "length" && (
+        <div className="space-y-4">
+          <Button variant="ghost" className="min-h-11" onClick={backToStart}>
+            ← Someone else
+          </Button>
+          <p className="text-lg font-semibold text-foreground">
+            {memberName(step.memberId)} has {freePoints(step.memberId)} points
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            {lengthsFor(settings).map((minutes) => {
+              const cost = costOf(minutes, settings);
+              const member = members.find((m) => m.id === step.memberId);
+              const needsPin = settings.pinToStart && member?.role === "KID";
+              return (
+                <Button
+                  key={minutes}
+                  className="min-h-20 flex-col text-lg"
+                  aria-label={`${minutes} minutes, ${cost} points`}
+                  disabled={
+                    cost > freePoints(step.memberId) || startSession.isPending
+                  }
+                  onClick={() =>
+                    needsPin
+                      ? setStep({
+                          kind: "pin",
+                          memberId: step.memberId,
+                          minutes,
+                        })
+                      : buy(step.memberId, minutes)
+                  }
+                >
+                  <span>{minutes} minutes</span>
+                  <span className="text-sm font-normal opacity-80">
+                    {cost} points
+                  </span>
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {step.kind === "pin" && (
+        <div className="space-y-4">
+          <Button
+            variant="ghost"
+            className="min-h-11"
+            onClick={() => setStep({ kind: "length", memberId: step.memberId })}
+          >
+            ← Back
+          </Button>
+          <ParentPinPad
+            prompt="A parent's OK to play"
+            submitLabel={`Start ${step.minutes} minutes`}
+            onSubmit={(approverId, pin) =>
+              buy(step.memberId, step.minutes, { id: approverId, pin })
+            }
+          />
+        </div>
+      )}
+
+      {step.kind === "pick" && (
+        <div className="space-y-4">
+          <Button variant="ghost" className="min-h-11" onClick={backToStart}>
+            ← Someone else
+          </Button>
+          <PickHeading
+            session={sessionOf(step.memberId)}
+            name={memberName(step.memberId)}
+          />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {HUB_GAMES.map((game: HubGame) => (
+              <button
+                key={game.id}
+                type="button"
+                onClick={() =>
+                  setStep({
+                    kind: "play",
+                    memberId: step.memberId,
+                    gameId: game.id,
+                  })
+                }
+                className={cn(
+                  "flex min-h-24 items-center gap-4 rounded-xl border border-border bg-card p-4 text-left hover:bg-muted active:scale-[0.98]",
+                )}
+              >
+                <span className="text-5xl" aria-hidden="true">
+                  {game.emoji}
+                </span>
+                <span>
+                  <span className="block text-lg font-semibold text-foreground">
+                    {game.name}
+                  </span>
+                  <span className="block text-sm text-muted-foreground">
+                    {game.blurb}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PickHeading({
+  session,
+  name,
+}: {
+  session?: GameSession;
+  name: string;
+}) {
+  const minutes = session
+    ? Math.max(
+        0,
+        Math.ceil((new Date(session.endsAt).getTime() - Date.now()) / 60_000),
+      )
+    : 0;
+  return (
+    <p className="text-lg font-semibold text-foreground">
+      {session
+        ? `${name} has ${minutes} minutes left. Pick a game.`
+        : "Pick a game."}
+    </p>
+  );
+}

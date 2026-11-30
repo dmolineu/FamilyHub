@@ -56,4 +56,10 @@ describe("NavigationTabs", () => {
       "page",
     );
   });
+
+  it("offers Games on the rail", async () => {
+    const { user } = renderWithUser(<NavigationTabs />);
+    await user.click(screen.getByRole("button", { name: /games/i }));
+    expect(useAppStore.getState().activeModule).toBe("games");
+  });
 });

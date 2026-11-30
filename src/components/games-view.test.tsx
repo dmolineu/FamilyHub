@@ -1,0 +1,212 @@
+import { HttpResponse, http } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
+import type {
+  ChorePoints,
+  FamilyMember,
+  GameSession,
+  GameSettings,
+} from "@/lib/types";
+import { API_BASE, server, setupMswServer } from "@/test/mocks/server";
+import {
+  renderWithUser,
+  screen,
+  seedFamilyStore,
+  waitFor,
+  within,
+} from "@/test/test-utils";
+import { GamesView } from "./games-view";
+
+setupMswServer();
+
+const MEMBERS: FamilyMember[] = [
+  { id: "mom", name: "Mom", color: "coral", role: "PARENT", hasPin: true },
+  { id: "maya", name: "Maya", color: "teal", role: "KID", hasPin: false },
+];
+
+const SETTINGS: GameSettings = {
+  enabled: true,
+  pointsPerBlock: 1,
+  blockMinutes: 3,
+  allowedHoursEnabled: false,
+  allowedFrom: null,
+  allowedUntil: null,
+  dailyCapEnabled: false,
+  dailyCapMinutes: null,
+  choresFirst: false,
+  pinToStart: false,
+};
+
+function session(minutes: number, endsInMs: number): GameSession {
+  return {
+    id: "s1",
+    memberId: "maya",
+    memberName: "Maya",
+    minutes,
+    points: minutes / 3,
+    game: null,
+    startedAt: new Date(Date.now() - 1000).toISOString(),
+    endsAt: new Date(Date.now() + endsInMs).toISOString(),
+  };
+}
+
+describe("GamesView", () => {
+  let settings: GameSettings;
+  let points: ChorePoints[];
+  let active: GameSession[];
+  let started: Array<Record<string, unknown>>;
+
+  beforeEach(() => {
+    settings = { ...SETTINGS };
+    points = [
+      { memberId: "mom", memberName: "Mom", role: "PARENT", points: 0 },
+      { memberId: "maya", memberName: "Maya", role: "KID", points: 12 },
+    ];
+    active = [];
+    started = [];
+    seedFamilyStore({ members: MEMBERS, timezone: "America/Los_Angeles" });
+    server.use(
+      http.get(`${API_BASE}/games/settings`, () =>
+        HttpResponse.json({ data: settings, message: "" }),
+      ),
+      http.get(`${API_BASE}/games/sessions/active`, () =>
+        HttpResponse.json({ data: active, message: "" }),
+      ),
+      http.get(`${API_BASE}/chores/points`, () =>
+        HttpResponse.json({ data: points, message: "" }),
+      ),
+      http.get(`${API_BASE}/rewards`, () =>
+        HttpResponse.json({ data: { rewards: [], waiting: [] }, message: "" }),
+      ),
+      http.post(`${API_BASE}/games/sessions`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        started.push(body);
+        const made = session(
+          Number(body.minutes),
+          Number(body.minutes) * 60_000,
+        );
+        active = [made];
+        return HttpResponse.json({ data: made, message: "" }, { status: 201 });
+      }),
+      http.post(`${API_BASE}/games/sessions/:id/end`, () => {
+        active = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+  });
+
+  it("buys play time for a kid, then opens the game they pick under a countdown", async () => {
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+
+    expect(await screen.findByText("Maya has 12 points")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /15 minutes, 5 points/ }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: /45 minutes, 15 points/ }),
+    ).toBeDisabled();
+    await user.click(
+      screen.getByRole("button", { name: /30 minutes, 10 points/ }),
+    );
+
+    await waitFor(() =>
+      expect(started).toEqual([{ memberId: "maya", minutes: 30 }]),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /Memory Match/ }),
+    );
+
+    const player = await screen.findByRole("dialog", {
+      name: "Maya is playing Memory Match",
+    });
+    expect(within(player).getByText(/^(30:00|29:5\d)$/)).toBeInTheDocument();
+    expect(
+      within(player).getAllByRole("button", { name: /^Card/ }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("stopping ends the session for good", async () => {
+    active = [session(15, 10 * 60_000)];
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    await user.click(await screen.findByRole("button", { name: /Bubble Pop/ }));
+    await user.click(
+      await screen.findByRole("button", { name: "Stop playing" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Stop now" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(await screen.findByText("Who is playing?")).toBeInTheDocument();
+  });
+
+  it("goes straight back to the games when a kid still has time", async () => {
+    active = [session(15, 10 * 60_000)];
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+
+    expect(
+      await screen.findByText(/Maya has 10 minutes left/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Slide & Merge/ }),
+    ).toBeInTheDocument();
+    expect(started).toEqual([]);
+  });
+
+  it("says time's up when the session runs out", async () => {
+    active = [session(15, 1500)];
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /Four in a Row/ }),
+    );
+
+    expect(
+      await screen.findByText("Time's up!", {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
+  });
+
+  it("asks a parent's PIN when the family wants one, for kids only", async () => {
+    settings = { ...SETTINGS, pinToStart: true };
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /15 minutes, 5 points/ }),
+    );
+
+    expect(
+      await screen.findByText("A parent's OK to play"),
+    ).toBeInTheDocument();
+    expect(started).toEqual([]);
+  });
+
+  it("shows why the server said no", async () => {
+    server.use(
+      http.post(`${API_BASE}/games/sessions`, () =>
+        HttpResponse.json(
+          { message: "Games open at 3:00 PM." },
+          { status: 409 },
+        ),
+      ),
+    );
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /15 minutes, 5 points/ }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Games open at 3:00 PM.",
+    );
+  });
+
+  it("says when games are switched off", async () => {
+    settings = { ...SETTINGS, enabled: false };
+    renderWithUser(<GamesView />);
+    expect(
+      await screen.findByText(/Games are switched off/),
+    ).toBeInTheDocument();
+  });
+});
