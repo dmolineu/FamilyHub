@@ -23,6 +23,8 @@ import { GamePlayer } from "./games/game-player";
 
 /** What a session may cost, in points (user, 2026-11-29: as few as 2, at most 15). */
 const POINT_CHOICES = [2, 5, 10, 15];
+/** What parents may pick: they play free, for longer. */
+const PARENT_LENGTHS = [15, 30, 60, 90];
 /** The most a kid may spend on one session when the server doesn't say. */
 const DEFAULT_MAX_POINTS = 15;
 
@@ -130,6 +132,8 @@ export function GamesView() {
     waiting
       .filter((r) => r.memberId === memberId)
       .reduce((sum, r) => sum + r.points, 0);
+  const isKid = (memberId: string) =>
+    members.find((m) => m.id === memberId)?.role === "KID";
   const memberName = (memberId: string) =>
     members.find((m) => m.id === memberId)?.name ?? "Someone";
 
@@ -281,35 +285,41 @@ export function GamesView() {
             {memberName(step.memberId)} has {freePoints(step.memberId)} points
           </p>
           <div className="grid grid-cols-2 gap-3">
-            {lengthsFor(settings).map((minutes) => {
-              const cost = costOf(minutes, settings);
-              const member = members.find((m) => m.id === step.memberId);
-              const needsPin = settings.pinToStart && member?.role === "KID";
-              return (
-                <Button
-                  key={minutes}
-                  className="min-h-20 flex-col text-lg"
-                  aria-label={`${minutes} minutes, ${cost} points`}
-                  disabled={
-                    cost > freePoints(step.memberId) || startSession.isPending
-                  }
-                  onClick={() =>
-                    needsPin
-                      ? setStep({
-                          kind: "pin",
-                          memberId: step.memberId,
-                          minutes,
-                        })
-                      : buy(step.memberId, minutes)
-                  }
-                >
-                  <span>{minutes} minutes</span>
-                  <span className="text-sm font-normal opacity-80">
-                    {cost} points
-                  </span>
-                </Button>
-              );
-            })}
+            {(isKid(step.memberId) ? lengthsFor(settings) : PARENT_LENGTHS).map(
+              (minutes) => {
+                const member = members.find((m) => m.id === step.memberId);
+                // Parents play free (user, 2026-11-29).
+                const cost = isKid(step.memberId)
+                  ? costOf(minutes, settings)
+                  : 0;
+                const price = cost === 0 ? "free" : `${cost} points`;
+                const needsPin = settings.pinToStart && member?.role === "KID";
+                return (
+                  <Button
+                    key={minutes}
+                    className="min-h-20 flex-col text-lg"
+                    aria-label={`${minutes} minutes, ${price}`}
+                    disabled={
+                      cost > freePoints(step.memberId) || startSession.isPending
+                    }
+                    onClick={() =>
+                      needsPin
+                        ? setStep({
+                            kind: "pin",
+                            memberId: step.memberId,
+                            minutes,
+                          })
+                        : buy(step.memberId, minutes)
+                    }
+                  >
+                    <span>{minutes} minutes</span>
+                    <span className="text-sm font-normal opacity-80">
+                      {price}
+                    </span>
+                  </Button>
+                );
+              },
+            )}
           </div>
         </div>
       )}

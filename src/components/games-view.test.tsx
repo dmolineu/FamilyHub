@@ -186,6 +186,25 @@ describe("GamesView", () => {
     ).toHaveClass("text-3xl");
   });
 
+  it("parents play free: 15 to 90 minutes, whatever their points", async () => {
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Mom/ }));
+
+    const lengths = (
+      await screen.findAllByRole("button", { name: /minutes, free/ })
+    ).map((b) => b.getAttribute("aria-label"));
+    expect(lengths).toEqual([
+      "15 minutes, free",
+      "30 minutes, free",
+      "60 minutes, free",
+      "90 minutes, free",
+    ]);
+    await user.click(screen.getByRole("button", { name: "30 minutes, free" }));
+    await waitFor(() =>
+      expect(started).toEqual([{ memberId: "mom", minutes: 30 }]),
+    );
+  });
+
   it("stopping ends the session for good", async () => {
     active = [session(15, 10 * 60_000)];
     const { user } = renderWithUser(<GamesView />);
