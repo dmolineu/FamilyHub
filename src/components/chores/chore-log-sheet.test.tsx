@@ -204,6 +204,34 @@ describe("ChoreLogSheet", () => {
     expect(items[1]).toHaveTextContent("+39");
   });
 
+  it("says when points bought game time", async () => {
+    server.use(
+      http.post(`${API_BASE}/chores/activity`, () =>
+        HttpResponse.json({
+          data: [
+            entry({
+              id: "g1",
+              kind: "GAMES",
+              choreTemplateId: null,
+              choreTitle: "Games, 30 min",
+              points: -10,
+              actorMemberId: null,
+              actorName: null,
+              occurredAt: "2026-10-26T01:00:00Z",
+            }),
+          ],
+          message: "",
+        }),
+      ),
+    );
+    await open();
+
+    const items = await screen.findAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Games, 30 min");
+    expect(items[0]).toHaveTextContent("Spent on play time");
+    expect(items[0]).toHaveTextContent("-10");
+  });
+
   it("shows the kids' points balances", async () => {
     await open();
 

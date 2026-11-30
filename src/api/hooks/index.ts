@@ -73,6 +73,14 @@ export {
   useUpdateMember,
 } from "./use-family";
 export {
+  gameKeys,
+  useActiveGameSessions,
+  useEndGameSession,
+  useGameSettings,
+  useStartGameSession,
+  useUpdateGameSettings,
+} from "./use-games";
+export {
   googleCalendarKeys,
   useDisconnectGoogle,
   useGoogleConnectionStatus,

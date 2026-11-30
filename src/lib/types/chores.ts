@@ -199,7 +199,9 @@ export type ChoreActivityKind =
   | "REDEEMED"
   | "DECLINED"
   /** A parent gave (positive) or took away (negative) points by hand. */
-  | "ADJUSTED";
+  | "ADJUSTED"
+  /** Play time bought in the games; carries the points spent. */
+  | "GAMES";
 
 /** One line of the chore log. */
 export interface ChoreActivityEntry {

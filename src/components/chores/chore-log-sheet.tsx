@@ -44,6 +44,8 @@ function describe(entry: ChoreActivityEntry): string {
       return `Reward approved by ${actor}`;
     case "DECLINED":
       return `Reward declined by ${actor}${entry.reason ? `: ${entry.reason}` : ""}`;
+    case "GAMES":
+      return "Spent on play time";
     case "ADJUSTED":
       return `${entry.points > 0 ? "Given" : "Taken away"} by ${actor}${entry.reason ? `: ${entry.reason}` : ""}`;
   }

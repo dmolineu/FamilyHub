@@ -5,6 +5,7 @@ export * from "./backup";
 export * from "./calendar";
 export * from "./chores";
 export * from "./family";
+export * from "./games";
 export * from "./google-calendar";
 export * from "./inbox";
 export * from "./lists";

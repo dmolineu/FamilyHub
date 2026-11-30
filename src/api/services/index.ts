@@ -7,6 +7,7 @@ export { backupService } from "./backup.service";
 export { calendarService } from "./calendar.service";
 export { choreService } from "./chores.service";
 export { familyService } from "./family.service";
+export { gamesService } from "./games.service";
 export { googleCalendarService } from "./google-calendar.service";
 export { inboxService } from "./inbox.service";
 export { listsService } from "./lists.service";
