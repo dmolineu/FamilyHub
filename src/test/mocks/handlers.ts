@@ -1159,13 +1159,13 @@ export const handlers = [
   // Meals API Handlers
   // ============================================================================
 
-  // Games: the defaults (on, 1 point per 3 minutes, no limits) and nobody playing.
+  // Games: the defaults (on, 1 point per 2 minutes, no limits) and nobody playing.
   http.get(`${API_BASE}/games/settings`, () =>
     HttpResponse.json(
       createApiResponse({
         enabled: true,
         pointsPerBlock: 1,
-        blockMinutes: 3,
+        blockMinutes: 2,
         allowedHoursEnabled: false,
         allowedFrom: null,
         allowedUntil: null,

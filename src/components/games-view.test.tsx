@@ -127,6 +127,25 @@ describe("GamesView", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("sells lengths that are whole blocks: 10, 20, 30 and 60 minutes at 1 point per 2", async () => {
+    settings = { ...SETTINGS, blockMinutes: 2 };
+    points = [
+      { memberId: "maya", memberName: "Maya", role: "KID", points: 40 },
+    ];
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+
+    const lengths = (
+      await screen.findAllByRole("button", { name: /minutes, \d+ points/ })
+    ).map((b) => b.getAttribute("aria-label"));
+    expect(lengths).toEqual([
+      "10 minutes, 5 points",
+      "20 minutes, 10 points",
+      "30 minutes, 15 points",
+      "60 minutes, 30 points",
+    ]);
+  });
+
   it("stopping ends the session for good", async () => {
     active = [session(15, 10 * 60_000)];
     const { user } = renderWithUser(<GamesView />);
