@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useEndGameSession } from "@/api";
 import { Button } from "@/components/ui/button";
 import type { GameSession } from "@/lib/types";
@@ -57,83 +58,91 @@ export function GamePlayer({
   const Game = game.component;
   const title = `${session.memberName} is playing ${game.name}`;
 
-  return (
+  // Portalled to <body> so no part of the app (header, side nav, a transition's stacking
+  // context) can sit over the game; a solid base under the theme's tint, because theme
+  // packs make the page background see-through on purpose.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[150] flex flex-col bg-background"
+      className="fixed inset-0 z-[180] bg-white dark:bg-black"
     >
-      <header className="flex flex-wrap items-center gap-3 border-b border-border p-3">
-        <p className="min-w-0 flex-1 truncate text-lg font-semibold text-foreground">
-          {game.emoji} {title}
-        </p>
-        <p
-          className={
-            left <= WARN_MS
-              ? "rounded-full bg-amber-500 px-3 py-1 text-lg font-bold tabular-nums text-white"
-              : "rounded-full bg-muted px-3 py-1 text-lg font-bold tabular-nums text-foreground"
-          }
-        >
-          {clock(left)}
-        </p>
-        <Button
-          variant="outline"
-          className="min-h-11"
-          onClick={onChangeGame}
-          disabled={timesUp}
-        >
-          Change game
-        </Button>
-        {confirmStop ? (
-          <>
-            <Button
-              variant="destructive"
-              className="min-h-11"
-              disabled={end.isPending}
-              onClick={() => end.mutate(session.id, { onSuccess: onDone })}
-            >
-              Stop now
-            </Button>
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              onClick={() => setConfirmStop(false)}
-            >
-              Keep playing
-            </Button>
-          </>
-        ) : (
+      <div className="flex h-full flex-col bg-background">
+        <header className="flex flex-wrap items-center gap-4 border-b border-border px-6 pt-8 pb-4">
+          <h2 className="min-w-0 flex-1 truncate text-3xl font-bold text-foreground">
+            {game.emoji} {title}
+          </h2>
+          <p
+            role="timer"
+            aria-label="Time left"
+            className={
+              left <= WARN_MS
+                ? "rounded-2xl bg-amber-500 px-5 py-1 text-5xl font-bold tabular-nums text-white"
+                : "rounded-2xl bg-muted px-5 py-1 text-5xl font-bold tabular-nums text-foreground"
+            }
+          >
+            {clock(left)}
+          </p>
           <Button
-            variant="ghost"
-            className="min-h-11"
-            onClick={() => setConfirmStop(true)}
+            variant="outline"
+            className="min-h-12 text-base"
+            onClick={onChangeGame}
             disabled={timesUp}
           >
-            Stop playing
+            Change game
           </Button>
+          {confirmStop ? (
+            <>
+              <Button
+                variant="destructive"
+                className="min-h-12 text-base"
+                disabled={end.isPending}
+                onClick={() => end.mutate(session.id, { onSuccess: onDone })}
+              >
+                Stop now
+              </Button>
+              <Button
+                variant="ghost"
+                className="min-h-12 text-base"
+                onClick={() => setConfirmStop(false)}
+              >
+                Keep playing
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="ghost"
+              className="min-h-12 text-base"
+              onClick={() => setConfirmStop(true)}
+              disabled={timesUp}
+            >
+              Stop playing
+            </Button>
+          )}
+        </header>
+        {left > 0 && left <= WARN_MS && (
+          <p className="bg-amber-100 px-3 py-2 text-center text-lg font-medium text-amber-900">
+            Two minutes left. The time you stop early isn't given back.
+          </p>
         )}
-      </header>
-      {left > 0 && left <= WARN_MS && (
-        <p className="bg-amber-100 px-3 py-1 text-center text-sm font-medium text-amber-900">
-          Two minutes left. The time you stop early isn't given back.
-        </p>
-      )}
-      <main className="min-h-0 flex-1 overflow-auto">
-        {timesUp ? (
-          <div
-            role="status"
-            className="flex h-full flex-col items-center justify-center gap-2"
-          >
-            <p className="text-4xl font-bold text-foreground">Time's up!</p>
-            <p className="text-muted-foreground">
-              Back to the hub in a moment.
-            </p>
-          </div>
-        ) : (
-          <Game />
-        )}
-      </main>
-    </div>
+        <main className="min-h-0 flex-1 overflow-auto">
+          {timesUp ? (
+            <div
+              role="status"
+              className="flex h-full flex-col items-center justify-center gap-2"
+            >
+              <p className="text-4xl font-bold text-foreground">Time's up!</p>
+              <p className="text-muted-foreground">
+                Back to the hub in a moment.
+              </p>
+            </div>
+          ) : (
+            <Game />
+          )}
+        </main>
+      </div>
+    </div>,
+    document.body,
   );
 }

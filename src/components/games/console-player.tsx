@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useEndGameSession } from "@/api";
 import { Button } from "@/components/ui/button";
 import { agentStatus, stopConsoleGame } from "@/lib/games-agent";
@@ -57,29 +58,37 @@ export function ConsolePlayer({
     end.mutate(session.id, { onSuccess: onStopped, onError: onStopped });
   };
 
-  return (
+  // Over the whole page and solid, like the touch games (see GamePlayer).
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={`${session.memberName} is playing ${title} on the screen`}
-      className="fixed inset-0 z-[150] flex flex-col items-center justify-center gap-4 bg-background p-6 text-center"
+      className="fixed inset-0 z-[180] bg-white dark:bg-black"
     >
-      <p className="text-3xl font-bold text-foreground">🎮 {title}</p>
-      <p className="text-5xl font-bold tabular-nums text-foreground">
-        {clock(left)}
-      </p>
-      <p className="max-w-md text-muted-foreground">
-        Press Select and Start together on the controller to quit early. The
-        game closes by itself when the time is up.
-      </p>
-      <Button
-        variant="destructive"
-        className="min-h-11"
-        disabled={end.isPending}
-        onClick={stop}
-      >
-        Stop playing
-      </Button>
-    </div>
+      <div className="flex h-full flex-col items-center justify-center gap-4 bg-background p-6 text-center">
+        <p className="text-3xl font-bold text-foreground">🎮 {title}</p>
+        <p
+          role="timer"
+          aria-label="Time left"
+          className="text-6xl font-bold tabular-nums text-foreground"
+        >
+          {clock(left)}
+        </p>
+        <p className="max-w-md text-muted-foreground">
+          Press Select and Start together on the controller to quit early. The
+          game closes by itself when the time is up.
+        </p>
+        <Button
+          variant="destructive"
+          className="min-h-11"
+          disabled={end.isPending}
+          onClick={stop}
+        >
+          Stop playing
+        </Button>
+      </div>
+    </div>,
+    document.body,
   );
 }

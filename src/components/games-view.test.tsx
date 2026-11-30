@@ -161,6 +161,31 @@ describe("GamesView", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("plays over the whole screen, solid, with a big countdown", async () => {
+    active = [session(15, 10 * 60_000)];
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /Memory Match/ }),
+    );
+
+    const player = await screen.findByRole("dialog", {
+      name: "Maya is playing Memory Match",
+    });
+    // Rendered at the top of the page, so the app's header and side nav can't sit over it,
+    // on a solid base, so a theme pack's see-through background doesn't let them show through.
+    expect(player.parentElement).toBe(document.body);
+    expect(player).toHaveClass("bg-white", "dark:bg-black");
+    expect(
+      within(player).getByRole("timer", { name: "Time left" }),
+    ).toHaveClass("text-5xl");
+    expect(
+      within(player).getByRole("heading", {
+        name: /Maya is playing Memory Match/,
+      }),
+    ).toHaveClass("text-3xl");
+  });
+
   it("stopping ends the session for good", async () => {
     active = [session(15, 10 * 60_000)];
     const { user } = renderWithUser(<GamesView />);
