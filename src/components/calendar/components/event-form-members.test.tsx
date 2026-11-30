@@ -97,7 +97,7 @@ describe("EventForm people", () => {
     );
   });
 
-  it("opens an event's edit form with all of its people", () => {
+  it("opens an event's edit form with all of its people", async () => {
     const event: CalendarEvent = {
       id: "e1",
       title: "Carpool",
@@ -118,6 +118,8 @@ describe("EventForm people", () => {
       />,
     );
 
+    // The form loads on first open (it is split out of the entry chunk).
+    await screen.findByRole("button", { name: "Alex" });
     expect(pressed("Alex")).toBe("true");
     expect(pressed("Jane")).toBe("true");
     expect(pressed("John")).toBe("false");

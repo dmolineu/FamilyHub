@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import {
   Dialog,
   DialogContent,
@@ -9,8 +10,17 @@ import { parseRRule } from "@/lib/recurrence-utils";
 import { format12hTo24h, formatLocalDate } from "@/lib/time-utils";
 import type { CalendarEvent } from "@/lib/types";
 import type { EventFormData } from "@/lib/validations";
-import { EventForm } from "./event-form";
 import { MobileEventSheet } from "./mobile-event-sheet";
+
+// The form (with its time and repeat pickers) loads when an event is first added or
+// edited, not with the app: the entry chunk has a size budget, and most visits only look.
+const EventForm = lazy(() =>
+  import("./event-form").then((m) => ({ default: m.EventForm })),
+);
+
+function FormLoading() {
+  return <p className="p-4 text-sm text-muted-foreground">Loading…</p>;
+}
 
 interface EventFormModalProps {
   mode: "add" | "edit";
@@ -73,15 +83,17 @@ function EventFormModal({
   if (isMobile) {
     return (
       <MobileEventSheet isOpen={isOpen} onClose={onClose} title={title}>
-        <EventForm
-          mode={mode}
-          defaultValues={formDefaultValues}
-          onSubmit={onSubmit}
-          onCancel={onClose}
-          isPending={isPending}
-          showRecurrencePicker={showRecurrencePicker}
-          hideCancelButton
-        />
+        <Suspense fallback={<FormLoading />}>
+          <EventForm
+            mode={mode}
+            defaultValues={formDefaultValues}
+            onSubmit={onSubmit}
+            onCancel={onClose}
+            isPending={isPending}
+            showRecurrencePicker={showRecurrencePicker}
+            hideCancelButton
+          />
+        </Suspense>
       </MobileEventSheet>
     );
   }
@@ -94,14 +106,16 @@ function EventFormModal({
         <DialogHeader onClose={onClose}>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <EventForm
-          mode={mode}
-          defaultValues={formDefaultValues}
-          onSubmit={onSubmit}
-          onCancel={onClose}
-          isPending={isPending}
-          showRecurrencePicker={showRecurrencePicker}
-        />
+        <Suspense fallback={<FormLoading />}>
+          <EventForm
+            mode={mode}
+            defaultValues={formDefaultValues}
+            onSubmit={onSubmit}
+            onCancel={onClose}
+            isPending={isPending}
+            showRecurrencePicker={showRecurrencePicker}
+          />
+        </Suspense>
       </DialogContent>
     </Dialog>
   );
