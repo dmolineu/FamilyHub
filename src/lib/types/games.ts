@@ -11,6 +11,8 @@ export interface GameSettings {
   dailyCapMinutes: number | null;
   choresFirst: boolean;
   pinToStart: boolean;
+  /** The most points a kid may spend on one session (parents unlimited); absent from older servers. */
+  maxPointsPerSession?: number;
 }
 
 /** A parent changing settings with their PIN; fields left out keep their value. */

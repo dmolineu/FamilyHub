@@ -21,10 +21,10 @@ import { HUB_GAMES, type HubGame } from "./games/catalog";
 import { ConsolePlayer } from "./games/console-player";
 import { GamePlayer } from "./games/game-player";
 
-/** Lengths a kid may pick from, when the family's block size divides them. */
-const CANDIDATE_LENGTHS = [10, 15, 20, 30, 45, 60];
-/** The classic four, preferred whenever every one of them is whole blocks. */
-const CLASSIC_LENGTHS = [15, 30, 45, 60];
+/** What a session may cost, in points (user, 2026-11-29: as few as 2, at most 15). */
+const POINT_CHOICES = [2, 5, 10, 15];
+/** The most a kid may spend on one session when the server doesn't say. */
+const DEFAULT_MAX_POINTS = 15;
 
 type Step =
   | { kind: "who" }
@@ -35,20 +35,18 @@ type Step =
   | { kind: "console"; memberId: string; title: string };
 
 /**
- * Up to four lengths that are whole blocks: 15/30/45/60 when the block divides them
- * all (1 or 3 minutes), otherwise the fitting ones from 10–60 (2-minute blocks give
- * 10/20/30/60), else one to four blocks.
+ * The lengths on offer, as minutes: each point choice that buys whole blocks and stays
+ * within the family's most points a session (2, 5, 10 and 15 points are 4, 10, 20 and
+ * 30 minutes at 1 point per 2 minutes). With none fitting, one to four blocks.
  */
 function lengthsFor(settings: GameSettings): number[] {
-  const whole = (m: number) => m % settings.blockMinutes === 0;
-  if (CLASSIC_LENGTHS.every(whole)) return CLASSIC_LENGTHS;
-  const fitting = CANDIDATE_LENGTHS.filter(whole);
-  if (fitting.length >= 2) {
-    return fitting.length <= 4
-      ? fitting
-      : [...fitting.slice(0, 3), fitting[fitting.length - 1]];
-  }
-  return [1, 2, 3, 4].map((blocks) => blocks * settings.blockMinutes);
+  const max = settings.maxPointsPerSession ?? DEFAULT_MAX_POINTS;
+  const lengths = POINT_CHOICES.filter(
+    (points) => points % settings.pointsPerBlock === 0 && points <= max,
+  ).map((points) => (points / settings.pointsPerBlock) * settings.blockMinutes);
+  return lengths.length > 0
+    ? lengths
+    : [1, 2, 3, 4].map((blocks) => blocks * settings.blockMinutes);
 }
 
 function costOf(minutes: number, settings: GameSettings): number {

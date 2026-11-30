@@ -94,6 +94,20 @@ export function GamesSettingsSection() {
         </p>
       </div>
 
+      <div className="space-y-1">
+        <Label htmlFor="games-max">Most points a session</Label>
+        <Input
+          id="games-max"
+          inputMode="numeric"
+          value={String(draft.maxPointsPerSession ?? 15)}
+          onChange={(e) => set("maxPointsPerSession", numberOf(e.target.value))}
+          className="h-11 w-20 bg-input text-center"
+        />
+        <p className="text-xs text-muted-foreground">
+          Kids choose 2, 5, 10 or 15 points of play, up to this.
+        </p>
+      </div>
+
       <p className="text-sm text-muted-foreground">
         Limits for kids (parents can always play):
       </p>

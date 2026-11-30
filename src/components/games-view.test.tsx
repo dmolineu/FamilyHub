@@ -36,6 +36,7 @@ const SETTINGS: GameSettings = {
   dailyCapMinutes: null,
   choresFirst: false,
   pinToStart: false,
+  maxPointsPerSession: 15,
 };
 
 function session(minutes: number, endsInMs: number): GameSession {
@@ -127,7 +128,7 @@ describe("GamesView", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("sells lengths that are whole blocks: 10, 20, 30 and 60 minutes at 1 point per 2", async () => {
+  it("sells 2, 5, 10 or 15 points of play: 4 to 30 minutes at 1 point per 2", async () => {
     settings = { ...SETTINGS, blockMinutes: 2 };
     points = [
       { memberId: "maya", memberName: "Maya", role: "KID", points: 40 },
@@ -139,11 +140,25 @@ describe("GamesView", () => {
       await screen.findAllByRole("button", { name: /minutes, \d+ points/ })
     ).map((b) => b.getAttribute("aria-label"));
     expect(lengths).toEqual([
+      "4 minutes, 2 points",
       "10 minutes, 5 points",
       "20 minutes, 10 points",
       "30 minutes, 15 points",
-      "60 minutes, 30 points",
     ]);
+  });
+
+  it("offers nothing above the family's most points a session", async () => {
+    settings = { ...SETTINGS, blockMinutes: 2, maxPointsPerSession: 10 };
+    points = [
+      { memberId: "maya", memberName: "Maya", role: "KID", points: 40 },
+    ];
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+
+    await screen.findByRole("button", { name: "20 minutes, 10 points" });
+    expect(
+      screen.queryByRole("button", { name: "30 minutes, 15 points" }),
+    ).not.toBeInTheDocument();
   });
 
   it("stopping ends the session for good", async () => {

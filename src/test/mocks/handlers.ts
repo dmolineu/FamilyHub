@@ -1173,6 +1173,7 @@ export const handlers = [
         dailyCapMinutes: null,
         choresFirst: false,
         pinToStart: false,
+        maxPointsPerSession: 15,
       }),
     ),
   ),

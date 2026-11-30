@@ -29,6 +29,7 @@ const SETTINGS: GameSettings = {
   dailyCapMinutes: null,
   choresFirst: false,
   pinToStart: false,
+  maxPointsPerSession: 15,
 };
 
 describe("GamesSettingsSection", () => {
@@ -80,6 +81,9 @@ describe("GamesSettingsSection", () => {
       target: { value: "19:30" },
     });
     await user.click(screen.getByRole("checkbox", { name: /Chores first/ }));
+    expect(screen.getByLabelText("Most points a session")).toHaveValue("15");
+    await user.clear(screen.getByLabelText("Most points a session"));
+    await user.type(screen.getByLabelText("Most points a session"), "10");
     await user.click(
       screen.getByRole("button", { name: "Save games settings" }),
     );
@@ -98,6 +102,7 @@ describe("GamesSettingsSection", () => {
       allowedUntil: "19:30",
       choresFirst: true,
       pinToStart: false,
+      maxPointsPerSession: 10,
     });
     expect(await screen.findByRole("status")).toHaveTextContent("Saved");
   });
