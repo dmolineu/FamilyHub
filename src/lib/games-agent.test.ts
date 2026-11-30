@@ -1,0 +1,94 @@
+import { HttpResponse, http } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
+import { AUTH_TOKEN_STORAGE_KEY } from "@/lib/constants";
+import { server, setupMswServer } from "@/test/mocks/server";
+import {
+  AGENT_URL,
+  agentStatus,
+  listConsoleGames,
+  playConsoleGame,
+  stopConsoleGame,
+} from "./games-agent";
+
+setupMswServer();
+
+describe("games helper client", () => {
+  beforeEach(() => localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, "wall-token"));
+
+  it("lists the console games the wall has", async () => {
+    server.use(
+      http.get(`${AGENT_URL}/games`, () =>
+        HttpResponse.json({
+          systems: [
+            {
+              id: "snes",
+              name: "Super Nintendo",
+              games: [{ id: "snes/A.sfc", title: "A" }],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(await listConsoleGames()).toEqual([
+      {
+        id: "snes",
+        name: "Super Nintendo",
+        games: [{ id: "snes/A.sfc", title: "A" }],
+      },
+    ]);
+  });
+
+  it("has no console games where no helper answers", async () => {
+    server.use(http.get(`${AGENT_URL}/games`, () => HttpResponse.error()));
+    expect(await listConsoleGames()).toEqual([]);
+  });
+
+  it("starts a game with the session and the wall's own sign-in, and says why it won't", async () => {
+    let auth: string | null = null;
+    let body: unknown;
+    server.use(
+      http.post(`${AGENT_URL}/play`, async ({ request }) => {
+        auth = request.headers.get("Authorization");
+        body = await request.json();
+        return HttpResponse.json({
+          title: "A",
+          endsAt: "2026-11-30T02:30:00Z",
+        });
+      }),
+    );
+    expect(await playConsoleGame("s1", "snes/A.sfc")).toEqual({
+      title: "A",
+      endsAt: "2026-11-30T02:30:00Z",
+    });
+    expect(auth).toBe("Bearer wall-token");
+    expect(body).toEqual({ sessionId: "s1", game: "snes/A.sfc" });
+
+    server.use(
+      http.post(`${AGENT_URL}/play`, () =>
+        HttpResponse.json(
+          { message: "That game time isn't running." },
+          { status: 403 },
+        ),
+      ),
+    );
+    await expect(playConsoleGame("s1", "snes/A.sfc")).rejects.toThrow(
+      "That game time isn't running.",
+    );
+  });
+
+  it("stops the game and reads what is playing", async () => {
+    let stopped = false;
+    server.use(
+      http.post(`${AGENT_URL}/stop`, () => {
+        stopped = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get(`${AGENT_URL}/status`, () =>
+        HttpResponse.json({ playing: false }),
+      ),
+    );
+    await stopConsoleGame();
+    expect(stopped).toBe(true);
+    expect(await agentStatus()).toEqual({ playing: false });
+  });
+});

@@ -1,11 +1,13 @@
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { AGENT_URL } from "@/lib/games-agent";
 import type {
   ChorePoints,
   FamilyMember,
   GameSession,
   GameSettings,
 } from "@/lib/types";
+import { useDisplayStore } from "@/stores/display-store";
 import { API_BASE, server, setupMswServer } from "@/test/mocks/server";
 import {
   renderWithUser,
@@ -208,5 +210,72 @@ describe("GamesView", () => {
     expect(
       await screen.findByText(/Games are switched off/),
     ).toBeInTheDocument();
+  });
+
+  describe("console games on the wall", () => {
+    afterEach(() => useDisplayStore.setState({ mode: "standard" }));
+
+    it("lists the wall's console games and hands a paid session to the helper", async () => {
+      useDisplayStore.setState({ mode: "wall" });
+      active = [session(30, 20 * 60_000)];
+      let played: unknown;
+      let playing = true;
+      server.use(
+        http.get(`${AGENT_URL}/games`, () =>
+          HttpResponse.json({
+            systems: [
+              {
+                id: "snes",
+                name: "Super Nintendo",
+                games: [{ id: "snes/Bomber.sfc", title: "Super Bomber Party" }],
+              },
+            ],
+          }),
+        ),
+        http.post(`${AGENT_URL}/play`, async ({ request }) => {
+          played = await request.json();
+          return HttpResponse.json({
+            title: "Super Bomber Party",
+            endsAt: active[0].endsAt,
+          });
+        }),
+        http.get(`${AGENT_URL}/status`, () => HttpResponse.json({ playing })),
+      );
+      const { user } = renderWithUser(<GamesView />);
+      await user.click(await screen.findByRole("button", { name: /Maya/ }));
+      await user.click(
+        await screen.findByRole("button", { name: /Super Bomber Party/ }),
+      );
+
+      await waitFor(() =>
+        expect(played).toEqual({ sessionId: "s1", game: "snes/Bomber.sfc" }),
+      );
+      expect(
+        await screen.findByRole("dialog", {
+          name: "Maya is playing Super Bomber Party on the screen",
+        }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Select and Start together/)).toBeInTheDocument();
+
+      playing = false;
+      expect(
+        await screen.findByText(/Pick a game/, {}, { timeout: 5000 }),
+      ).toBeInTheDocument();
+    });
+
+    it("never calls the helper away from the wall", async () => {
+      active = [session(30, 20 * 60_000)];
+      let asked = 0;
+      server.use(
+        http.get(`${AGENT_URL}/games`, () => {
+          asked++;
+          return HttpResponse.json({ systems: [] });
+        }),
+      );
+      const { user } = renderWithUser(<GamesView />);
+      await user.click(await screen.findByRole("button", { name: /Maya/ }));
+      await screen.findByRole("button", { name: /Memory Match/ });
+      expect(asked).toBe(0);
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Gamepad2 } from "lucide-react";
 import { useCallback, useState } from "react";
 import {
@@ -12,9 +13,12 @@ import {
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
 import { ParentPinPad } from "@/components/chores/parent-pin-pad";
 import { Button } from "@/components/ui/button";
+import { listConsoleGames, playConsoleGame } from "@/lib/games-agent";
 import type { GameSession, GameSettings } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useDisplayStore } from "@/stores/display-store";
 import { HUB_GAMES, type HubGame } from "./games/catalog";
+import { ConsolePlayer } from "./games/console-player";
 import { GamePlayer } from "./games/game-player";
 
 /** Lengths offered, when the family's block size divides them. */
@@ -25,7 +29,8 @@ type Step =
   | { kind: "length"; memberId: string }
   | { kind: "pin"; memberId: string; minutes: number }
   | { kind: "pick"; memberId: string }
-  | { kind: "play"; memberId: string; gameId: string };
+  | { kind: "play"; memberId: string; gameId: string }
+  | { kind: "console"; memberId: string; title: string };
 
 function lengthsFor(settings: GameSettings): number[] {
   const fitting = LENGTHS.filter((m) => m % settings.blockMinutes === 0);
@@ -70,11 +75,24 @@ export function GamesView() {
   const startSession = useStartGameSession();
   const [step, setStep] = useState<Step>({ kind: "who" });
   const [error, setError] = useState<string | null>(null);
+  // Console games are only on the wall, where the games helper runs beside the kiosk.
+  const isWall = useDisplayStore((s) => s.mode === "wall");
+  const consoleSystems =
+    useQuery({
+      queryKey: ["games", "console"],
+      queryFn: listConsoleGames,
+      enabled: isWall && step.kind === "pick",
+      staleTime: 60 * 1000,
+    }).data ?? [];
 
   const backToStart = useCallback(() => {
     setStep({ kind: "who" });
     setError(null);
   }, []);
+  const consoleMemberId = step.kind === "console" ? step.memberId : null;
+  const backToPicker = useCallback(() => {
+    if (consoleMemberId) setStep({ kind: "pick", memberId: consoleMemberId });
+  }, [consoleMemberId]);
 
   const settings = settingsQuery.data;
   if (!settings) {
@@ -157,6 +175,35 @@ export function GamesView() {
       );
     }
   }
+
+  if (step.kind === "console") {
+    const session = sessionOf(step.memberId);
+    if (session) {
+      return (
+        <ConsolePlayer
+          session={session}
+          title={step.title}
+          onClosed={backToPicker}
+          onStopped={backToStart}
+        />
+      );
+    }
+  }
+
+  const startConsole = async (
+    memberId: string,
+    game: { id: string; title: string },
+  ) => {
+    const session = sessionOf(memberId);
+    if (!session) return;
+    setError(null);
+    try {
+      await playConsoleGame(session.id, game.id);
+      setStep({ kind: "console", memberId, title: game.title });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The game didn't start.");
+    }
+  };
 
   const kidsFirst = [
     ...members.filter((m) => m.role === "KID"),
@@ -315,6 +362,32 @@ export function GamesView() {
               </button>
             ))}
           </div>
+          {consoleSystems.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                Console games (with a controller)
+              </h3>
+              {consoleSystems.map((system) => (
+                <div key={system.id} className="space-y-2">
+                  <p className="text-sm font-medium text-foreground">
+                    {system.name}
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {system.games.map((game) => (
+                      <Button
+                        key={game.id}
+                        variant="outline"
+                        className="min-h-14 justify-start text-left"
+                        onClick={() => startConsole(step.memberId, game)}
+                      >
+                        {game.title}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </section>

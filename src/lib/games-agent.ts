@@ -1,0 +1,80 @@
+import { AUTH_TOKEN_STORAGE_KEY } from "@/lib/constants";
+
+/**
+ * The wall's games helper (pi5/games-agent in the home-lab repo): a small service on
+ * the Pi behind the wall screen, reachable only from that Pi, that starts RetroArch for
+ * a paid game session and closes it when the time is up. Phones and laptops have no
+ * helper, so they never call it.
+ */
+export const AGENT_URL = "http://127.0.0.1:8765";
+
+/** How long to wait for the helper before deciding there isn't one. */
+const PROBE_MS = 1500;
+
+export interface ConsoleSystem {
+  id: string;
+  name: string;
+  games: Array<{ id: string; title: string }>;
+}
+
+async function messageOf(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { message?: string };
+    return body.message ?? `The game didn't start (${response.status}).`;
+  } catch {
+    return `The game didn't start (${response.status}).`;
+  }
+}
+
+/** The console games installed on this screen; empty when there is no helper. */
+export async function listConsoleGames(): Promise<ConsoleSystem[]> {
+  try {
+    const response = await fetch(`${AGENT_URL}/games`, {
+      signal: AbortSignal.timeout(PROBE_MS),
+    });
+    if (!response.ok) return [];
+    const body = (await response.json()) as { systems?: ConsoleSystem[] };
+    return body.systems ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** Starts a console game for a running session, with the wall's own sign-in. */
+export async function playConsoleGame(
+  sessionId: string,
+  game: string,
+): Promise<{ title: string; endsAt: string }> {
+  const token = localStorage.getItem(AUTH_TOKEN_STORAGE_KEY) ?? "";
+  const response = await fetch(`${AGENT_URL}/play`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ sessionId, game }),
+  });
+  if (!response.ok) throw new Error(await messageOf(response));
+  return (await response.json()) as { title: string; endsAt: string };
+}
+
+/** Closes the console game now. */
+export async function stopConsoleGame(): Promise<void> {
+  await fetch(`${AGENT_URL}/stop`, { method: "POST" });
+}
+
+/** Whether a console game is running on this screen. */
+export async function agentStatus(): Promise<{
+  playing: boolean;
+  title?: string;
+  endsAt?: string;
+}> {
+  const response = await fetch(`${AGENT_URL}/status`, {
+    signal: AbortSignal.timeout(PROBE_MS),
+  });
+  return (await response.json()) as {
+    playing: boolean;
+    title?: string;
+    endsAt?: string;
+  };
+}
