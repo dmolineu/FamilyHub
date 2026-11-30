@@ -1,5 +1,7 @@
-# Stage 1: build the static bundle
-FROM node:22-alpine AS build
+# Stage 1: build the static bundle, on the build machine's own chip: the bundle is the
+# same files for every platform, so only stage 2 is built per platform (an arm64 build
+# would otherwise run npm and Vite under emulation, most of the image build's time).
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 # husky's prepare hook has no .git to install into inside the image
 ENV HUSKY=0

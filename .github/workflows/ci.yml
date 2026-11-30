@@ -38,21 +38,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps
       - run: npm run lint
       - run: npm run test:coverage
-      # This fork publishes no GitHub releases (release-please was removed so the
-      # Gitea push mirror cannot clobber its branches), so the e2e run uses the
-      # backend image our own CI pushes on every main build.
-      - name: Point e2e at this fork's backend image
-        run: echo "BE_IMAGE_TAG=latest" >> "$GITHUB_ENV"
-      - name: Start backend container
-        run: docker compose -f docker-compose.e2e.yml up -d --wait
-      - name: Run E2E tests (real backend)
-        run: npm run test:e2e
-      - name: Stop backend container
-        if: always() && env.BE_IMAGE_TAG != ''
-        run: docker compose -f docker-compose.e2e.yml down
       - run: npm run build
       - name: Check bundle size budget
         run: npm run check:bundle
@@ -67,19 +54,50 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 30
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
           name: lighthouse-report-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.sha }}
           path: .lighthouseci/
           include-hidden-files: true
           retention-days: 90
 
+  # The browser tests, split four ways across parallel runners (they were 19 of the
+  # build's 36 minutes on one runner). Each piece runs every browser project on its
+  # quarter of the tests, against its own backend container.
+  e2e:
+    name: E2E (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps
+      # This fork publishes no GitHub releases (release-please was removed so the
+      # Gitea push mirror cannot clobber its branches), so the e2e run uses the
+      # backend image our own CI pushes on every main build.
+      - name: Point e2e at this fork's backend image
+        run: echo "BE_IMAGE_TAG=latest" >> "$GITHUB_ENV"
+      - name: Start backend container
+        run: docker compose -f docker-compose.e2e.yml up -d --wait
+      - name: Run E2E tests (real backend)
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+      - name: Stop backend container
+        if: always() && env.BE_IMAGE_TAG != ''
+        run: docker compose -f docker-compose.e2e.yml down
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: playwright-report-${{ matrix.shard }}
+          path: playwright-report/
+          retention-days: 30
+
   publish-docker:
-    needs: [check, secrets]
+    needs: [check, e2e, secrets]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
