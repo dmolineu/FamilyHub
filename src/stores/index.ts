@@ -35,6 +35,13 @@ export {
   type HapticCategory,
   useHapticsPreference,
 } from "./haptics-store";
+// Parent grace - no PIN asked again for 5 minutes on this device
+export {
+  PARENT_GRACE_IDLE_MS,
+  PARENT_GRACE_MS,
+  type ParentGrace,
+  useParentGraceStore,
+} from "./parent-grace-store";
 export { type Photo, usePhotosStore } from "./photos-store";
 // Screensaver Store - per-device delay, plus whether it is showing
 export {

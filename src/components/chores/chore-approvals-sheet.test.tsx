@@ -215,7 +215,7 @@ describe("ChoreApprovalsSheet", () => {
     expect(await screen.findByText("All caught up.")).toBeInTheDocument();
   });
 
-  it("locks again when closed, so the next person needs a PIN", async () => {
+  it("closes the list when closed, but goes ahead without a PIN within the 5 minutes", async () => {
     const { user, rerender } = renderWithUser(
       <ChoreApprovalsSheet isOpen onClose={() => {}} />,
     );
@@ -224,8 +224,25 @@ describe("ChoreApprovalsSheet", () => {
     rerender(<ChoreApprovalsSheet isOpen={false} onClose={() => {}} />);
     rerender(<ChoreApprovalsSheet isOpen onClose={() => {}} />);
 
-    expect(screen.getByText("Who is approving?")).toBeInTheDocument();
     expect(screen.queryByText("Feed the cat")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Mom's PIN")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    expect((await screen.findAllByText("Feed the cat")).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it("asks for a PIN again once a parent taps Lock", async () => {
+    const { user, rerender } = renderWithUser(
+      <ChoreApprovalsSheet isOpen onClose={() => {}} />,
+    );
+    await unlock(user);
+
+    await user.click(screen.getByRole("button", { name: "Lock" }));
+    rerender(<ChoreApprovalsSheet isOpen={false} onClose={() => {}} />);
+    rerender(<ChoreApprovalsSheet isOpen onClose={() => {}} />);
+
+    expect(screen.getByText("Who is approving?")).toBeInTheDocument();
   });
 
   it("locks itself after two minutes untouched", async () => {

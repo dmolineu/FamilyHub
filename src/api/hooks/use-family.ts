@@ -13,12 +13,14 @@ import { AUTH_TOKEN_STORAGE_KEY } from "@/lib/constants";
 import { assertOnlineForWrite } from "@/lib/offline/read-only-guard";
 import type {
   AddMemberRequest,
+  AuthenticatorSetup,
   FamilyApiResponse,
   FamilyColor,
   FamilyData,
   FamilyMember,
   FamilyMutationResponse,
   MemberMutationResponse,
+  ParentPass,
   ParentPinRequest,
   SetMemberHatRequest,
   SetMemberPinRequest,
@@ -519,11 +521,12 @@ export function useSetMemberHat() {
 }
 
 /**
- * Checks a parent's face and PIN to unlock a guarded screen. It changes nothing,
- * so there is nothing to update in the cache.
+ * Checks a parent's face and PIN (or app code) and answers with a 5-minute
+ * pass, or null from a server older than passes. It changes nothing, so there
+ * is nothing to update in the cache.
  */
 export function useParentUnlock() {
-  return useMutation<void, ApiException, ParentPinRequest>({
+  return useMutation<ParentPass | null, ApiException, ParentPinRequest>({
     mutationFn: (request) => {
       assertOnlineForWrite();
       return familyService.unlock(request);
@@ -531,7 +534,67 @@ export function useParentUnlock() {
   });
 }
 
-/** Sets a parent's own PIN, confirmed with the family password. */
+/**
+ * Starts adding a parent's authenticator app. Nothing changes in the cache
+ * until a code from the app confirms it.
+ */
+export function useStartAuthenticator() {
+  return useMutation<
+    AuthenticatorSetup,
+    ApiException,
+    { id: string } & ParentPinRequest
+  >({
+    mutationFn: ({ id, ...body }) => {
+      assertOnlineForWrite();
+      return familyService.startAuthenticator(id, body);
+    },
+  });
+}
+
+/** Turns a parent's new app on with a code from it. */
+export function useConfirmAuthenticator() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    { data: FamilyMember },
+    ApiException,
+    { id: string; code: string }
+  >({
+    mutationFn: ({ id, code }) => {
+      assertOnlineForWrite();
+      return familyService.confirmAuthenticator(id, code);
+    },
+    onSuccess: (_response, variables) => {
+      patchCachedMember(queryClient, variables.id, (member) => ({
+        ...member,
+        hasAuthenticator: true,
+      }));
+    },
+  });
+}
+
+/** Removes a parent's app; that parent or the other parent does it. */
+export function useRemoveAuthenticator() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, ApiException, { id: string } & ParentPinRequest>({
+    mutationFn: ({ id, ...body }) => {
+      assertOnlineForWrite();
+      return familyService.removeAuthenticator(id, body);
+    },
+    onSuccess: (_response, variables) => {
+      patchCachedMember(queryClient, variables.id, (member) => ({
+        ...member,
+        hasAuthenticator: false,
+      }));
+    },
+  });
+}
+
+/**
+ * Sets a parent's own PIN, confirmed with the family password or a code from
+ * their own app.
+ */
 export function useSetMemberPin() {
   const queryClient = useQueryClient();
 

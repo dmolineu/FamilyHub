@@ -107,8 +107,9 @@ test.describe("Chore approvals", () => {
 
     await page.getByRole("button", { name: "Chore log" }).click();
     const log = page.getByRole("dialog", { name: "Chore log" });
-    await log.getByRole("button", { name: "Mom" }).click();
-    await tapPin(page, "2468");
+    // Mom unlocked under 5 minutes ago on this device: no PIN again, one tap.
+    await expect(log.getByText(/Going ahead as Mom/)).toBeVisible();
+    await log.getByRole("button", { name: "Open log" }).click();
     const lines = log.getByRole("listitem");
     await expect(lines).toHaveCount(2);
     await expect(lines.first()).toContainText("Approved by Mom");

@@ -13,6 +13,8 @@ interface MemberRoleSectionProps {
 
 // Exactly four: the PIN pad checks a PIN the moment its fourth digit is in.
 const PIN_PATTERN = /^\d{4}$/;
+/** A code from an authenticator app. */
+const CODE_PATTERN = /^\d{6}$/;
 
 /** Enter in these fields must act here, not submit the profile form around them. */
 function onEnter(action: () => void) {
@@ -27,7 +29,9 @@ function onEnter(action: () => void) {
 /**
  * Parent or kid, and a parent's own PIN. Both changes need the family password:
  * the family shares one login, so without it anyone at the wall could make
- * themselves a parent or set a PIN and approve their own chores.
+ * themselves a parent or set a PIN and approve their own chores. A parent with an
+ * authenticator app may set a new PIN with a code from it instead (a forgotten
+ * PIN; user, 2026-11-30).
  */
 export function MemberRoleSection({
   memberId,
@@ -42,11 +46,14 @@ export function MemberRoleSection({
   const [isEditingPin, setEditingPin] = useState(false);
   const [newPin, setNewPin] = useState("");
   const [pinPassword, setPinPassword] = useState("");
+  // A parent with an app proves it is them with a code instead of the password.
+  const [withCode, setWithCode] = useState(false);
+  const [pinCode, setPinCode] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
 
   const isDirty =
     (pendingRole !== null && rolePassword !== "") ||
-    (isEditingPin && (newPin !== "" || pinPassword !== ""));
+    (isEditingPin && (newPin !== "" || pinPassword !== "" || pinCode !== ""));
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
@@ -85,6 +92,8 @@ export function MemberRoleSection({
     setEditingPin(true);
     setNewPin("");
     setPinPassword("");
+    setPinCode("");
+    setWithCode(false);
     setPinError(null);
   };
 
@@ -94,18 +103,25 @@ export function MemberRoleSection({
       setPinError("A PIN is 4 digits");
       return;
     }
-    if (!pinPassword) {
+    if (withCode && !CODE_PATTERN.test(pinCode)) {
+      setPinError("Enter the 6-digit code from the app");
+      return;
+    }
+    if (!withCode && !pinPassword) {
       setPinError("Enter the family password");
       return;
     }
     setPinError(null);
     setPin.mutate(
-      { id: memberId, pin: newPin, password: pinPassword },
+      withCode
+        ? { id: memberId, pin: newPin, code: pinCode }
+        : { id: memberId, pin: newPin, password: pinPassword },
       {
         onSuccess: () => {
           setEditingPin(false);
           setNewPin("");
           setPinPassword("");
+          setPinCode("");
         },
         onError: (error) => setPinError(error.message),
       },
@@ -210,18 +226,57 @@ export function MemberRoleSection({
                 onKeyDown={onEnter(savePin)}
                 className="w-40 bg-input tracking-[0.3em]"
               />
-              <Label htmlFor={`pin-password-${memberId}`}>
-                Family sign-in password
-              </Label>
-              <Input
-                id={`pin-password-${memberId}`}
-                type="password"
-                autoComplete="current-password"
-                value={pinPassword}
-                onChange={(event) => setPinPassword(event.target.value)}
-                onKeyDown={onEnter(savePin)}
-                className="bg-input"
-              />
+              {withCode ? (
+                <>
+                  <Label htmlFor={`pin-code-${memberId}`}>
+                    Code from {member.name}'s app
+                  </Label>
+                  <Input
+                    id={`pin-code-${memberId}`}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={pinCode}
+                    onChange={(event) =>
+                      setPinCode(
+                        event.target.value.replace(/\D/g, "").slice(0, 6),
+                      )
+                    }
+                    onKeyDown={onEnter(savePin)}
+                    className="w-40 bg-input tracking-[0.3em]"
+                  />
+                </>
+              ) : (
+                <>
+                  <Label htmlFor={`pin-password-${memberId}`}>
+                    Family sign-in password
+                  </Label>
+                  <Input
+                    id={`pin-password-${memberId}`}
+                    type="password"
+                    autoComplete="current-password"
+                    value={pinPassword}
+                    onChange={(event) => setPinPassword(event.target.value)}
+                    onKeyDown={onEnter(savePin)}
+                    className="bg-input"
+                  />
+                </>
+              )}
+              {member.hasAuthenticator && (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto min-h-11 px-0"
+                  onClick={() => {
+                    setWithCode((current) => !current);
+                    setPinError(null);
+                  }}
+                >
+                  {withCode
+                    ? "Use the family password instead"
+                    : "Use a code from my app instead"}
+                </Button>
+              )}
               <p className="text-xs text-muted-foreground">
                 4 digits. Only {member.name} should know it.
               </p>

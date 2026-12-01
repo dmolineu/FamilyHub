@@ -71,6 +71,7 @@ import {
   HAPTICS_STORAGE_KEY,
   useHapticsPreference,
 } from "@/stores/haptics-store";
+import { useParentGraceStore } from "@/stores/parent-grace-store";
 import { THEME_STORAGE_KEY, useThemeStore } from "@/stores/theme-store";
 import { resetTestQueryClient } from "@/test/test-utils";
 
@@ -79,6 +80,9 @@ import { resetTestQueryClient } from "@/test/test-utils";
  * Called after each test to prevent state leakage.
  */
 function resetAllStores(): void {
+  // A parent's 5-minute unlock lives in memory; it must not carry into the next test.
+  useParentGraceStore.getState().end(null);
+
   // Reset family store (now only has hydration state)
   useFamilyStore.setState({
     _hasHydrated: false,

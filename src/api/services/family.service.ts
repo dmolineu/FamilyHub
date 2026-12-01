@@ -1,9 +1,12 @@
 import { httpClient } from "@/api/client";
 import type {
   AddMemberRequest,
+  ApiResponse,
+  AuthenticatorSetup,
   FamilyApiResponse,
   FamilyMutationResponse,
   MemberMutationResponse,
+  ParentPass,
   ParentPinRequest,
   SetMemberHatRequest,
   SetMemberPinRequest,
@@ -96,14 +99,57 @@ export const familyService = {
   },
 
   /**
-   * Checks a parent's face and PIN to unlock Settings.
-   * Answers 204; a wrong PIN is a 403 that counts toward that parent's lockout.
+   * Checks a parent's face and PIN (or app code). Answers with a 5-minute pass
+   * that later steps send in place of the PIN; a server from before passes
+   * answers 204, which comes back as null. A wrong PIN or code is a 403 that
+   * counts toward that parent's lockout.
    */
-  async unlock(request: ParentPinRequest): Promise<void> {
-    return httpClient.post<void>("/family/unlock", request);
+  async unlock(request: ParentPinRequest): Promise<ParentPass | null> {
+    const response = await httpClient.post<ApiResponse<ParentPass> | undefined>(
+      "/family/unlock",
+      request,
+    );
+    return response?.data ?? null;
   },
 
-  /** Sets a parent's own PIN; needs the family password. Answers 204. */
+  /** Starts adding a parent's authenticator app: a new secret to scan. */
+  async startAuthenticator(
+    id: string,
+    request: ParentPinRequest,
+  ): Promise<AuthenticatorSetup> {
+    const response = await httpClient.post<ApiResponse<AuthenticatorSetup>>(
+      `/family/members/${id}/authenticator`,
+      request,
+    );
+    return response.data;
+  },
+
+  /** Turns the app being added on, with a code it shows. */
+  async confirmAuthenticator(
+    id: string,
+    code: string,
+  ): Promise<MemberMutationResponse> {
+    return httpClient.post<MemberMutationResponse>(
+      `/family/members/${id}/authenticator/confirm`,
+      { code },
+    );
+  },
+
+  /** Removes a parent's app (that parent or the other parent). Answers 204. */
+  async removeAuthenticator(
+    id: string,
+    request: ParentPinRequest,
+  ): Promise<void> {
+    return httpClient.post<void>(
+      `/family/members/${id}/authenticator/remove`,
+      request,
+    );
+  },
+
+  /**
+   * Sets a parent's own PIN; needs the family password, or a code from that
+   * parent's own app. Answers 204.
+   */
   async setMemberPin(id: string, request: SetMemberPinRequest): Promise<void> {
     return httpClient.put<void>(`/family/members/${id}/pin`, request);
   },

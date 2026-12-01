@@ -21,6 +21,7 @@ import {
   createMemberProfileSchema,
   type MemberProfileFormData,
 } from "@/lib/validations/family";
+import { AuthenticatorSection } from "./authenticator-section";
 import { AvatarPicker } from "./avatar-picker";
 import { GoogleCalendarSection } from "./google-calendar-section";
 import { MemberHatSection } from "./member-hat-section";
@@ -384,6 +385,8 @@ export function MemberProfileModal({
               memberId={memberId}
               onDirtyChange={setRoleSectionDirty}
             />
+            {/* Optional: a code from an authenticator app also opens what the PIN opens */}
+            <AuthenticatorSection memberId={memberId} />
 
             {/* Google Calendar */}
             <GoogleCalendarSection

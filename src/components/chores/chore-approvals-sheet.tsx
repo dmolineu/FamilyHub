@@ -1,5 +1,5 @@
 import { Lock } from "lucide-react";
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ApiException,
   useDecideChoreApprovals,
@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
 import { formatDateTimeInZone } from "@/lib/chore-times";
 import type { PendingChoreApproval, Redemption } from "@/lib/types";
-import { useScreensaverStore } from "@/stores";
+import { PARENT_GRACE_IDLE_MS, useParentGraceStore } from "@/stores";
 import { ParentPinPad } from "./parent-pin-pad";
 
 interface ChoreApprovalsSheetProps {
@@ -24,7 +24,7 @@ interface ChoreApprovalsSheetProps {
 }
 
 /** An unlocked sheet relocks after this long without a tap. */
-export const APPROVALS_AUTO_LOCK_MS = 2 * 60 * 1000;
+export const APPROVALS_AUTO_LOCK_MS = PARENT_GRACE_IDLE_MS;
 
 interface Session {
   approverMemberId: string;
@@ -44,9 +44,11 @@ function pointsLabel(item: PendingChoreApproval): string {
 
 /**
  * Kids' ticked chores, and asks for rewards, waiting for a parent. One PIN opens the list for a whole
- * round of approving; closing the sheet, two minutes without a tap, or the
- * screensaver starting locks it again, so a kid who comes along next finds it
- * asking for a PIN. Either parent can decide any kid's chores. The same daily
+ * round of approving. The unlock holds on this device for 5 minutes (user,
+ * 2026-12-01), so closing and reopening the sheet offers to go ahead as that
+ * parent without a PIN; two minutes without a tap, the screensaver, another
+ * profile being chosen, or Lock ends it (see the parent grace store), so a kid
+ * who comes along later finds it asking for a PIN. Either parent can decide any kid's chores. The same daily
  * chore ticked on several days waits once per day, each with its own time.
  */
 export function ChoreApprovalsSheet({
@@ -60,7 +62,9 @@ export function ChoreApprovalsSheet({
   const shop = useRewardShop();
   const members = useFamilyMembers();
   const timeZone = useFamilyData()?.timezone;
-  const screensaverActive = useScreensaverStore((s) => s.isActive);
+  const grace = useParentGraceStore((state) => state.grace);
+  const graceEndedBecause = useParentGraceStore((state) => state.endedBecause);
+  const endGrace = useParentGraceStore((state) => state.end);
 
   const [session, setSession] = useState<Session | null>(null);
   const [items, setItems] = useState<PendingChoreApproval[]>([]);
@@ -71,7 +75,6 @@ export function ChoreApprovalsSheet({
   const [decliningId, setDecliningId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [activity, touched] = useReducer((n: number) => n + 1, 0);
 
   const lock = useCallback((notice: string | null) => {
     setSession(null);
@@ -88,22 +91,11 @@ export function ChoreApprovalsSheet({
     if (!isOpen) lock(null);
   }, [isOpen, lock]);
 
+  // The parent's unlock ended on this device (idle, screensaver, another
+  // profile, Lock elsewhere, 5 minutes): the open list locks with it.
   useEffect(() => {
-    if (screensaverActive && session) {
-      lock("Locked when the screensaver started.");
-    }
-  }, [screensaverActive, session, lock]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: activity restarts the countdown on every tap or key.
-  useEffect(() => {
-    if (!session) return;
-    const timer = window.setTimeout(
-      () =>
-        lock("Locked after 2 minutes without a tap. Enter a PIN to carry on."),
-      APPROVALS_AUTO_LOCK_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [session, activity, lock]);
+    if (session && !grace) lock(graceEndedBecause);
+  }, [session, grace, graceEndedBecause, lock]);
 
   const unlock = async (approverMemberId: string, pin: string) => {
     const response = await openPending.mutateAsync({ approverMemberId, pin });
@@ -145,7 +137,9 @@ export function ChoreApprovalsSheet({
     } catch (error) {
       // A refused PIN (say it was locked from another screen) ends the session.
       if (error instanceof ApiException && error.status === 403) {
+        // Refused on this device everywhere, not just in this sheet.
         lock(error.message);
+        endGrace(error.message);
       } else {
         setStatus(
           error instanceof Error ? error.message : "That didn't go through.",
@@ -180,7 +174,9 @@ export function ChoreApprovalsSheet({
       setReason("");
     } catch (error) {
       if (error instanceof ApiException && error.status === 403) {
+        // Refused on this device everywhere, not just in this sheet.
         lock(error.message);
+        endGrace(error.message);
       } else {
         setStatus(
           error instanceof Error ? error.message : "That didn't go through.",
@@ -198,11 +194,7 @@ export function ChoreApprovalsSheet({
       title="Approvals"
       initialHeight="full"
     >
-      <div
-        className="space-y-4 py-2"
-        onPointerDown={touched}
-        onKeyDown={touched}
-      >
+      <div className="space-y-4 py-2">
         {!session ? (
           <>
             {lockNotice && (
@@ -228,7 +220,10 @@ export function ChoreApprovalsSheet({
                 variant="ghost"
                 size="sm"
                 className="min-h-11"
-                onClick={() => lock(null)}
+                onClick={() => {
+                  lock(null);
+                  endGrace(null);
+                }}
               >
                 <Lock className="h-4 w-4" aria-hidden="true" />
                 Lock

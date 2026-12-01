@@ -1,5 +1,5 @@
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   FamilyMember,
   SetMemberPinRequest,
@@ -153,5 +153,66 @@ describe("MemberRoleSection password managers", () => {
       "autocomplete",
       "current-password",
     );
+  });
+});
+
+describe("MemberRoleSection with an authenticator app", () => {
+  let pinRequest: SetMemberPinRequest | null;
+
+  beforeEach(() => {
+    seedFamilyStore({
+      members: [{ ...MOM, hasPin: true, hasAuthenticator: true }, MAYA],
+    });
+    pinRequest = null;
+    server.use(
+      http.put(`${API_BASE}/family/members/:id/pin`, async ({ request }) => {
+        pinRequest = (await request.json()) as SetMemberPinRequest;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+  });
+
+  it("lets a parent with an app set a new PIN with a code from it instead of the family password", async () => {
+    const { user } = renderWithUser(<MemberRoleSection memberId="mom" />);
+
+    await user.click(screen.getByRole("button", { name: "Change PIN" }));
+    await user.click(
+      screen.getByRole("button", { name: "Use a code from my app instead" }),
+    );
+    await user.type(screen.getByLabelText("New PIN"), "1357");
+    await user.type(screen.getByLabelText("Code from Mom's app"), "123456");
+    await user.click(screen.getByRole("button", { name: "Save PIN" }));
+
+    await vi.waitFor(() =>
+      expect(pinRequest).toEqual({ pin: "1357", code: "123456" }),
+    );
+  });
+
+  it("asks for all 6 digits of the code", async () => {
+    const { user } = renderWithUser(<MemberRoleSection memberId="mom" />);
+
+    await user.click(screen.getByRole("button", { name: "Change PIN" }));
+    await user.click(
+      screen.getByRole("button", { name: "Use a code from my app instead" }),
+    );
+    await user.type(screen.getByLabelText("New PIN"), "1357");
+    await user.type(screen.getByLabelText("Code from Mom's app"), "1234");
+    await user.click(screen.getByRole("button", { name: "Save PIN" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter the 6-digit code from the app",
+    );
+    expect(pinRequest).toBeNull();
+  });
+
+  it("does not offer a code to a parent without an app", async () => {
+    seedFamilyStore({ members: [{ ...MOM, hasPin: true }, MAYA] });
+    const { user } = renderWithUser(<MemberRoleSection memberId="mom" />);
+
+    await user.click(screen.getByRole("button", { name: "Change PIN" }));
+
+    expect(
+      screen.queryByRole("button", { name: "Use a code from my app instead" }),
+    ).not.toBeInTheDocument();
   });
 });

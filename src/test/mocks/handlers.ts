@@ -2514,6 +2514,9 @@ export const handlers = [
   ),
 
   // Unlocking Settings: only the PIN is checked here.
+  // Answers like a server from before passes (204), so the pad goes ahead
+  // with the PIN itself and every other handler here can keep checking the
+  // PIN. Tests of passes and app codes override this.
   http.post(`${API_BASE}/family/unlock`, async ({ request }) => {
     const body = (await request.json()) as ParentPinRequest;
     if (body.pin !== MOCK_PARENT_PIN) return wrongPin();
@@ -3247,6 +3250,50 @@ export const handlers = [
         ),
       };
       return HttpResponse.json(createApiResponse(updated, "Role updated"));
+    },
+  ),
+
+  // POST /family/members/:id/authenticator - a new app's secret, like the real API
+  http.post(
+    `${API_BASE}/family/members/:id/authenticator`,
+    async ({ request }) => {
+      const body = (await request.json()) as ParentPinRequest;
+      if (body.pin !== MOCK_PARENT_PIN) return wrongPin();
+      return HttpResponse.json(
+        createApiResponse({
+          secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          otpauthUri:
+            "otpauth://totp/FamilyHub:Mom?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=FamilyHub",
+        }),
+      );
+    },
+  ),
+
+  // POST /family/members/:id/authenticator/confirm - "123456" turns it on
+  http.post(
+    `${API_BASE}/family/members/:id/authenticator/confirm`,
+    async ({ request, params }) => {
+      const body = (await request.json()) as { code: string };
+      if (body.code !== "123456") {
+        return HttpResponse.json(
+          { message: "That code doesn't match." },
+          { status: 400 },
+        );
+      }
+      const member = mockFamily?.members.find((m) => m.id === params.id);
+      return HttpResponse.json(
+        createApiResponse({ ...member, hasAuthenticator: true }),
+      );
+    },
+  ),
+
+  // POST /family/members/:id/authenticator/remove - 204
+  http.post(
+    `${API_BASE}/family/members/:id/authenticator/remove`,
+    async ({ request }) => {
+      const body = (await request.json()) as ParentPinRequest;
+      if (body.pin !== MOCK_PARENT_PIN) return wrongPin();
+      return new HttpResponse(null, { status: 204 });
     },
   ),
 

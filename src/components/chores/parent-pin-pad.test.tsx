@@ -1,7 +1,12 @@
+import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FamilyMember } from "@/lib/types";
+import { useParentGraceStore } from "@/stores";
+import { API_BASE, server, setupMswServer } from "@/test/mocks/server";
 import { renderWithUser, screen, seedFamilyStore } from "@/test/test-utils";
 import { ParentPinPad } from "./parent-pin-pad";
+
+setupMswServer();
 
 const MOM: FamilyMember = {
   id: "mom",
@@ -161,9 +166,7 @@ describe("ParentPinPad", () => {
   });
 
   it("shows the server's answer to a wrong PIN and clears the PIN", async () => {
-    const { user } = renderPad(
-      vi.fn().mockRejectedValue(new Error("Wrong PIN for Mom. 4 tries left.")),
-    );
+    const { user } = renderPad();
 
     await user.click(screen.getByRole("button", { name: "Mom" }));
     await user.type(screen.getByLabelText("Mom's PIN"), "0000");
@@ -175,19 +178,30 @@ describe("ParentPinPad", () => {
   });
 
   it("checks the next PIN as soon as it is entered after a wrong one", async () => {
-    const onSubmit = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("Wrong PIN for Mom. 4 tries left."))
-      .mockResolvedValueOnce(undefined);
-    const { user } = renderPad(onSubmit);
+    const { user, onSubmit } = renderPad();
 
     await user.click(screen.getByRole("button", { name: "Mom" }));
     await user.keyboard("0000");
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     await user.keyboard("2468");
 
-    expect(onSubmit).toHaveBeenCalledTimes(2);
+    // The wrong PIN never got past the server's unlock.
+    expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit).toHaveBeenLastCalledWith("mom", "2468");
+  });
+
+  it("shows why the step failed after a right PIN, and clears the PIN", async () => {
+    const { user } = renderPad(
+      vi.fn().mockRejectedValue(new Error("That reward is gone.")),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Mom" }));
+    await user.keyboard("2468");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That reward is gone.",
+    );
+    expect(screen.getByLabelText("Mom's PIN")).toHaveValue("");
   });
 
   it("keeps the send button off until the PIN has four digits", async () => {
@@ -220,5 +234,221 @@ describe("ParentPinPad password managers", () => {
       "autocomplete",
       "one-time-code",
     );
+  });
+});
+
+/** An unlock that answers like today's server: a pass for the PIN or Mom's app code. */
+function serverWithPasses(sent: unknown[] = []) {
+  server.use(
+    http.post(`${API_BASE}/family/unlock`, async ({ request }) => {
+      const body = (await request.json()) as { pin: string };
+      sent.push(body);
+      if (body.pin === "2468" || body.pin === "135790") {
+        return HttpResponse.json({
+          data: { pass: "pp_mom", expiresAt: "2099-01-01T00:00:00Z" },
+          message: "Unlocked",
+        });
+      }
+      if (body.pin === "9999") {
+        return HttpResponse.json(
+          {
+            message: "Wrong PIN. Mom's PIN is now locked for 15 minutes.",
+          },
+          { status: 403 },
+        );
+      }
+      return HttpResponse.json(
+        {
+          message:
+            body.pin.length === 6
+              ? "Wrong code for Mom. 3 tries left."
+              : "Wrong PIN for Mom. 4 tries left.",
+        },
+        { status: 403 },
+      );
+    }),
+  );
+  return sent;
+}
+
+describe("ParentPinPad passes and app codes", () => {
+  const MOM_WITH_APP: FamilyMember = { ...MOM, hasAuthenticator: true };
+
+  beforeEach(() => {
+    seedFamilyStore({ members: [MOM, { ...DAD, hasPin: true }, MAYA] });
+  });
+
+  it("unlocks with the server first, then goes ahead with the pass it gave", async () => {
+    const sent = serverWithPasses();
+    const { user, onSubmit } = renderPad();
+
+    await user.click(screen.getByRole("button", { name: "Mom" }));
+    await user.keyboard("2468");
+
+    await vi.waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith("mom", "pp_mom"),
+    );
+    expect(sent).toEqual([{ approverMemberId: "mom", pin: "2468" }]);
+    expect(useParentGraceStore.getState().grace).toMatchObject({
+      approverMemberId: "mom",
+      approverName: "Mom",
+      pin: "pp_mom",
+    });
+  });
+
+  it("does not ask again on this device while the 5 minutes last", async () => {
+    serverWithPasses();
+    const first = renderPad();
+    await first.user.click(screen.getByRole("button", { name: "Mom" }));
+    await first.user.keyboard("2468");
+    await vi.waitFor(() => expect(first.onSubmit).toHaveBeenCalled());
+    first.unmount();
+
+    const { user, onSubmit } = renderPad();
+
+    expect(screen.getByText(/Going ahead as Mom/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Mom's PIN")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(onSubmit).toHaveBeenCalledWith("mom", "pp_mom");
+  });
+
+  it("lets someone say they are not that parent, which ends the 5 minutes", async () => {
+    useParentGraceStore.getState().start({
+      approverMemberId: "mom",
+      approverName: "Mom",
+      pin: "pp_mom",
+      expiresAt: Date.now() + 300_000,
+    });
+    const { user } = renderPad();
+
+    await user.click(screen.getByRole("button", { name: "Not Mom?" }));
+
+    expect(useParentGraceStore.getState().grace).toBeNull();
+    expect(screen.getByRole("button", { name: "Dad" })).toBeInTheDocument();
+  });
+
+  it("asks again, and forgets the parent, when the server says their unlock has ended", async () => {
+    useParentGraceStore.getState().start({
+      approverMemberId: "mom",
+      approverName: "Mom",
+      pin: "pp_mom",
+      expiresAt: Date.now() + 300_000,
+    });
+    const { user } = renderPad(
+      vi
+        .fn()
+        .mockRejectedValue(
+          new Error("Mom's unlock has ended. Enter a PIN again."),
+        ),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByText(/unlock has ended/)).toBeInTheDocument();
+    expect(useParentGraceStore.getState().grace).toBeNull();
+    expect(screen.getByText("Who is approving?")).toBeInTheDocument();
+  });
+
+  it("for a parent with an app, says PIN or code and takes up to 6 digits", async () => {
+    seedFamilyStore({ members: [MOM_WITH_APP, MAYA] });
+    const { user } = renderPad();
+
+    await user.click(screen.getByRole("button", { name: "Mom" }));
+
+    expect(screen.getByLabelText("Mom's PIN or app code")).toHaveAttribute(
+      "maxlength",
+      "6",
+    );
+  });
+
+  it("for a parent with an app, still opens at once with the PIN", async () => {
+    seedFamilyStore({ members: [MOM_WITH_APP, MAYA] });
+    const sent = serverWithPasses();
+    const { user, onSubmit } = renderPad();
+
+    await user.click(screen.getByRole("button", { name: "Mom" }));
+    await user.keyboard("2468");
+
+    await vi.waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith("mom", "pp_mom"),
+    );
+    expect(sent).toHaveLength(1);
+  });
+
+  it("for a parent with an app, keeps 4 digits that are not the PIN and checks them again as a 6-digit code", async () => {
+    seedFamilyStore({ members: [MOM_WITH_APP, MAYA] });
+    const sent = serverWithPasses();
+    const { user, onSubmit } = renderPad();
+
+    await user.click(screen.getByRole("button", { name: "Mom" }));
+    await user.keyboard("1357");
+
+    expect(await screen.findByText(/keep typing/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Mom's PIN or app code")).toHaveValue("1357");
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.keyboard("90");
+
+    await vi.waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith("mom", "pp_mom"),
+    );
+    expect(sent).toEqual([
+      { approverMemberId: "mom", pin: "1357" },
+      { approverMemberId: "mom", pin: "135790" },
+    ]);
+  });
+
+  it("for a parent with an app, clears a wrong 6-digit code and says so", async () => {
+    seedFamilyStore({ members: [MOM_WITH_APP, MAYA] });
+    serverWithPasses();
+    const { user, onSubmit } = renderPad();
+
+    await user.click(screen.getByRole("button", { name: "Mom" }));
+    await user.keyboard("1357");
+    await screen.findByText(/keep typing/i);
+    await user.keyboard("00");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Wrong code for Mom. 3 tries left.",
+    );
+    expect(screen.getByLabelText("Mom's PIN or app code")).toHaveValue("");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("for a parent with an app, does not wait for more digits once the PIN is locked", async () => {
+    seedFamilyStore({ members: [MOM_WITH_APP, MAYA] });
+    serverWithPasses();
+    const { user } = renderPad();
+
+    await user.click(screen.getByRole("button", { name: "Mom" }));
+    await user.keyboard("9999");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/locked/);
+    expect(screen.getByLabelText("Mom's PIN or app code")).toHaveValue("");
+  });
+
+  it("for a parent without an app, never waits for more digits", async () => {
+    serverWithPasses();
+    const { user } = renderPad();
+
+    await user.click(screen.getByRole("button", { name: "Mom" }));
+    await user.keyboard("1357");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Wrong PIN for Mom. 4 tries left.",
+    );
+    expect(screen.getByLabelText("Mom's PIN")).toHaveValue("");
+  });
+
+  it("goes ahead with the PIN itself when the server gives no pass (an older server)", async () => {
+    const { user, onSubmit } = renderPad();
+
+    await user.click(screen.getByRole("button", { name: "Mom" }));
+    await user.keyboard("2468");
+
+    await vi.waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith("mom", "2468"),
+    );
+    expect(useParentGraceStore.getState().grace?.pin).toBe("2468");
   });
 });

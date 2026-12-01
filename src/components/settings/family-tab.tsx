@@ -23,6 +23,7 @@ import {
   familyNameSchema,
   type memberFormSchema,
 } from "@/lib/validations/family";
+import { AuthenticatorAppsSection } from "./authenticator-section";
 import { AvatarPacksSection } from "./avatar-packs-section";
 import { GamesSettingsSection } from "./games-settings-section";
 import { ThemeRevertSection } from "./theme-revert-section";
@@ -57,6 +58,7 @@ export function FamilyTab({ onDirtyChange }: FamilyTabProps) {
       <FamilyNameSection onDirtyChange={onDirtyChange} />
       <FamilyTimezoneSection />
       <FamilyMembersSection />
+      <AuthenticatorAppsSection />
       <AvatarPacksSection />
       <ThemeRevertSection />
       <GamesSettingsSection />

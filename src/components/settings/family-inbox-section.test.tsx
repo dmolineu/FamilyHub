@@ -1,5 +1,5 @@
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   FamilyMember,
   InboxApproveRequest,
@@ -232,7 +232,12 @@ describe("FamilyInboxSection", () => {
         name: /remove grandma@example.org/i,
       }),
     );
-    await asMom(user);
+    // Mom unlocked a moment ago: no PIN again within 5 minutes, one tap goes ahead.
+    expect(screen.getByText(/Going ahead as Mom/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove it" }));
+    await vi.waitFor(() =>
+      expect(within(senders).queryByText("grandma@example.org")).toBeNull(),
+    );
     expect(
       within(senders).queryByText("grandma@example.org"),
     ).not.toBeInTheDocument();

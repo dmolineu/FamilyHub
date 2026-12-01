@@ -45,6 +45,11 @@ export interface FamilyMember {
   /** True for a parent who has set their own PIN. */
   hasPin?: boolean;
   /**
+   * True for a parent who can also unlock with a 6-digit code from an
+   * authenticator app. Absent from older servers: no app.
+   */
+  hasAuthenticator?: boolean;
+  /**
    * The look a screen switches to when this member is tapped: `builtin:<id>` or
    * `pack:<pack name>`. Null or absent: the screen keeps its own look.
    */
@@ -222,10 +227,29 @@ export interface SetMemberRoleRequest {
   password: string;
 }
 
-/** Sets a parent's own 4-digit PIN; the family password guards it. */
+/**
+ * Sets a parent's own 4-digit PIN. Guarded by the family password, or, for a
+ * parent with an authenticator app who forgot their PIN, a code from that app.
+ */
 export interface SetMemberPinRequest {
-  password: string;
+  password?: string;
   pin: string;
+  code?: string;
+}
+
+/** What an unlock answers: a pass that stands in for the PIN for 5 minutes. */
+export interface ParentPass {
+  pass: string;
+  /** ISO instant the pass ends. */
+  expiresAt: string;
+}
+
+/** A new authenticator app's secret, shown once while the parent adds it. */
+export interface AuthenticatorSetup {
+  /** Base32, for typing into the app by hand. */
+  secret: string;
+  /** The otpauth:// link a QR code carries. */
+  otpauthUri: string;
 }
 
 // Re-export unified response type

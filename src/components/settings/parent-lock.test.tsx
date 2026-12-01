@@ -4,7 +4,11 @@ import { useFamilyMembers } from "@/api";
 import { ParentPinPad } from "@/components/chores/parent-pin-pad";
 import { ParentSessionContext } from "@/components/chores/parent-session";
 import type { FamilyMember } from "@/lib/types";
-import { useScreensaverStore } from "@/stores";
+import {
+  useParentGraceStore,
+  useScreensaverStore,
+  useThemeStore,
+} from "@/stores";
 import { API_BASE, server, setupMswServer } from "@/test/mocks/server";
 import {
   act,
@@ -144,7 +148,7 @@ describe("ParentLock", () => {
     expect(screen.getByText(/screensaver/i)).toBeInTheDocument();
   });
 
-  it("locks when it is closed, so the next person is asked again", async () => {
+  it("stays unlocked when closed and opened again within the 5 minutes", async () => {
     const onLock = vi.fn();
     const { user, rerender } = renderWithUser(<Guarded onLock={onLock} />);
     await unlockAsMom(user);
@@ -153,16 +157,47 @@ describe("ParentLock", () => {
     rerender(<Guarded isOpen={false} onLock={onLock} />);
     rerender(<Guarded isOpen onLock={onLock} />);
 
-    expect(screen.queryByText("The family's settings")).not.toBeInTheDocument();
-    expect(onLock).toHaveBeenCalled();
+    expect(screen.getByText("The family's settings")).toBeInTheDocument();
+    expect(onLock).not.toHaveBeenCalled();
   });
 
-  it("locks at once with its Lock button", async () => {
+  it("opens without asking when a parent unlocked on this device in the last 5 minutes", () => {
+    useParentGraceStore.getState().start({
+      approverMemberId: "mom",
+      approverName: "Mom",
+      pin: "pp_mom",
+      expiresAt: Date.now() + 300_000,
+    });
+
+    renderWithUser(<Guarded />);
+
+    expect(screen.getByText("The family's settings")).toBeInTheDocument();
+    expect(screen.getByText(/Unlocked by Mom/)).toBeInTheDocument();
+  });
+
+  it("locks at once with its Lock button, for the whole device", async () => {
     const { user } = renderWithUser(<Guarded />);
     await unlockAsMom(user);
     await screen.findByText("The family's settings");
 
     await user.click(screen.getByRole("button", { name: "Lock" }));
+
+    expect(screen.queryByText("The family's settings")).not.toBeInTheDocument();
+    expect(useParentGraceStore.getState().grace).toBeNull();
+  });
+
+  it("locks when another profile is chosen on this screen", async () => {
+    const { user } = renderWithUser(<Guarded />);
+    await unlockAsMom(user);
+    await screen.findByText("The family's settings");
+
+    act(() =>
+      useThemeStore.getState().showPerson({
+        memberId: "maya",
+        selection: { kind: "builtin", id: "midnight" },
+        lastActiveAt: Date.now(),
+      }),
+    );
 
     expect(screen.queryByText("The family's settings")).not.toBeInTheDocument();
   });

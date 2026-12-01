@@ -21,7 +21,7 @@ import { MemberMultiSelect } from "@/components/ui/member-multi-select";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
 import { isRewardOfferedTo, type Reward } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { useScreensaverStore } from "@/stores";
+import { useParentGraceStore, useScreensaverStore } from "@/stores";
 import { APPROVALS_AUTO_LOCK_MS } from "./chore-approvals-sheet";
 import { ParentPinPad } from "./parent-pin-pad";
 
@@ -105,6 +105,9 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
   const archiveReward = useArchiveReward();
   const adjustPoints = useAdjustPoints();
   const screensaverActive = useScreensaverStore((s) => s.isActive);
+  const grace = useParentGraceStore((state) => state.grace);
+  const graceEndedBecause = useParentGraceStore((state) => state.endedBecause);
+  const endGrace = useParentGraceStore((state) => state.end);
 
   const [view, setView] = useState<View>({ kind: "who" });
   const [status, setStatus] = useState<string | null>(null);
@@ -142,6 +145,12 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
       lock("Locked when the screensaver started.");
     }
   }, [screensaverActive, managing, lock]);
+
+  // The parent's 5-minute unlock ended on this device (another profile chosen,
+  // Lock elsewhere, the 5 minutes): managing locks with it.
+  useEffect(() => {
+    if (managing && !grace) lock(graceEndedBecause);
+  }, [managing, grace, graceEndedBecause, lock]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: activity restarts the countdown on every tap or key.
   useEffect(() => {
@@ -414,8 +423,10 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
   const renderManage = (session: Session) => {
     // A refused PIN (say it was locked from another screen) ends the session.
     const failed = (e: unknown) => {
-      if (e instanceof ApiException && e.status === 403) lock(e.message);
-      else setError(messageOf(e));
+      if (e instanceof ApiException && e.status === 403) {
+        lock(e.message);
+        endGrace(e.message);
+      } else setError(messageOf(e));
     };
 
     const save = async () => {
@@ -700,7 +711,10 @@ export function RewardsSheet({ isOpen, onClose }: RewardsSheetProps) {
             variant="ghost"
             size="sm"
             className="min-h-11"
-            onClick={() => lock(null)}
+            onClick={() => {
+              lock(null);
+              endGrace(null);
+            }}
           >
             <Lock className="h-4 w-4" aria-hidden="true" />
             Lock
