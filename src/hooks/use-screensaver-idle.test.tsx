@@ -27,7 +27,7 @@ describe("useScreensaverIdle", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     viewport.isLargeScreen = true;
-    useScreensaverStore.setState({ delay: 1, isActive: false });
+    useScreensaverStore.setState({ delay: 1, isActive: false, holds: 0 });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -67,5 +67,19 @@ describe("useScreensaverIdle", () => {
     rerender({ on: false });
     act(() => vi.advanceTimersByTime(2 * 60 * 60 * 1000));
     expect(useScreensaverStore.getState().isActive).toBe(false);
+  });
+
+  it("waits while something holds it off (a game), then counts afresh", () => {
+    renderHook(() => useScreensaverIdle(true));
+
+    act(() => useScreensaverStore.getState().hold());
+    act(() => vi.advanceTimersByTime(2 * 60 * 60 * 1000));
+    expect(useScreensaverStore.getState().isActive).toBe(false);
+
+    act(() => useScreensaverStore.getState().release());
+    act(() => vi.advanceTimersByTime(59_000));
+    expect(useScreensaverStore.getState().isActive).toBe(false);
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(useScreensaverStore.getState().isActive).toBe(true);
   });
 });

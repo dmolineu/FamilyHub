@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEndGameSession } from "@/api";
 import { Button } from "@/components/ui/button";
+import { useHoldScreensaver } from "@/hooks";
 import type { GameSession } from "@/lib/types";
 import type { HubGame } from "./catalog";
 
@@ -38,6 +39,8 @@ export function GamePlayer({
   onDone,
 }: GamePlayerProps) {
   const end = useEndGameSession();
+  // Paid time runs on untouched, so the screensaver waits while a game is open.
+  useHoldScreensaver();
   const endsAt = new Date(session.endsAt).getTime();
   const [now, setNow] = useState(() => Date.now());
   const [confirmStop, setConfirmStop] = useState(false);

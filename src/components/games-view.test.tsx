@@ -7,9 +7,11 @@ import type {
   GameSession,
   GameSettings,
 } from "@/lib/types";
+import { useScreensaverStore } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
 import { API_BASE, server, setupMswServer } from "@/test/mocks/server";
 import {
+  getTestQueryClient,
   renderWithUser,
   screen,
   seedFamilyStore,
@@ -219,6 +221,7 @@ describe("GamesView", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
     expect(await screen.findByText("Who is playing?")).toBeInTheDocument();
+    expect(screen.queryByText(/was stopped/)).not.toBeInTheDocument();
   });
 
   it("goes straight back to the games when a kid still has time", async () => {
@@ -246,6 +249,63 @@ describe("GamesView", () => {
     expect(
       await screen.findByText("Time's up!", {}, { timeout: 4000 }),
     ).toBeInTheDocument();
+  });
+
+  it("keeps saying time's up when the next refresh no longer lists the session", async () => {
+    active = [session(15, 1500)];
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /Four in a Row/ }),
+    );
+    expect(
+      await screen.findByText("Time's up!", {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
+
+    // The server drops a session once it is over; the minute refresh brings that.
+    active = [];
+    await getTestQueryClient().invalidateQueries({
+      queryKey: ["games", "active"],
+    });
+
+    expect(screen.getByText("Time's up!")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Who is playing?", {}, { timeout: 6000 }),
+    ).toBeInTheDocument();
+  });
+
+  it("goes back to the start, and says why, when another screen stops the session", async () => {
+    active = [session(15, 10 * 60_000)];
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    await user.click(await screen.findByRole("button", { name: /Bubble Pop/ }));
+    await screen.findByRole("dialog", { name: "Maya is playing Bubble Pop" });
+
+    active = [];
+    await getTestQueryClient().invalidateQueries({
+      queryKey: ["games", "active"],
+    });
+
+    expect(await screen.findByText("Who is playing?")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Maya's game time was stopped.",
+    );
+  });
+
+  it("keeps the screensaver away while a game is open", async () => {
+    active = [session(15, 10 * 60_000)];
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    expect(useScreensaverStore.getState().holds).toBe(0);
+    await user.click(
+      await screen.findByRole("button", { name: /Memory Match/ }),
+    );
+    await screen.findByRole("dialog", { name: "Maya is playing Memory Match" });
+    expect(useScreensaverStore.getState().holds).toBe(1);
+
+    await user.click(screen.getByRole("button", { name: "Change game" }));
+    await screen.findByText(/Pick a game/);
+    expect(useScreensaverStore.getState().holds).toBe(0);
   });
 
   it("asks a parent's PIN when the family wants one, for kids only", async () => {

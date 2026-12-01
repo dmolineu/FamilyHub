@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Gamepad2 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ApiException,
   useActiveGameSessions,
@@ -27,14 +27,27 @@ const POINT_CHOICES = [2, 5, 10, 15];
 const PARENT_LENGTHS = [15, 30, 60, 90];
 /** The most a kid may spend on one session when the server doesn't say. */
 const DEFAULT_MAX_POINTS = 15;
+/**
+ * A session missing from the server's list with more than this left was stopped (on
+ * another screen). Less than this, it is the end of the time, seen through a slightly
+ * different clock, and the game says "Time's up!" as usual.
+ */
+const STOPPED_ELSEWHERE_MS = 30_000;
 
 type Step =
   | { kind: "who" }
   | { kind: "length"; memberId: string }
   | { kind: "pin"; memberId: string; minutes: number }
   | { kind: "pick"; memberId: string }
-  | { kind: "play"; memberId: string; gameId: string }
-  | { kind: "console"; memberId: string; title: string };
+  // The session is kept with the step: the server stops listing it once it is over,
+  // and the game must still be able to say "Time's up!" and close.
+  | { kind: "play"; memberId: string; gameId: string; session: GameSession }
+  | {
+      kind: "console";
+      memberId: string;
+      title: string;
+      session: GameSession;
+    };
 
 /**
  * The lengths on offer, as minutes: each point choice that buys whole blocks and stays
@@ -81,12 +94,14 @@ function limitsNote(settings: GameSettings): string | null {
 export function GamesView() {
   const members = useFamilyMembers();
   const settingsQuery = useGameSettings();
-  const active = useActiveGameSessions().data ?? [];
+  const activeQuery = useActiveGameSessions();
+  const active = activeQuery.data ?? [];
   const points = useChorePoints().data ?? [];
   const waiting = useRewardShop().data?.waiting ?? [];
   const startSession = useStartGameSession();
   const [step, setStep] = useState<Step>({ kind: "who" });
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   // Console games are only on the wall, where the games helper runs beside the kiosk.
   const isWall = useDisplayStore((s) => s.mode === "wall");
   const consoleSystems =
@@ -101,6 +116,20 @@ export function GamesView() {
     setStep({ kind: "who" });
     setError(null);
   }, []);
+
+  // Stopped on another screen: the session left the server's list with time still on
+  // it. Back to the start, saying so, instead of a game nobody is paying for.
+  const playing =
+    step.kind === "play" || step.kind === "console" ? step.session : null;
+  const listed = activeQuery.data;
+  useEffect(() => {
+    if (!playing || !listed) return;
+    if (listed.some((s) => s.id === playing.id)) return;
+    if (new Date(playing.endsAt).getTime() - Date.now() <= STOPPED_ELSEWHERE_MS)
+      return;
+    setStep({ kind: "who" });
+    setNotice(`${playing.memberName}'s game time was stopped.`);
+  }, [playing, listed]);
   const consoleMemberId = step.kind === "console" ? step.memberId : null;
   const backToPicker = useCallback(() => {
     if (consoleMemberId) setStep({ kind: "pick", memberId: consoleMemberId });
@@ -164,6 +193,7 @@ export function GamesView() {
 
   const choose = (memberId: string) => {
     setError(null);
+    setNotice(null);
     setStep(
       sessionOf(memberId)
         ? { kind: "pick", memberId }
@@ -172,14 +202,11 @@ export function GamesView() {
   };
 
   if (step.kind === "play") {
-    const session =
-      sessionOf(step.memberId) ??
-      active.find((s) => s.memberId === step.memberId);
     const game = HUB_GAMES.find((g) => g.id === step.gameId);
-    if (session && game) {
+    if (game) {
       return (
         <GamePlayer
-          session={session}
+          session={step.session}
           game={game}
           onChangeGame={() =>
             setStep({ kind: "pick", memberId: step.memberId })
@@ -191,17 +218,14 @@ export function GamesView() {
   }
 
   if (step.kind === "console") {
-    const session = sessionOf(step.memberId);
-    if (session) {
-      return (
-        <ConsolePlayer
-          session={session}
-          title={step.title}
-          onClosed={backToPicker}
-          onStopped={backToStart}
-        />
-      );
-    }
+    return (
+      <ConsolePlayer
+        session={step.session}
+        title={step.title}
+        onClosed={backToPicker}
+        onStopped={backToStart}
+      />
+    );
   }
 
   const startConsole = async (
@@ -213,7 +237,7 @@ export function GamesView() {
     setError(null);
     try {
       await playConsoleGame(session.id, game.id);
-      setStep({ kind: "console", memberId, title: game.title });
+      setStep({ kind: "console", memberId, title: game.title, session });
     } catch (e) {
       setError(e instanceof Error ? e.message : "The game didn't start.");
     }
@@ -233,6 +257,11 @@ export function GamesView() {
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-base text-muted-foreground">
+          {notice}
         </p>
       )}
 
@@ -357,13 +386,22 @@ export function GamesView() {
               <button
                 key={game.id}
                 type="button"
-                onClick={() =>
-                  setStep({
-                    kind: "play",
-                    memberId: step.memberId,
-                    gameId: game.id,
-                  })
-                }
+                onClick={() => {
+                  const session =
+                    sessionOf(step.memberId) ??
+                    active.find((s) => s.memberId === step.memberId);
+                  // The time ran out while the list was open: buy more first.
+                  setStep(
+                    session
+                      ? {
+                          kind: "play",
+                          memberId: step.memberId,
+                          gameId: game.id,
+                          session,
+                        }
+                      : { kind: "length", memberId: step.memberId },
+                  );
+                }}
                 className={cn(
                   "flex min-h-24 items-center gap-4 rounded-xl border border-border bg-card p-4 text-left hover:bg-muted active:scale-[0.98]",
                 )}
