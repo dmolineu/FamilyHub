@@ -44,7 +44,7 @@ export async function listConsoleGames(): Promise<ConsoleSystem[]> {
 export async function playConsoleGame(
   sessionId: string,
   game: string,
-): Promise<{ title: string; endsAt: string }> {
+): Promise<{ title: string; endsAt?: string | null }> {
   const token = localStorage.getItem(AUTH_TOKEN_STORAGE_KEY) ?? "";
   const response = await fetch(`${AGENT_URL}/play`, {
     method: "POST",
@@ -55,7 +55,7 @@ export async function playConsoleGame(
     body: JSON.stringify({ sessionId, game }),
   });
   if (!response.ok) throw new Error(await messageOf(response));
-  return (await response.json()) as { title: string; endsAt: string };
+  return (await response.json()) as { title: string; endsAt?: string | null };
 }
 
 /** Closes the console game now. */

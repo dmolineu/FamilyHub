@@ -38,7 +38,10 @@ export function ConsolePlayer({
   // Paid time runs on untouched, so the screensaver waits while a game is open.
   useHoldScreensaver();
   const [now, setNow] = useState(() => Date.now());
-  const left = new Date(session.endsAt).getTime() - now;
+  const noLimit = !session.endsAt;
+  const left = session.endsAt
+    ? new Date(session.endsAt).getTime() - now
+    : now - new Date(session.startedAt).getTime();
 
   useEffect(() => {
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
@@ -73,7 +76,7 @@ export function ConsolePlayer({
         <p className="text-3xl font-bold text-foreground">🎮 {title}</p>
         <p
           role="timer"
-          aria-label="Time left"
+          aria-label={noLimit ? "Time played" : "Time left"}
           className="text-6xl font-bold tabular-nums text-foreground"
         >
           {clock(left)}

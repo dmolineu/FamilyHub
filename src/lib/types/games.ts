@@ -21,7 +21,10 @@ export type GameSettingsUpdate = Partial<GameSettings> & {
   pin: string;
 };
 
-/** Play time bought: runs until `endsAt` (an instant). */
+/**
+ * Play time bought: runs until `endsAt` (an instant). A parent's session with no time
+ * limit has no `endsAt` and runs until someone stops it.
+ */
 export interface GameSession {
   id: string;
   memberId: string;
@@ -30,13 +33,17 @@ export interface GameSession {
   points: number;
   game: string | null;
   startedAt: string;
-  endsAt: string;
+  endsAt?: string | null;
 }
 
-/** Buying play time; the PIN only when the family asks for one. */
+/**
+ * Buying play time: minutes, or (parents only) `unlimited`; the PIN only when the family
+ * asks for one.
+ */
 export interface StartGameSessionRequest {
   memberId: string;
-  minutes: number;
+  minutes?: number;
+  unlimited?: boolean;
   game?: string;
   approverMemberId?: string;
   pin?: string;

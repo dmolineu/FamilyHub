@@ -24,8 +24,21 @@ import { GamePlayer } from "./games/game-player";
 
 /** What a session may cost, in points (user, 2026-11-29: as few as 2, at most 15). */
 const POINT_CHOICES = [2, 5, 10, 15];
-/** What parents may pick: they play free, for longer. */
+/**
+ * What parents may pick with one tap: they play free, any length, or with no time limit
+ * (user, 2026-12-01). Other lengths come from the + and − picker.
+ */
 const PARENT_LENGTHS = [15, 30, 60, 90];
+/** Where the parents' other-length picker starts, and its step. */
+const OTHER_START = 45;
+const OTHER_STEP = 5;
+
+/** When a session ends, as a time; never, for a parent's session with no limit. */
+function endOf(session: GameSession): number {
+  return session.endsAt
+    ? new Date(session.endsAt).getTime()
+    : Number.POSITIVE_INFINITY;
+}
 /** The most a kid may spend on one session when the server doesn't say. */
 const DEFAULT_MAX_POINTS = 15;
 /**
@@ -115,6 +128,7 @@ export function GamesView() {
   const [step, setStep] = useState<Step>({ kind: "who" });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [otherMinutes, setOtherMinutes] = useState(OTHER_START);
   // Console games are only on the wall, where the games helper runs beside the kiosk.
   const isWall = useDisplayStore((s) => s.mode === "wall");
   const consoleSystems =
@@ -141,8 +155,7 @@ export function GamesView() {
   useEffect(() => {
     if (!playing || !listed || listedAt <= playingSince) return;
     if (listed.some((s) => s.id === playing.id)) return;
-    if (new Date(playing.endsAt).getTime() - Date.now() <= STOPPED_ELSEWHERE_MS)
-      return;
+    if (endOf(playing) - Date.now() <= STOPPED_ELSEWHERE_MS) return;
     setStep({ kind: "who" });
     setNotice(`${playing.memberName}'s game time was stopped.`);
   }, [playing, listed, listedAt, playingSince]);
@@ -168,10 +181,7 @@ export function GamesView() {
   }
 
   const sessionOf = (memberId: string): GameSession | undefined =>
-    active.find(
-      (s) =>
-        s.memberId === memberId && new Date(s.endsAt).getTime() > Date.now(),
-    );
+    active.find((s) => s.memberId === memberId && endOf(s) > Date.now());
   const freePoints = (memberId: string) =>
     (points.find((p) => p.memberId === memberId)?.points ?? 0) -
     waiting
@@ -184,14 +194,14 @@ export function GamesView() {
 
   const buy = async (
     memberId: string,
-    minutes: number,
+    minutes: number | "unlimited",
     approver?: { id: string; pin: string },
   ) => {
     setError(null);
     try {
       const bought = await startSession.mutateAsync({
         memberId,
-        minutes,
+        ...(minutes === "unlimited" ? { unlimited: true } : { minutes }),
         ...(approver
           ? { approverMemberId: approver.id, pin: approver.pin }
           : {}),
@@ -202,7 +212,11 @@ export function GamesView() {
         e instanceof Error ? e.message : "That didn't go through.";
       if (approver) throw e;
       setError(message);
-      if (e instanceof ApiException && e.status === 403)
+      if (
+        e instanceof ApiException &&
+        e.status === 403 &&
+        minutes !== "unlimited"
+      )
         setStep({ kind: "pin", memberId, minutes });
     }
   };
@@ -375,6 +389,58 @@ export function GamesView() {
               },
             )}
           </div>
+          {!isKid(step.memberId) && (
+            <>
+              <Button
+                className="min-h-16 w-full text-lg"
+                aria-label="No time limit, free"
+                disabled={startSession.isPending}
+                onClick={() => buy(step.memberId, "unlimited")}
+              >
+                No time limit
+                <span className="text-sm font-normal opacity-80">free</span>
+              </Button>
+              {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would need a form */}
+              <div
+                role="group"
+                aria-label="Other length"
+                className="flex flex-wrap items-center justify-center gap-3 rounded-xl border border-border p-3"
+              >
+                <Button
+                  variant="outline"
+                  size="icon-lg"
+                  className="min-h-12 min-w-12 text-2xl"
+                  aria-label={`${OTHER_STEP} fewer minutes`}
+                  disabled={otherMinutes <= OTHER_STEP}
+                  onClick={() =>
+                    setOtherMinutes((m) => Math.max(OTHER_STEP, m - OTHER_STEP))
+                  }
+                >
+                  −
+                </Button>
+                <span className="min-w-32 text-center text-xl font-semibold tabular-nums text-foreground">
+                  {otherMinutes} minutes
+                </span>
+                <Button
+                  variant="outline"
+                  size="icon-lg"
+                  className="min-h-12 min-w-12 text-2xl"
+                  aria-label={`${OTHER_STEP} more minutes`}
+                  onClick={() => setOtherMinutes((m) => m + OTHER_STEP)}
+                >
+                  +
+                </Button>
+                <Button
+                  className="min-h-12 text-base"
+                  aria-label={`Play ${otherMinutes} minutes, free`}
+                  disabled={startSession.isPending}
+                  onClick={() => buy(step.memberId, otherMinutes)}
+                >
+                  Play {otherMinutes} minutes
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -569,7 +635,7 @@ function PickHeading({
   session?: GameSession;
   name: string;
 }) {
-  const minutes = session
+  const minutes = session?.endsAt
     ? Math.max(
         0,
         Math.ceil((new Date(session.endsAt).getTime() - Date.now()) / 60_000),
@@ -578,7 +644,9 @@ function PickHeading({
   return (
     <p className="text-lg font-semibold text-foreground">
       {session
-        ? `${name} has ${minutes} minutes left. Pick a game.`
+        ? session.endsAt
+          ? `${name} has ${minutes} minutes left. Pick a game.`
+          : `${name} is playing with no time limit. Pick a game.`
         : "Pick a game."}
     </p>
   );

@@ -48,7 +48,7 @@ test.describe("Games", () => {
     await waitForHydration(page);
     await openGames(page, isMobile);
 
-    // Parents play free. (30, not 15: 15 minutes is not whole 2-minute blocks; see OPEN-ITEMS.)
+    // Parents play free, any length (15 is not whole 2-minute blocks; kids only buy those).
     await press(
       page
         .getByRole("group", { name: "Who is playing?" })
@@ -56,7 +56,7 @@ test.describe("Games", () => {
       isMobile,
     );
     await press(
-      page.getByRole("button", { name: "30 minutes, free" }),
+      page.getByRole("button", { name: "15 minutes, free" }),
       isMobile,
     );
     await press(page.getByRole("button", { name: /Mole Bop/ }), isMobile);

@@ -55,6 +55,20 @@ function session(minutes: number, endsInMs: number): GameSession {
   };
 }
 
+/** A parent's session with no time limit: the server sends no end time. */
+function noLimit(memberId: string): GameSession {
+  const name = MEMBERS.find((m) => m.id === memberId)?.name ?? "Mom";
+  return {
+    id: "s2",
+    memberId,
+    memberName: name,
+    minutes: 0,
+    points: 0,
+    game: null,
+    startedAt: new Date(Date.now() - 1000).toISOString(),
+  };
+}
+
 describe("GamesView", () => {
   let settings: GameSettings;
   let points: ChorePoints[];
@@ -91,10 +105,9 @@ describe("GamesView", () => {
       http.post(`${API_BASE}/games/sessions`, async ({ request }) => {
         const body = (await request.json()) as Record<string, unknown>;
         started.push(body);
-        const made = session(
-          Number(body.minutes),
-          Number(body.minutes) * 60_000,
-        );
+        const made = body.unlimited
+          ? noLimit(String(body.memberId))
+          : session(Number(body.minutes), Number(body.minutes) * 60_000);
         active = [made];
         return HttpResponse.json({ data: made, message: "" }, { status: 201 });
       }),
@@ -244,7 +257,7 @@ describe("GamesView", () => {
     await user.click(await screen.findByRole("button", { name: /Mom/ }));
 
     const lengths = (
-      await screen.findAllByRole("button", { name: /minutes, free/ })
+      await screen.findAllByRole("button", { name: /^\d+ minutes, free$/ })
     ).map((b) => b.getAttribute("aria-label"));
     expect(lengths).toEqual([
       "15 minutes, free",
@@ -256,6 +269,62 @@ describe("GamesView", () => {
     await waitFor(() =>
       expect(started).toEqual([{ memberId: "mom", minutes: 30 }]),
     );
+  });
+
+  it("parents can pick any number of minutes with + and −", async () => {
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Mom/ }));
+
+    const picker = await screen.findByRole("group", { name: "Other length" });
+    expect(within(picker).getByText("45 minutes")).toBeInTheDocument();
+    await user.click(
+      within(picker).getByRole("button", { name: "5 more minutes" }),
+    );
+    await user.click(
+      within(picker).getByRole("button", { name: "5 more minutes" }),
+    );
+    await user.click(
+      within(picker).getByRole("button", { name: "5 fewer minutes" }),
+    );
+    await user.click(
+      within(picker).getByRole("button", { name: "Play 50 minutes, free" }),
+    );
+    await waitFor(() =>
+      expect(started).toEqual([{ memberId: "mom", minutes: 50 }]),
+    );
+  });
+
+  it("parents can play with no time limit; the clock counts up", async () => {
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Mom/ }));
+    await user.click(
+      await screen.findByRole("button", { name: "No time limit, free" }),
+    );
+    await waitFor(() =>
+      expect(started).toEqual([{ memberId: "mom", unlimited: true }]),
+    );
+    expect(await screen.findByText(/no time limit/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Memory Match/ }));
+
+    const player = await screen.findByRole("dialog", {
+      name: "Mom is playing Memory Match",
+    });
+    expect(
+      within(player).getByRole("timer", { name: "Time played" }),
+    ).toHaveTextContent(/^0:0\d$/);
+    expect(within(player).queryByText("Time's up!")).not.toBeInTheDocument();
+  });
+
+  it("kids get no time-limit or other-length choices", async () => {
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    await screen.findByRole("button", { name: /15 minutes, 5 points/ });
+    expect(
+      screen.queryByRole("button", { name: /No time limit/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Other length" }),
+    ).not.toBeInTheDocument();
   });
 
   it("stopping ends the session for good", async () => {

@@ -53,7 +53,11 @@ export function GamePlayer({
   const end = useEndGameSession();
   // Paid time runs on untouched, so the screensaver waits while a game is open.
   useHoldScreensaver();
-  const endsAt = new Date(session.endsAt).getTime();
+  // A parent's session with no time limit has no end: the clock counts up instead.
+  const endsAt = session.endsAt
+    ? new Date(session.endsAt).getTime()
+    : Number.POSITIVE_INFINITY;
+  const noLimit = !session.endsAt;
   const [now, setNow] = useState(() => Date.now());
   const [confirmStop, setConfirmStop] = useState(false);
   const submitScore = useSubmitGameScore();
@@ -111,14 +115,16 @@ export function GamePlayer({
           </h2>
           <p
             role="timer"
-            aria-label="Time left"
+            aria-label={noLimit ? "Time played" : "Time left"}
             className={
               left <= WARN_MS
                 ? "rounded-2xl bg-amber-500 px-5 py-1 text-5xl font-bold tabular-nums text-white"
                 : "rounded-2xl bg-muted px-5 py-1 text-5xl font-bold tabular-nums text-foreground"
             }
           >
-            {clock(left)}
+            {noLimit
+              ? clock(now - new Date(session.startedAt).getTime())
+              : clock(left)}
           </p>
           {game.hasSound && (
             <Button
