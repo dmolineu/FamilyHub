@@ -194,6 +194,34 @@ describe("GamesView", () => {
     ).toHaveClass("text-3xl");
   });
 
+  it("plays at once after buying, before the list of running sessions catches up", async () => {
+    server.use(
+      http.post(`${API_BASE}/games/sessions`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        // The server made it, but the running list hasn't refreshed yet.
+        const made = session(
+          Number(body.minutes),
+          Number(body.minutes) * 60_000,
+        );
+        return HttpResponse.json({ data: made, message: "" }, { status: 201 });
+      }),
+    );
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /15 minutes, 5 points/ }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /Memory Match/ }),
+    );
+
+    expect(
+      await screen.findByRole("dialog", {
+        name: "Maya is playing Memory Match",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("loads an action game the first time it is picked", async () => {
     active = [session(15, 10 * 60_000)];
     const { user } = renderWithUser(<GamesView />);

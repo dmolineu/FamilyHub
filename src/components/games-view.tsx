@@ -39,15 +39,26 @@ type Step =
   | { kind: "who" }
   | { kind: "length"; memberId: string }
   | { kind: "pin"; memberId: string; minutes: number }
-  | { kind: "pick"; memberId: string }
+  // The session just bought rides along, for a game picked before the running list
+  // has caught up with it.
+  | { kind: "pick"; memberId: string; session?: GameSession }
   // The session is kept with the step: the server stops listing it once it is over,
   // and the game must still be able to say "Time's up!" and close.
-  | { kind: "play"; memberId: string; gameId: string; session: GameSession }
+  // `since` is when play began on this screen: only a running list fetched after it
+  // can say the session was stopped.
+  | {
+      kind: "play";
+      memberId: string;
+      gameId: string;
+      session: GameSession;
+      since: number;
+    }
   | {
       kind: "console";
       memberId: string;
       title: string;
       session: GameSession;
+      since: number;
     };
 
 /**
@@ -123,15 +134,18 @@ export function GamesView() {
   // it. Back to the start, saying so, instead of a game nobody is paying for.
   const playing =
     step.kind === "play" || step.kind === "console" ? step.session : null;
+  const playingSince =
+    step.kind === "play" || step.kind === "console" ? step.since : 0;
   const listed = activeQuery.data;
+  const listedAt = activeQuery.dataUpdatedAt;
   useEffect(() => {
-    if (!playing || !listed) return;
+    if (!playing || !listed || listedAt <= playingSince) return;
     if (listed.some((s) => s.id === playing.id)) return;
     if (new Date(playing.endsAt).getTime() - Date.now() <= STOPPED_ELSEWHERE_MS)
       return;
     setStep({ kind: "who" });
     setNotice(`${playing.memberName}'s game time was stopped.`);
-  }, [playing, listed]);
+  }, [playing, listed, listedAt, playingSince]);
   const consoleMemberId = step.kind === "console" ? step.memberId : null;
   const backToPicker = useCallback(() => {
     if (consoleMemberId) setStep({ kind: "pick", memberId: consoleMemberId });
@@ -175,14 +189,14 @@ export function GamesView() {
   ) => {
     setError(null);
     try {
-      await startSession.mutateAsync({
+      const bought = await startSession.mutateAsync({
         memberId,
         minutes,
         ...(approver
           ? { approverMemberId: approver.id, pin: approver.pin }
           : {}),
       });
-      setStep({ kind: "pick", memberId });
+      setStep({ kind: "pick", memberId, session: bought.data });
     } catch (e) {
       const message =
         e instanceof Error ? e.message : "That didn't go through.";
@@ -233,13 +247,20 @@ export function GamesView() {
   const startConsole = async (
     memberId: string,
     game: { id: string; title: string },
+    bought?: GameSession,
   ) => {
-    const session = sessionOf(memberId);
+    const session = sessionOf(memberId) ?? bought;
     if (!session) return;
     setError(null);
     try {
       await playConsoleGame(session.id, game.id);
-      setStep({ kind: "console", memberId, title: game.title, session });
+      setStep({
+        kind: "console",
+        memberId,
+        title: game.title,
+        session,
+        since: Date.now(),
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "The game didn't start.");
     }
@@ -393,7 +414,8 @@ export function GamesView() {
                 onClick={() => {
                   const session =
                     sessionOf(step.memberId) ??
-                    active.find((s) => s.memberId === step.memberId);
+                    active.find((s) => s.memberId === step.memberId) ??
+                    step.session;
                   // The time ran out while the list was open: buy more first.
                   setStep(
                     session
@@ -402,6 +424,7 @@ export function GamesView() {
                           memberId: step.memberId,
                           gameId: game.id,
                           session,
+                          since: Date.now(),
                         }
                       : { kind: "length", memberId: step.memberId },
                   );
@@ -444,7 +467,9 @@ export function GamesView() {
                         key={game.id}
                         variant="outline"
                         className="min-h-14 justify-start text-left"
-                        onClick={() => startConsole(step.memberId, game)}
+                        onClick={() =>
+                          startConsole(step.memberId, game, step.session)
+                        }
                       >
                         {game.title}
                       </Button>
