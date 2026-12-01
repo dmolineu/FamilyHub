@@ -124,6 +124,7 @@ export function GamePlayer({
             <Button
               variant="outline"
               size="icon-lg"
+              className="min-h-12 min-w-12"
               aria-label={muted ? "Turn sound on" : "Mute sound"}
               aria-pressed={muted}
               onClick={toggleSound}

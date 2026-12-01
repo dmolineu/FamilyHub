@@ -70,7 +70,7 @@ export function MoleBopGame({
 
   return (
     <div className="flex h-full flex-col items-center gap-2 p-4">
-      <div className="flex w-full max-w-[min(100%,calc(100dvh-14rem))] justify-between text-lg font-semibold text-foreground">
+      <div className="flex w-full max-w-[min(100%,calc(100dvh-14rem))] justify-between text-xl font-semibold text-foreground lg:text-3xl">
         <span>Score: {state?.score ?? 0}</span>
         <span>{secondsLeft}s</span>
       </div>

@@ -189,9 +189,9 @@ export function AirHockeyGame(_props: HubGameProps) {
 
   return (
     <div className="flex h-full flex-col gap-2 p-4">
-      <div className="flex items-center justify-between text-lg font-semibold text-foreground">
+      <div className="flex items-center justify-between text-xl font-semibold text-foreground lg:text-3xl">
         <span className="text-red-600 dark:text-red-400">Red</span>
-        <span className="text-2xl tabular-nums">
+        <span className="text-2xl tabular-nums lg:text-4xl">
           {state
             ? `${names.left} ${state.scores.left} – ${state.scores.right} ${names.right}`
             : "Air Hockey"}
@@ -233,7 +233,7 @@ export function AirHockeyGame(_props: HubGameProps) {
         {state !== null &&
           state.winner === null &&
           state.scores.left + state.scores.right === 0 && (
-            <p className="pointer-events-none absolute inset-x-0 top-3 text-center font-semibold text-slate-600">
+            <p className="pointer-events-none absolute inset-x-0 top-3 text-center font-semibold text-slate-600 lg:text-2xl">
               First to {WIN_SCORE}
             </p>
           )}

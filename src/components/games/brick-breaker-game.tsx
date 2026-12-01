@@ -106,7 +106,7 @@ export function BrickBreakerGame({
 
   return (
     <div className="flex h-full flex-col gap-2 p-4">
-      <div className="flex justify-between text-lg font-semibold text-foreground">
+      <div className="flex justify-between text-xl font-semibold text-foreground lg:text-3xl">
         <span>Score: {state?.score ?? 0}</span>
         <span>Wall {state?.level ?? 1}</span>
         <span>Balls: {state?.lives ?? 3}</span>
@@ -120,7 +120,7 @@ export function BrickBreakerGame({
           onPointerMove={follow}
         />
         {running && state.ball.stuck && (
-          <p className="pointer-events-none absolute inset-x-0 bottom-[22%] text-center text-xl font-semibold text-white/90">
+          <p className="pointer-events-none absolute inset-x-0 bottom-[22%] text-center text-xl font-semibold text-white/90 lg:text-3xl">
             Tap to launch
           </p>
         )}

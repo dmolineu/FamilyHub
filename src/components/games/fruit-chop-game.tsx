@@ -113,7 +113,7 @@ export function FruitChopGame({
 
   return (
     <div className="flex h-full flex-col gap-2 p-4">
-      <div className="flex justify-between text-lg font-semibold text-foreground">
+      <div className="flex justify-between text-xl font-semibold text-foreground lg:text-3xl">
         <span>Score: {state?.score ?? 0}</span>
         {combo && (
           <span className="text-amber-600 dark:text-amber-400">
