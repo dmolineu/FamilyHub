@@ -1,13 +1,19 @@
 import { httpClient } from "@/api/client";
 import type {
   ApiResponse,
+  GameBestScore,
+  GameScoreResult,
   GameSession,
   GameSettings,
   GameSettingsUpdate,
   StartGameSessionRequest,
+  SubmitGameScoreRequest,
 } from "@/lib/types";
 
-/** Play time bought with points; settings changes carry a parent's PIN in the body. */
+/**
+ * Play time bought with points, and the family's best scores. Settings changes carry a
+ * parent's PIN in the body.
+ */
 export const gamesService = {
   async getSettings(): Promise<ApiResponse<GameSettings>> {
     return httpClient.get<ApiResponse<GameSettings>>("/games/settings");
@@ -37,5 +43,20 @@ export const gamesService = {
 
   async end(id: string): Promise<void> {
     await httpClient.post<void>(`/games/sessions/${id}/end`);
+  },
+
+  async getScores(): Promise<ApiResponse<GameBestScore[]>> {
+    return httpClient.get<ApiResponse<GameBestScore[]>>("/games/scores");
+  },
+
+  async submitScore({
+    sessionId,
+    game,
+    score,
+  }: SubmitGameScoreRequest): Promise<ApiResponse<GameScoreResult>> {
+    return httpClient.post<ApiResponse<GameScoreResult>>(
+      `/games/sessions/${sessionId}/scores`,
+      { game, score },
+    );
   },
 };

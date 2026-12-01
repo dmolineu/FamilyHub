@@ -1180,6 +1180,22 @@ export const handlers = [
   http.get(`${API_BASE}/games/sessions/active`, () =>
     HttpResponse.json(createApiResponse([])),
   ),
+  // The leaderboard: nobody has a score yet, and a sent score is a first best.
+  http.get(`${API_BASE}/games/scores`, () =>
+    HttpResponse.json(createApiResponse([])),
+  ),
+  http.post(`${API_BASE}/games/sessions/:id/scores`, async ({ request }) => {
+    const body = (await request.json()) as { game: string; score: number };
+    return HttpResponse.json(
+      createApiResponse({
+        game: body.game,
+        score: body.score,
+        best: body.score,
+        newBest: true,
+        familyRecord: true,
+      }),
+    );
+  }),
 
   // GET /meals/board - Week board
   http.get(`${API_BASE}/meals/board`, ({ request }) => {

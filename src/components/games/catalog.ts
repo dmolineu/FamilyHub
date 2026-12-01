@@ -4,13 +4,26 @@ import { FourInARowGame } from "./four-in-a-row-game";
 import { MemoryMatchGame } from "./memory-match-game";
 import { SlideMergeGame } from "./slide-merge-game";
 
+/** What the player hands every game. */
+export interface HubGameProps {
+  /**
+   * Called with a round's score when it ends, and with the score so far when the game
+   * closes mid-round; games that keep no score never call it.
+   */
+  onScore?: (score: number) => void;
+}
+
 /** A game built into FamilyHub: played by touch, on any screen, offline too. */
 export interface HubGame {
   id: string;
   name: string;
   blurb: string;
   emoji: string;
-  component: ComponentType;
+  component: ComponentType<HubGameProps>;
+  /** Keeps a score for the family leaderboard. */
+  scored: boolean;
+  /** Makes sound, so the player shows a mute button. */
+  hasSound: boolean;
 }
 
 export const HUB_GAMES: readonly HubGame[] = [
@@ -20,6 +33,8 @@ export const HUB_GAMES: readonly HubGame[] = [
     blurb: "Find the pairs",
     emoji: "🐶",
     component: MemoryMatchGame,
+    scored: false,
+    hasSound: false,
   },
   {
     id: "slide-merge",
@@ -27,6 +42,8 @@ export const HUB_GAMES: readonly HubGame[] = [
     blurb: "Join numbers to grow them",
     emoji: "🔢",
     component: SlideMergeGame,
+    scored: true,
+    hasSound: false,
   },
   {
     id: "four-in-a-row",
@@ -34,6 +51,8 @@ export const HUB_GAMES: readonly HubGame[] = [
     blurb: "Beat the hub or a friend",
     emoji: "🔴",
     component: FourInARowGame,
+    scored: false,
+    hasSound: false,
   },
   {
     id: "bubble-pop",
@@ -41,5 +60,7 @@ export const HUB_GAMES: readonly HubGame[] = [
     blurb: "Pop them in 30 seconds",
     emoji: "🫧",
     component: BubblePopGame,
+    scored: true,
+    hasSound: false,
   },
 ];

@@ -6,6 +6,7 @@ import {
   useActiveGameSessions,
   useChorePoints,
   useFamilyMembers,
+  useGameScores,
   useGameSettings,
   useRewardShop,
   useStartGameSession,
@@ -14,7 +15,7 @@ import { MemberAvatar } from "@/components/calendar/components/member-avatar";
 import { ParentPinPad } from "@/components/chores/parent-pin-pad";
 import { Button } from "@/components/ui/button";
 import { listConsoleGames, playConsoleGame } from "@/lib/games-agent";
-import type { GameSession, GameSettings } from "@/lib/types";
+import type { GameBestScore, GameSession, GameSettings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useDisplayStore } from "@/stores/display-store";
 import { HUB_GAMES, type HubGame } from "./games/catalog";
@@ -98,6 +99,7 @@ export function GamesView() {
   const active = activeQuery.data ?? [];
   const points = useChorePoints().data ?? [];
   const waiting = useRewardShop().data?.waiting ?? [];
+  const scores = useGameScores().data ?? [];
   const startSession = useStartGameSession();
   const [step, setStep] = useState<Step>({ kind: "who" });
   const [error, setError] = useState<string | null>(null);
@@ -305,6 +307,8 @@ export function GamesView() {
         </fieldset>
       )}
 
+      {step.kind === "who" && <HighScores scores={scores} />}
+
       {step.kind === "length" && (
         <div className="space-y-4">
           <Button variant="ghost" className="min-h-11" onClick={backToStart}>
@@ -416,6 +420,10 @@ export function GamesView() {
                   <span className="block text-sm text-muted-foreground">
                     {game.blurb}
                   </span>
+                  <ScoreToBeat
+                    scores={rankedFor(scores, game.id)}
+                    memberId={step.memberId}
+                  />
                 </span>
               </button>
             ))}
@@ -448,6 +456,83 @@ export function GamesView() {
           )}
         </div>
       )}
+    </section>
+  );
+}
+
+/** One game's best scores, highest first (the earlier of a tie first, as the server sends). */
+function rankedFor(scores: GameBestScore[], gameId: string): GameBestScore[] {
+  return scores
+    .filter((s) => s.game === gameId)
+    .sort((a, b) => b.score - a.score);
+}
+
+/** On a game's card: the family's top score, and the player's own best under it. */
+function ScoreToBeat({
+  scores,
+  memberId,
+}: {
+  scores: GameBestScore[];
+  memberId: string;
+}) {
+  const top = scores[0];
+  if (!top) return null;
+  const mine = scores.find((s) => s.memberId === memberId);
+  const text =
+    top.memberId === memberId
+      ? `Top: you, ${top.score}`
+      : `Top: ${top.memberName} ${top.score}${mine ? ` · Yours: ${mine.score}` : ""}`;
+  return <span className="block text-sm font-medium text-primary">{text}</span>;
+}
+
+/** How many names each game shows on the board. */
+const BOARD_PLACES = 3;
+
+/**
+ * The family leaderboard on the first screen, so anyone walking past sees who to beat
+ * without buying time. Only games someone has scored in.
+ */
+function HighScores({ scores }: { scores: GameBestScore[] }) {
+  const boards = HUB_GAMES.filter((game) => game.scored)
+    .map((game) => ({
+      game,
+      top: rankedFor(scores, game.id).slice(0, BOARD_PLACES),
+    }))
+    .filter((board) => board.top.length > 0);
+  if (boards.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="games-high-scores"
+      className="space-y-3 rounded-xl border border-border bg-card p-4"
+    >
+      <h3
+        id="games-high-scores"
+        className="text-lg font-semibold text-foreground"
+      >
+        High scores
+      </h3>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {boards.map(({ game, top }) => (
+          <div key={game.id}>
+            <p className="font-medium text-foreground">
+              <span aria-hidden="true">{game.emoji}</span> {game.name}
+            </p>
+            <ol aria-label={game.name} className="mt-1 space-y-0.5">
+              {top.map((entry) => (
+                <li
+                  key={entry.memberId}
+                  className="flex justify-between gap-3 text-muted-foreground"
+                >
+                  <span>{entry.memberName}</span>{" "}
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {entry.score}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

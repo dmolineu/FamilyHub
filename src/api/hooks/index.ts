@@ -79,8 +79,10 @@ export {
   gameKeys,
   useActiveGameSessions,
   useEndGameSession,
+  useGameScores,
   useGameSettings,
   useStartGameSession,
+  useSubmitGameScore,
   useUpdateGameSettings,
 } from "./use-games";
 export {

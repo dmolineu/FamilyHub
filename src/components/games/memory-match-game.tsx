@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { HubGameProps } from "./catalog";
 import { flip, isWon, newMemoryGame } from "./logic/memory-match";
 
 const ANIMALS = ["🐶", "🐱", "🦊", "🐼", "🐸", "🦁", "🐵", "🐧"] as const;
 
-interface MemoryMatchGameProps {
+/** Memory Match keeps no score for the board (fewer turns is better), so it ignores onScore. */
+interface MemoryMatchGameProps extends HubGameProps {
   /** The pictures to pair up; eight animals unless a test says otherwise. */
   faces?: readonly string[];
   rng?: () => number;

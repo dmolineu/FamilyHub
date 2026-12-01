@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import type { HubGameProps } from "./catalog";
 import {
   BUBBLE_ROUND_MS,
   type BubbleState,
@@ -7,6 +8,7 @@ import {
   pop,
   tick,
 } from "./logic/bubble-pop";
+import { useReportScore } from "./use-report-score";
 
 const FRAME_MS = 50;
 
@@ -14,11 +16,15 @@ const FRAME_MS = 50;
  * Bubble Pop: thirty seconds of bubbles floating up; tap to pop. Small bubbles score
  * more. Pops on touch-down, so quick fingers count.
  */
-export function BubblePopGame({ rng = Math.random }: { rng?: () => number }) {
+export function BubblePopGame({
+  rng = Math.random,
+  onScore,
+}: HubGameProps & { rng?: () => number }) {
   const [state, setState] = useState<BubbleState | null>(null);
   const done = state !== null && state.elapsedMs >= BUBBLE_ROUND_MS;
   // The clock runs only while a round is on: it starts with Start and stops at the end.
   const running = state !== null && !done;
+  useReportScore(onScore, state?.score ?? 0, state === null || done);
 
   useEffect(() => {
     if (!running) return;

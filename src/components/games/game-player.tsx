@@ -1,15 +1,27 @@
+import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { useEndGameSession } from "@/api";
+import { useEndGameSession, useSubmitGameScore } from "@/api";
+import { LazyModule } from "@/components/shared/lazy-module";
 import { Button } from "@/components/ui/button";
 import { useHoldScreensaver } from "@/hooks";
-import type { GameSession } from "@/lib/types";
+import type { GameScoreResult, GameSession } from "@/lib/types";
+import { useGameSoundStore } from "@/stores/game-sound-store";
 import type { HubGame } from "./catalog";
 
 /** Warn this long before the end. */
 const WARN_MS = 2 * 60 * 1000;
 /** How long "Time's up!" shows before going back. */
 const TIMES_UP_MS = 4000;
+/** How long "New best!" (or "Score not saved") stays up. */
+const CHEER_MS = 4000;
+
+/** What to say about a saved score; nothing when it didn't beat the player's best. */
+function cheerFor(result: GameScoreResult): string | null {
+  if (result.familyRecord) return `Family record! ${result.score}`;
+  if (result.newBest) return `New best! ${result.score}`;
+  return null;
+}
 
 function clock(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -44,6 +56,10 @@ export function GamePlayer({
   const endsAt = new Date(session.endsAt).getTime();
   const [now, setNow] = useState(() => Date.now());
   const [confirmStop, setConfirmStop] = useState(false);
+  const submitScore = useSubmitGameScore();
+  const [cheer, setCheer] = useState<string | null>(null);
+  const muted = useGameSoundStore((s) => s.muted);
+  const toggleSound = useGameSoundStore((s) => s.toggle);
   const left = endsAt - now;
   const timesUp = left <= 0;
 
@@ -53,12 +69,29 @@ export function GamePlayer({
   }, []);
 
   useEffect(() => {
+    if (!cheer) return;
+    const timer = window.setTimeout(() => setCheer(null), CHEER_MS);
+    return () => window.clearTimeout(timer);
+  }, [cheer]);
+
+  useEffect(() => {
     if (!timesUp) return;
     const timer = window.setTimeout(onDone, TIMES_UP_MS);
     return () => window.clearTimeout(timer);
   }, [timesUp, onDone]);
 
   const Game = game.component;
+  // Saved under this session's player; a failed save never stops the game.
+  const onScore = game.scored
+    ? (score: number) =>
+        submitScore.mutate(
+          { sessionId: session.id, game: game.id, score },
+          {
+            onSuccess: (result) => setCheer(cheerFor(result)),
+            onError: () => setCheer("Score not saved"),
+          },
+        )
+    : undefined;
   const title = `${session.memberName} is playing ${game.name}`;
 
   // Portalled to <body> so no part of the app (header, side nav, a transition's stacking
@@ -87,6 +120,17 @@ export function GamePlayer({
           >
             {clock(left)}
           </p>
+          {game.hasSound && (
+            <Button
+              variant="outline"
+              size="icon-lg"
+              aria-label={muted ? "Turn sound on" : "Mute sound"}
+              aria-pressed={muted}
+              onClick={toggleSound}
+            >
+              {muted ? <VolumeX /> : <Volume2 />}
+            </Button>
+          )}
           <Button
             variant="outline"
             className="min-h-12 text-base"
@@ -129,6 +173,14 @@ export function GamePlayer({
             Two minutes left. The time you stop early isn't given back.
           </p>
         )}
+        {cheer && (
+          <p
+            role="status"
+            className="bg-primary px-3 py-2 text-center text-2xl font-bold text-primary-foreground"
+          >
+            {cheer}
+          </p>
+        )}
         <main className="min-h-0 flex-1 overflow-auto">
           {timesUp ? (
             <div
@@ -141,7 +193,10 @@ export function GamePlayer({
               </p>
             </div>
           ) : (
-            <Game />
+            // Each game is its own download, fetched the first time it is picked.
+            <LazyModule label="games">
+              <Game onScore={onScore} />
+            </LazyModule>
           )}
         </main>
       </div>

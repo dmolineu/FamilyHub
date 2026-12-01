@@ -2,6 +2,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { HubGameProps } from "./catalog";
 import {
   type Board,
   canMove,
@@ -10,6 +11,7 @@ import {
   newSlideGame,
   spawn,
 } from "./logic/slide-merge";
+import { useReportScore } from "./use-report-score";
 
 const TILE_COLOURS: Record<number, string> = {
   2: "bg-amber-100 text-amber-900",
@@ -31,11 +33,15 @@ const SWIPE_MIN = 30;
  * Slide & Merge: swipe (or use the arrows) to slide every tile; equal tiles that meet
  * join up. Ends when no move is left.
  */
-export function SlideMergeGame({ rng = Math.random }: { rng?: () => number }) {
+export function SlideMergeGame({
+  rng = Math.random,
+  onScore,
+}: HubGameProps & { rng?: () => number }) {
   const [board, setBoard] = useState<Board>(() => newSlideGame(rng));
   const [score, setScore] = useState(0);
   const start = useRef<{ x: number; y: number } | null>(null);
   const over = !canMove(board);
+  useReportScore(onScore, score, over);
 
   const go = useCallback(
     (direction: Direction) => {

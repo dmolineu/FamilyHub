@@ -6,16 +6,20 @@ import { gamesService } from "@/api/services";
 import { assertOnlineForWrite } from "@/lib/offline/read-only-guard";
 import type {
   ApiResponse,
+  GameBestScore,
+  GameScoreResult,
   GameSession,
   GameSettings,
   GameSettingsUpdate,
   StartGameSessionRequest,
+  SubmitGameScoreRequest,
 } from "@/lib/types";
 
 export const gameKeys = {
   all: ["games"] as const,
   settings: () => [...gameKeys.all, "settings"] as const,
   active: () => [...gameKeys.all, "active"] as const,
+  scores: () => [...gameKeys.all, "scores"] as const,
 };
 
 /** Prices and limits. */
@@ -83,6 +87,32 @@ export function useUpdateGameSettings() {
     },
     onSuccess: (response) => {
       queryClient.setQueryData(gameKeys.settings(), response);
+    },
+  });
+}
+
+/**
+ * The family's best scores. A server without the leaderboard answers 404: then there is
+ * simply no board, so no retries and no error shown.
+ */
+export function useGameScores() {
+  return useQuery({
+    queryKey: gameKeys.scores(),
+    queryFn: () => gamesService.getScores(),
+    select: (response: ApiResponse<GameBestScore[]>) => response.data,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
+/** Sends a round's score; the board refreshes when it is saved. */
+export function useSubmitGameScore() {
+  const queryClient = useQueryClient();
+  return useMutation<GameScoreResult, ApiException, SubmitGameScoreRequest>({
+    mutationFn: async (request) =>
+      (await gamesService.submitScore(request)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: gameKeys.scores() });
     },
   });
 }

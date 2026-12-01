@@ -4,6 +4,7 @@ import { AGENT_URL } from "@/lib/games-agent";
 import type {
   ChorePoints,
   FamilyMember,
+  GameBestScore,
   GameSession,
   GameSettings,
 } from "@/lib/types";
@@ -59,6 +60,7 @@ describe("GamesView", () => {
   let points: ChorePoints[];
   let active: GameSession[];
   let started: Array<Record<string, unknown>>;
+  let scores: GameBestScore[];
 
   beforeEach(() => {
     settings = { ...SETTINGS };
@@ -68,6 +70,7 @@ describe("GamesView", () => {
     ];
     active = [];
     started = [];
+    scores = [];
     seedFamilyStore({ members: MEMBERS, timezone: "America/Los_Angeles" });
     server.use(
       http.get(`${API_BASE}/games/settings`, () =>
@@ -75,6 +78,9 @@ describe("GamesView", () => {
       ),
       http.get(`${API_BASE}/games/sessions/active`, () =>
         HttpResponse.json({ data: active, message: "" }),
+      ),
+      http.get(`${API_BASE}/games/scores`, () =>
+        HttpResponse.json({ data: scores, message: "" }),
       ),
       http.get(`${API_BASE}/chores/points`, () =>
         HttpResponse.json({ data: points, message: "" }),
@@ -306,6 +312,72 @@ describe("GamesView", () => {
     await user.click(screen.getByRole("button", { name: "Change game" }));
     await screen.findByText(/Pick a game/);
     expect(useScreensaverStore.getState().holds).toBe(0);
+  });
+
+  describe("high scores", () => {
+    const best = (
+      memberId: string,
+      memberName: string,
+      game: string,
+      score: number,
+    ): GameBestScore => ({
+      memberId,
+      memberName,
+      game,
+      score,
+      achievedAt: "2026-12-01T01:00:00Z",
+    });
+
+    it("lists the family's best three in each game before anyone plays", async () => {
+      scores = [
+        best("mom", "Mom", "bubble-pop", 200),
+        best("maya", "Maya", "bubble-pop", 150),
+        best("dad", "Dad", "bubble-pop", 90),
+        best("zed", "Zed", "bubble-pop", 10),
+        best("maya", "Maya", "slide-merge", 512),
+      ];
+      renderWithUser(<GamesView />);
+
+      const board = await screen.findByRole("region", { name: "High scores" });
+      const bubble = within(board).getByRole("list", { name: "Bubble Pop" });
+      expect(
+        within(bubble)
+          .getAllByRole("listitem")
+          .map((li) => li.textContent),
+      ).toEqual(["Mom 200", "Maya 150", "Dad 90"]);
+      expect(
+        within(board).getByRole("list", { name: "Slide & Merge" }),
+      ).toHaveTextContent("Maya 512");
+    });
+
+    it("shows no board until someone has a score", async () => {
+      renderWithUser(<GamesView />);
+      await screen.findByText("Who is playing?");
+      expect(
+        screen.queryByRole("region", { name: "High scores" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("shows the score to beat, and the player's own best, on each game", async () => {
+      active = [session(15, 10 * 60_000)];
+      scores = [
+        best("mom", "Mom", "bubble-pop", 200),
+        best("maya", "Maya", "bubble-pop", 150),
+        best("maya", "Maya", "slide-merge", 512),
+      ];
+      const { user } = renderWithUser(<GamesView />);
+      await user.click(await screen.findByRole("button", { name: /Maya/ }));
+
+      expect(
+        await screen.findByRole("button", { name: /Bubble Pop/ }),
+      ).toHaveTextContent("Top: Mom 200 · Yours: 150");
+      expect(
+        screen.getByRole("button", { name: /Slide & Merge/ }),
+      ).toHaveTextContent("Top: you, 512");
+      expect(
+        screen.getByRole("button", { name: /Memory Match/ }),
+      ).not.toHaveTextContent("Top:");
+    });
   });
 
   it("asks a parent's PIN when the family wants one, for kids only", async () => {

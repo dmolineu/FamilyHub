@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { HubGameProps } from "./catalog";
 import {
   COLS,
   drop,
@@ -22,7 +23,9 @@ const HUB_DELAY_MS = 500;
  * Four in a Row: drop discs; four in a line wins. Play the hub (it plays yellow) or a
  * second person on the same screen.
  */
-export function FourInARowGame({ rng = Math.random }: { rng?: () => number }) {
+export function FourInARowGame({
+  rng = Math.random,
+}: HubGameProps & { rng?: () => number }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [grid, setGrid] = useState<Grid>(emptyGrid);
   const [turn, setTurn] = useState<Player>(1);

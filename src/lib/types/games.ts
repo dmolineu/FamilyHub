@@ -41,3 +41,29 @@ export interface StartGameSessionRequest {
   approverMemberId?: string;
   pin?: string;
 }
+
+/** One line of the family leaderboard: a member's best in one game. */
+export interface GameBestScore {
+  memberId: string;
+  memberName: string;
+  /** The catalog id, such as "fruit-chop". */
+  game: string;
+  score: number;
+  achievedAt: string;
+}
+
+/** A round's score, sent with the session it was played in (the session says whose). */
+export interface SubmitGameScoreRequest {
+  sessionId: string;
+  game: string;
+  score: number;
+}
+
+/** What a sent score did: the player's best after it, a new best, a family record. */
+export interface GameScoreResult {
+  game: string;
+  score: number;
+  best: number;
+  newBest: boolean;
+  familyRecord: boolean;
+}

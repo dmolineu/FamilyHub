@@ -9,8 +9,10 @@ import {
   gameKeys,
   useActiveGameSessions,
   useEndGameSession,
+  useGameScores,
   useGameSettings,
   useStartGameSession,
+  useSubmitGameScore,
   useUpdateGameSettings,
 } from "./use-games";
 
@@ -136,5 +138,54 @@ describe("game hooks", () => {
     end.result.current.mutate("s1");
     await waitFor(() => expect(end.result.current.isSuccess).toBe(true));
     expect(ended).toBe("s1");
+  });
+
+  it("reads the family's best scores and sends a round's score, refreshing the board", async () => {
+    let board = [
+      {
+        memberId: "maya",
+        memberName: "Maya",
+        game: "fruit-chop",
+        score: 40,
+        achievedAt: "2026-12-01T01:00:00Z",
+      },
+    ];
+    let sent: { id: string; body: unknown } | null = null;
+    server.use(
+      http.get(`${API_BASE}/games/scores`, () =>
+        HttpResponse.json({ data: board, message: "" }),
+      ),
+      http.post(
+        `${API_BASE}/games/sessions/:id/scores`,
+        async ({ params, request }) => {
+          sent = { id: String(params.id), body: await request.json() };
+          board = [{ ...board[0], score: 55 }];
+          return HttpResponse.json({
+            data: {
+              game: "fruit-chop",
+              score: 55,
+              best: 55,
+              newBest: true,
+              familyRecord: true,
+            },
+            message: "",
+          });
+        },
+      ),
+    );
+    const scores = renderHook(() => useGameScores(), { wrapper });
+    await waitFor(() => expect(scores.result.current.data?.[0].score).toBe(40));
+
+    const submit = renderHook(() => useSubmitGameScore(), { wrapper });
+    submit.result.current.mutate({
+      sessionId: "s1",
+      game: "fruit-chop",
+      score: 55,
+    });
+    await waitFor(() => expect(submit.result.current.isSuccess).toBe(true));
+    expect(sent).toEqual({ id: "s1", body: { game: "fruit-chop", score: 55 } });
+    expect(submit.result.current.data?.familyRecord).toBe(true);
+    await waitFor(() => expect(scores.result.current.data?.[0].score).toBe(55));
+    expect(queryClient.getQueryState(gameKeys.scores())).toBeDefined();
   });
 });

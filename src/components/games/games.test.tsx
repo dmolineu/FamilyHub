@@ -109,3 +109,40 @@ describe("Bubble Pop", () => {
     expect(screen.getByRole("button", { name: "Again" })).toBeInTheDocument();
   });
 });
+
+describe("scores", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("Bubble Pop reports its score when the thirty seconds are up", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onScore = vi.fn();
+    render(<BubblePopGame rng={() => 0.5} onScore={onScore} />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1200);
+    });
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Bubble" })[0]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(onScore).toHaveBeenCalledTimes(1);
+    expect(onScore.mock.calls[0][0]).toBeGreaterThan(0);
+  });
+
+  it("Slide & Merge reports the score so far when the game is closed", async () => {
+    const onScore = vi.fn();
+    const { user, unmount } = renderWithUser(
+      <SlideMergeGame rng={() => 0} onScore={onScore} />,
+    );
+    for (let i = 0; i < 6; i++) {
+      await user.click(screen.getByRole("button", { name: "Slide left" }));
+      await user.click(screen.getByRole("button", { name: "Slide down" }));
+    }
+    const shown = Number(
+      screen.getByText(/^Score: \d+$/).textContent?.replace("Score: ", ""),
+    );
+    expect(shown).toBeGreaterThan(0);
+    unmount();
+    expect(onScore).toHaveBeenCalledWith(shown);
+  });
+});
