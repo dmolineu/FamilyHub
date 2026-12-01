@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import {
   useConfirmAuthenticator,
   useFamilyMemberById,
@@ -11,6 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { AuthenticatorSetup } from "@/lib/types";
+
+/** The QR code and its library load only when a parent adds an app. */
+const AuthenticatorQrCode = lazy(() => import("./authenticator-qr-code"));
 
 /** Groups a base32 key in fours, the way people copy it into an app. */
 function grouped(secret: string): string {
@@ -133,8 +136,20 @@ export function AuthenticatorSection({ memberId }: { memberId: string }) {
       {step === "show-key" && setup && (
         <div className="space-y-2 rounded-lg border border-border p-3">
           <p className="text-sm text-foreground">
-            In the authenticator app, add an account and type this key (time
-            based):
+            In the authenticator app, add an account and scan this code:
+          </p>
+          <Suspense
+            fallback={
+              <p className="text-sm text-muted-foreground">Loading the code…</p>
+            }
+          >
+            <AuthenticatorQrCode
+              uri={setup.otpauthUri}
+              label={`QR code for ${member.name}'s app`}
+            />
+          </Suspense>
+          <p className="text-sm text-muted-foreground">
+            Or type this key (time based):
           </p>
           <p className="select-all break-all font-mono text-base tracking-wide">
             {grouped(setup.secret)}

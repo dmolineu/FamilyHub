@@ -119,7 +119,11 @@ describe("AuthenticatorSection (a parent's own profile)", () => {
       await screen.findByRole("button", { name: "Show the key" }),
     );
 
-    // Grouped in fours, for typing into the app by hand.
+    // A QR code to scan, loaded only now (it is not in the wall's first download).
+    expect(
+      await screen.findByRole("img", { name: "QR code for Mom's app" }),
+    ).toBeInTheDocument();
+    // And the key grouped in fours, for typing into the app by hand.
     expect(
       await screen.findByText("JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP"),
     ).toBeInTheDocument();
