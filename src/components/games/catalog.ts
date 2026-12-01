@@ -11,6 +11,9 @@ const FruitChopGame = lazy(() =>
 const BrickBreakerGame = lazy(() =>
   import("./brick-breaker-game").then((m) => ({ default: m.BrickBreakerGame })),
 );
+const AirHockeyGame = lazy(() =>
+  import("./air-hockey-game").then((m) => ({ default: m.AirHockeyGame })),
+);
 const MoleBopGame = lazy(() =>
   import("./mole-bop-game").then((m) => ({ default: m.MoleBopGame })),
 );
@@ -99,6 +102,15 @@ export const HUB_GAMES: readonly HubGame[] = [
     emoji: "🧱",
     component: BrickBreakerGame,
     scored: true,
+    hasSound: true,
+  },
+  {
+    id: "air-hockey",
+    name: "Air Hockey",
+    blurb: "Two players, or play the hub",
+    emoji: "🏒",
+    component: AirHockeyGame,
+    scored: false,
     hasSound: true,
   },
 ];

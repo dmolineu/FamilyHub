@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, renderWithUser } from "@/test/test-utils";
+import { AirHockeyGame } from "./air-hockey-game";
 import { BrickBreakerGame } from "./brick-breaker-game";
 import { BubblePopGame } from "./bubble-pop-game";
 import { FourInARowGame } from "./four-in-a-row-game";
@@ -369,5 +370,45 @@ describe("Brick Breaker", () => {
       await vi.advanceTimersByTimeAsync(1500);
     });
     expect(screen.getByText(/^Score: [1-9]\d*$/)).toBeInTheDocument();
+  });
+});
+
+describe("Air Hockey", () => {
+  beforeEach(fakeCanvasLayout);
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  // The 160 x 90 table on the 1600 x 900 test screen: 10 px a unit.
+  it("two players: each finger moves the mallet on its own side; a goal counts", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<AirHockeyGame />);
+    fireEvent.click(screen.getByRole("button", { name: "Two players" }));
+    expect(screen.getByText("Left 0 – 0 Right")).toBeInTheDocument();
+    const table = screen.getByLabelText("Air Hockey table");
+
+    // Right player moves out of the way, up into the corner.
+    pointer("pointerdown", table, { pointerId: 2, x: 1500, y: 100 });
+    // Left player lines up behind the puck, then strikes it toward the right goal.
+    pointer("pointerdown", table, { pointerId: 1, x: 600, y: 450 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    pointer("pointermove", table, { pointerId: 1, x: 730, y: 450 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+
+    expect(screen.getByText("Left 1 – 0 Right")).toBeInTheDocument();
+  });
+
+  it("against the hub, it's you on the left", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<AirHockeyGame />);
+    fireEvent.click(screen.getByRole("button", { name: "Play the hub" }));
+    expect(screen.getByText("You 0 – 0 Hub")).toBeInTheDocument();
+    expect(screen.getByText(/First to 7/)).toBeInTheDocument();
   });
 });
