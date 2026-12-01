@@ -1,8 +1,9 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, renderWithUser } from "@/test/test-utils";
 import { BubblePopGame } from "./bubble-pop-game";
 import { FourInARowGame } from "./four-in-a-row-game";
+import { FruitChopGame } from "./fruit-chop-game";
 import { MemoryMatchGame } from "./memory-match-game";
 import { MoleBopGame } from "./mole-bop-game";
 import { SlideMergeGame } from "./slide-merge-game";
@@ -189,5 +190,119 @@ describe("Mole Bop", () => {
     ).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "1" });
     expect(screen.getByText(/^Score: [13]$/)).toBeInTheDocument();
+  });
+});
+
+/**
+ * jsdom has no canvas drawing and no layout: drawing is skipped (no context) and the
+ * play area is 1600 x 900 px, so a 160 x 90 world is 10 px to a unit.
+ */
+function fakeCanvasLayout() {
+  // The setup's ResizeObserver mock can't be called with `new`; the playfield does.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  vi.spyOn(
+    HTMLCanvasElement.prototype,
+    "getBoundingClientRect",
+  ).mockReturnValue({
+    left: 0,
+    top: 0,
+    right: 1600,
+    bottom: 900,
+    width: 1600,
+    height: 900,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  });
+}
+
+/**
+ * A pointer event with a position and a pointer id. jsdom has no PointerEvent, so
+ * fireEvent's would lose both; a MouseEvent carrying a pointerId reaches React the same.
+ */
+function pointer(
+  type: "pointerdown" | "pointermove" | "pointerup",
+  target: Element,
+  { pointerId, x, y }: { pointerId: number; x: number; y: number },
+) {
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    clientX: x,
+    clientY: y,
+  });
+  Object.defineProperty(event, "pointerId", { value: pointerId });
+  act(() => {
+    target.dispatchEvent(event);
+  });
+}
+
+describe("Fruit Chop", () => {
+  beforeEach(fakeCanvasLayout);
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("a swipe through thrown fruit chops it; the round lasts a minute", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onScore = vi.fn();
+    render(<FruitChopGame rng={() => 0.5} onScore={onScore} />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+
+    // rng 0.5 throws one fruit straight up the middle (x = 80 units = 800 px).
+    const board = screen.getByLabelText("Fruit Chop play area");
+    pointer("pointerdown", board, { pointerId: 1, x: 800, y: 5 });
+    pointer("pointermove", board, { pointerId: 1, x: 800, y: 895 });
+    pointer("pointerup", board, { pointerId: 1, x: 800, y: 895 });
+    expect(screen.getByText("Score: 1")).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(screen.getByText(/Time's up! Score \d+/)).toBeInTheDocument();
+    expect(onScore).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Again" })).toBeInTheDocument();
+  });
+
+  it("each finger cuts along its own path", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<FruitChopGame rng={() => 0.5} />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const board = screen.getByLabelText("Fruit Chop play area");
+    pointer("pointerdown", board, { pointerId: 1, x: 100, y: 450 });
+    pointer("pointerdown", board, { pointerId: 2, x: 800, y: 5 });
+    pointer("pointermove", board, { pointerId: 1, x: 300, y: 450 });
+    // From finger 2's own last point, this cuts the fruit; from finger 1's it would miss.
+    pointer("pointermove", board, { pointerId: 2, x: 800, y: 895 });
+    expect(screen.getByText("Score: 1")).toBeInTheDocument();
+  });
+
+  it("a pointer that never went down (a mouse just moving) cuts nothing", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<FruitChopGame rng={() => 0.5} />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const board = screen.getByLabelText("Fruit Chop play area");
+    pointer("pointermove", board, { pointerId: 1, x: 800, y: 5 });
+    pointer("pointermove", board, { pointerId: 1, x: 800, y: 895 });
+    expect(screen.getByText("Score: 0")).toBeInTheDocument();
   });
 });

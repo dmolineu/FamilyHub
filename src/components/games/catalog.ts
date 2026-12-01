@@ -5,6 +5,9 @@ import { MemoryMatchGame } from "./memory-match-game";
 import { SlideMergeGame } from "./slide-merge-game";
 
 // The action games are their own downloads, fetched the first time one is picked.
+const FruitChopGame = lazy(() =>
+  import("./fruit-chop-game").then((m) => ({ default: m.FruitChopGame })),
+);
 const MoleBopGame = lazy(() =>
   import("./mole-bop-game").then((m) => ({ default: m.MoleBopGame })),
 );
@@ -67,6 +70,15 @@ export const HUB_GAMES: readonly HubGame[] = [
     component: BubblePopGame,
     scored: true,
     hasSound: false,
+  },
+  {
+    id: "fruit-chop",
+    name: "Fruit Chop",
+    blurb: "Swipe to chop the fruit, not the bombs",
+    emoji: "🍉",
+    component: FruitChopGame,
+    scored: true,
+    hasSound: true,
   },
   {
     id: "mole-bop",
