@@ -8,6 +8,9 @@ import { SlideMergeGame } from "./slide-merge-game";
 const FruitChopGame = lazy(() =>
   import("./fruit-chop-game").then((m) => ({ default: m.FruitChopGame })),
 );
+const BrickBreakerGame = lazy(() =>
+  import("./brick-breaker-game").then((m) => ({ default: m.BrickBreakerGame })),
+);
 const MoleBopGame = lazy(() =>
   import("./mole-bop-game").then((m) => ({ default: m.MoleBopGame })),
 );
@@ -86,6 +89,15 @@ export const HUB_GAMES: readonly HubGame[] = [
     blurb: "Bop the moles in 30 seconds",
     emoji: "🔨",
     component: MoleBopGame,
+    scored: true,
+    hasSound: true,
+  },
+  {
+    id: "brick-breaker",
+    name: "Brick Breaker",
+    blurb: "Bounce the ball, clear the wall",
+    emoji: "🧱",
+    component: BrickBreakerGame,
     scored: true,
     hasSound: true,
   },

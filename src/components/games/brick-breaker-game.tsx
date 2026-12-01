@@ -1,0 +1,160 @@
+import type { PointerEvent as ReactPointerEvent } from "react";
+import { useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { playSound } from "@/lib/game-sound";
+import type { HubGameProps } from "./catalog";
+import { usePlayfield } from "./engine/playfield";
+import { useGameLoop } from "./engine/use-game-loop";
+import { useLiveState } from "./engine/use-live-state";
+import {
+  BALL_R,
+  BRICK_WORLD,
+  type BrickState,
+  launch,
+  movePaddle,
+  newBrickState,
+  PADDLE_H,
+  PADDLE_W,
+  PADDLE_Y,
+  tick,
+} from "./logic/brick-breaker";
+import { useReportScore } from "./use-report-score";
+
+/** How far one press of an arrow key moves the paddle, in game units. */
+const KEY_STEP = 5;
+/** One colour per row, top to bottom. */
+const ROW_COLOURS = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#3b82f6"];
+
+function paint(ctx: CanvasRenderingContext2D, s: BrickState) {
+  for (const b of s.bricks) {
+    ctx.fillStyle = ROW_COLOURS[b.row % ROW_COLOURS.length];
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 0.6);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.3)";
+    ctx.fillRect(b.x + 0.4, b.y + 0.3, b.w - 0.8, 0.6);
+  }
+  ctx.fillStyle = "#e5e7eb";
+  ctx.beginPath();
+  ctx.roundRect(s.paddleX - PADDLE_W / 2, PADDLE_Y, PADDLE_W, PADDLE_H, 1);
+  ctx.fill();
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillRect(s.paddleX - 2, PADDLE_Y + 0.4, 4, PADDLE_H - 0.8);
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(s.ball.x, s.ball.y, BALL_R, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/**
+ * Brick Breaker: drag anywhere to move the paddle (or use the arrow keys), tap (or
+ * Space) to launch the ball, and clear the wall. Three balls; each new wall is faster.
+ */
+export function BrickBreakerGame({
+  rng = Math.random,
+  onScore,
+}: HubGameProps & { rng?: () => number }) {
+  const [state, change] = useLiveState<BrickState | null>(() => null);
+  const { canvasRef, draw, pointFrom } = usePlayfield(BRICK_WORLD);
+  const over = state?.over ?? false;
+  const running = state !== null && !over;
+  useReportScore(onScore, state?.score ?? 0, state === null || over);
+
+  const play = (next: BrickState | null) => {
+    if (next) for (const sound of next.events) playSound(sound);
+  };
+
+  useGameLoop((dt) => {
+    const next = change((s) => (s ? tick(s, dt) : s));
+    play(next);
+    if (next) draw((ctx) => paint(ctx, next));
+  }, running);
+
+  // Draw the board as soon as a game starts, before the first frame, and the last one.
+  useEffect(() => {
+    if (state) draw((ctx) => paint(ctx, state));
+  }, [state, draw]);
+
+  useEffect(() => {
+    if (!running) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        const step = event.key === "ArrowLeft" ? -KEY_STEP : KEY_STEP;
+        change((s) => (s ? movePaddle(s, s.paddleX + step) : s));
+      } else if (event.key === " " || event.key === "ArrowUp") {
+        event.preventDefault();
+        play(change((s) => (s ? launch(s, rng) : s)));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const follow = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (!running) return;
+    const { x } = pointFrom(event);
+    change((s) => (s ? movePaddle(s, x) : s));
+  };
+
+  const tap = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (!running) return;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    const { x } = pointFrom(event);
+    play(change((s) => (s ? launch(movePaddle(s, x), rng) : s)));
+  };
+
+  return (
+    <div className="flex h-full flex-col gap-2 p-4">
+      <div className="flex justify-between text-lg font-semibold text-foreground">
+        <span>Score: {state?.score ?? 0}</span>
+        <span>Wall {state?.level ?? 1}</span>
+        <span>Balls: {state?.lives ?? 3}</span>
+      </div>
+      <div className="relative min-h-[50vh] flex-1 overflow-hidden rounded-2xl bg-[linear-gradient(#0f172a,#1e293b)]">
+        <canvas
+          ref={canvasRef}
+          aria-label="Brick Breaker play area"
+          className="absolute inset-0 h-full w-full touch-none select-none"
+          onPointerDown={tap}
+          onPointerMove={follow}
+        />
+        {running && state.ball.stuck && (
+          <p className="pointer-events-none absolute inset-x-0 bottom-[22%] text-center text-xl font-semibold text-white/90">
+            Tap to launch
+          </p>
+        )}
+        {state === null && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/40 p-4 text-center">
+            <p className="text-xl font-semibold text-white">
+              Drag to move the paddle and bounce the ball into the bricks. You
+              have three balls.
+            </p>
+            <Button
+              className="min-h-14 w-48 text-lg"
+              onClick={() => change(() => newBrickState())}
+            >
+              Start
+            </Button>
+          </div>
+        )}
+        {state?.over && (
+          <div
+            role="status"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/50"
+          >
+            <p className="text-3xl font-bold text-white">
+              Game over! Score {state.score}
+            </p>
+            <Button
+              className="min-h-11"
+              onClick={() => change(() => newBrickState())}
+            >
+              Again
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, renderWithUser } from "@/test/test-utils";
+import { BrickBreakerGame } from "./brick-breaker-game";
 import { BubblePopGame } from "./bubble-pop-game";
 import { FourInARowGame } from "./four-in-a-row-game";
 import { FruitChopGame } from "./fruit-chop-game";
@@ -304,5 +305,69 @@ describe("Fruit Chop", () => {
     pointer("pointermove", board, { pointerId: 1, x: 800, y: 5 });
     pointer("pointermove", board, { pointerId: 1, x: 800, y: 895 });
     expect(screen.getByText("Score: 0")).toBeInTheDocument();
+  });
+});
+
+describe("Brick Breaker", () => {
+  beforeEach(fakeCanvasLayout);
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  // The 100 x 75 world on the 1600 x 900 test screen: 12 px a unit, 200 px margins.
+  const px = (x: number) => 200 + x * 12;
+  const PADDLE_PX_Y = 840;
+
+  it("drag to move the paddle, tap to launch; three missed balls end the game", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onScore = vi.fn();
+    render(<BrickBreakerGame rng={() => 0.5} onScore={onScore} />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    const board = screen.getByLabelText("Brick Breaker play area");
+    expect(screen.getByText("Balls: 3")).toBeInTheDocument();
+
+    // Launch straight up from one side, then move the paddle away so the ball is missed.
+    for (const [from, to] of [
+      [50, 91],
+      [91, 9],
+      [9, 91],
+    ]) {
+      pointer("pointerdown", board, {
+        pointerId: 1,
+        x: px(from),
+        y: PADDLE_PX_Y,
+      });
+      pointer("pointermove", board, {
+        pointerId: 1,
+        x: px(to),
+        y: PADDLE_PX_Y,
+      });
+      pointer("pointerup", board, { pointerId: 1, x: px(to), y: PADDLE_PX_Y });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+    }
+
+    const over = screen.getByText(/Game over! Score (\d+)/);
+    const score = Number(/Score (\d+)/.exec(over.textContent ?? "")?.[1]);
+    expect(score).toBeGreaterThan(0);
+    expect(onScore).toHaveBeenCalledWith(score);
+    expect(screen.getByRole("button", { name: "Again" })).toBeInTheDocument();
+  });
+
+  it("the arrow keys move the paddle and Space launches", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<BrickBreakerGame rng={() => 0.5} />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(screen.getByText(/Tap to launch/)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    fireEvent.keyDown(window, { key: " " });
+    expect(screen.queryByText(/Tap to launch/)).not.toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(screen.getByText(/^Score: [1-9]\d*$/)).toBeInTheDocument();
   });
 });
