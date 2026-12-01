@@ -4,6 +4,7 @@ import { render, renderWithUser } from "@/test/test-utils";
 import { BubblePopGame } from "./bubble-pop-game";
 import { FourInARowGame } from "./four-in-a-row-game";
 import { MemoryMatchGame } from "./memory-match-game";
+import { MoleBopGame } from "./mole-bop-game";
 import { SlideMergeGame } from "./slide-merge-game";
 
 /** No shuffling: pairs sit side by side. */
@@ -144,5 +145,49 @@ describe("scores", () => {
     expect(shown).toBeGreaterThan(0);
     unmount();
     expect(onScore).toHaveBeenCalledWith(shown);
+  });
+});
+
+describe("Mole Bop", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("moles pop up for thirty seconds; a tap bops one and the score is reported", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onScore = vi.fn();
+    render(<MoleBopGame rng={() => 0.5} onScore={onScore} />);
+    expect(screen.getAllByRole("button", { name: /^Hole/ })).toHaveLength(9);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+
+    const mole = screen.getByRole("button", {
+      name: /^Hole \d, (golden )?mole$/,
+    });
+    fireEvent.pointerDown(mole);
+    expect(screen.getByText(/^Score: [13]$/)).toBeInTheDocument();
+    expect(mole).toHaveAccessibleName(/^Hole \d$/);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(screen.getByText(/Time's up! Score [13]/)).toBeInTheDocument();
+    expect(onScore).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Again" })).toBeInTheDocument();
+  });
+
+  it("number keys bop the holes too, 1 at the top left", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<MoleBopGame rng={() => 0} />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    // rng 0 always picks the first free hole.
+    expect(
+      screen.getByRole("button", { name: /^Hole 1, (golden )?mole$/ }),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "1" });
+    expect(screen.getByText(/^Score: [13]$/)).toBeInTheDocument();
   });
 });

@@ -194,6 +194,23 @@ describe("GamesView", () => {
     ).toHaveClass("text-3xl");
   });
 
+  it("loads an action game the first time it is picked", async () => {
+    active = [session(15, 10 * 60_000)];
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    await user.click(await screen.findByRole("button", { name: /Mole Bop/ }));
+
+    const player = await screen.findByRole("dialog", {
+      name: "Maya is playing Mole Bop",
+    });
+    expect(
+      await within(player).findByRole("button", { name: "Start" }),
+    ).toBeInTheDocument();
+    expect(
+      within(player).getByRole("button", { name: "Mute sound" }),
+    ).toBeInTheDocument();
+  });
+
   it("parents play free: 15 to 90 minutes, whatever their points", async () => {
     const { user } = renderWithUser(<GamesView />);
     await user.click(await screen.findByRole("button", { name: /Mom/ }));

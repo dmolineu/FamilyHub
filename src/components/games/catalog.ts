@@ -1,8 +1,13 @@
-import type { ComponentType } from "react";
+import { type ComponentType, lazy } from "react";
 import { BubblePopGame } from "./bubble-pop-game";
 import { FourInARowGame } from "./four-in-a-row-game";
 import { MemoryMatchGame } from "./memory-match-game";
 import { SlideMergeGame } from "./slide-merge-game";
+
+// The action games are their own downloads, fetched the first time one is picked.
+const MoleBopGame = lazy(() =>
+  import("./mole-bop-game").then((m) => ({ default: m.MoleBopGame })),
+);
 
 /** What the player hands every game. */
 export interface HubGameProps {
@@ -62,5 +67,14 @@ export const HUB_GAMES: readonly HubGame[] = [
     component: BubblePopGame,
     scored: true,
     hasSound: false,
+  },
+  {
+    id: "mole-bop",
+    name: "Mole Bop",
+    blurb: "Bop the moles in 30 seconds",
+    emoji: "🔨",
+    component: MoleBopGame,
+    scored: true,
+    hasSound: true,
   },
 ];
