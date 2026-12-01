@@ -68,6 +68,10 @@ import { useBackStack } from "@/stores/back-stack-store";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useFamilyStore } from "@/stores/family-store";
 import {
+  GAME_SOUND_STORAGE_KEY,
+  useGameSoundStore,
+} from "@/stores/game-sound-store";
+import {
   HAPTICS_STORAGE_KEY,
   useHapticsPreference,
 } from "@/stores/haptics-store";
@@ -135,6 +139,9 @@ function resetAllStores(): void {
     categories: { taps: true, completions: true, back: true },
   });
   localStorage.removeItem(HAPTICS_STORAGE_KEY);
+  // Reset the games' per-device mute
+  useGameSoundStore.setState({ muted: false });
+  localStorage.removeItem(GAME_SOUND_STORAGE_KEY);
   // Reset the per-device look and whatever it painted on <html>
   useThemeStore.setState({
     mode: "single",
