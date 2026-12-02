@@ -4,7 +4,6 @@ import { createPortal } from "react-dom";
 import { useEndGameSession, useSubmitGameScore } from "@/api";
 import { LazyModule } from "@/components/shared/lazy-module";
 import { Button } from "@/components/ui/button";
-import { useHoldScreensaver } from "@/hooks";
 import type { GameScoreResult, GameSession } from "@/lib/types";
 import { useGameSoundStore } from "@/stores/game-sound-store";
 import type { HubGame } from "./catalog";
@@ -51,8 +50,6 @@ export function GamePlayer({
   onDone,
 }: GamePlayerProps) {
   const end = useEndGameSession();
-  // Paid time runs on untouched, so the screensaver waits while a game is open.
-  useHoldScreensaver();
   // A parent's session with no time limit has no end: the clock counts up instead.
   const endsAt = session.endsAt
     ? new Date(session.endsAt).getTime()

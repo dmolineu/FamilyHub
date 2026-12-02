@@ -24,6 +24,5 @@ export { useRootFontSize } from "./use-root-font-size";
 export {
   AUTO_SCREENSAVER_MINUTES,
   resolveScreensaverMs,
-  useHoldScreensaver,
   useScreensaverIdle,
 } from "./use-screensaver-idle";

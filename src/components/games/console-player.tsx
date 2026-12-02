@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEndGameSession } from "@/api";
 import { Button } from "@/components/ui/button";
-import { useHoldScreensaver } from "@/hooks";
 import { agentStatus, stopConsoleGame } from "@/lib/games-agent";
 import type { GameSession } from "@/lib/types";
 
@@ -35,8 +34,6 @@ export function ConsolePlayer({
   onStopped,
 }: ConsolePlayerProps) {
   const end = useEndGameSession();
-  // Paid time runs on untouched, so the screensaver waits while a game is open.
-  useHoldScreensaver();
   const [now, setNow] = useState(() => Date.now());
   const noLimit = !session.endsAt;
   const left = session.endsAt

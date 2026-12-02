@@ -30,20 +30,17 @@ export function resolveScreensaverMs(
 /**
  * Starts the screensaver after this device's idle time. Any touch, key or
  * scroll restarts the count. Unlike the return-to-Home timer, an open dialog
- * does not hold it off: the screensaver only covers the screen, and whatever
- * was open is still there when it is dismissed. A game does hold it off
- * (`useHoldScreensaver`), because play time is paid for and runs on.
+ * or game does not hold it off: the screensaver only covers the screen, and
+ * whatever was open is still there when it is dismissed.
  */
 export function useScreensaverIdle(enabled: boolean): void {
   const delay = useScreensaverStore((s) => s.delay);
   const isActive = useScreensaverStore((s) => s.isActive);
-  const held = useScreensaverStore((s) => s.holds > 0);
   const isLargeScreen = useIsLargeScreen();
   const idleMs = resolveScreensaverMs(delay, isLargeScreen);
 
   useEffect(() => {
-    // A game on screen holds it off; the idle count starts afresh when the game closes.
-    if (!enabled || idleMs === null || isActive || held) return;
+    if (!enabled || idleMs === null || isActive) return;
 
     let timer: ReturnType<typeof window.setTimeout> | null = null;
     const schedule = () => {
@@ -64,18 +61,5 @@ export function useScreensaverIdle(enabled: boolean): void {
         window.removeEventListener(eventName, schedule);
       }
     };
-  }, [enabled, idleMs, isActive, held]);
-}
-
-/**
- * Holds the screensaver off while the calling component is on screen: a game, whose
- * paid time runs on whether or not anyone touches the screen (a controller game, or a
- * slow think in Four in a Row).
- */
-export function useHoldScreensaver(): void {
-  useEffect(() => {
-    const { hold, release } = useScreensaverStore.getState();
-    hold();
-    return release;
-  }, []);
+  }, [enabled, idleMs, isActive]);
 }

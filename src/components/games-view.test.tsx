@@ -1,5 +1,6 @@
 import { HttpResponse, http } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useScreensaverIdle } from "@/hooks";
 import { AGENT_URL } from "@/lib/games-agent";
 import type {
   ChorePoints,
@@ -12,6 +13,7 @@ import { useScreensaverStore } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
 import { API_BASE, server, setupMswServer } from "@/test/mocks/server";
 import {
+  act,
   getTestQueryClient,
   renderWithUser,
   screen,
@@ -412,20 +414,31 @@ describe("GamesView", () => {
     );
   });
 
-  it("keeps the screensaver away while a game is open", async () => {
-    active = [session(15, 10 * 60_000)];
-    const { user } = renderWithUser(<GamesView />);
-    await user.click(await screen.findByRole("button", { name: /Maya/ }));
-    expect(useScreensaverStore.getState().holds).toBe(0);
-    await user.click(
-      await screen.findByRole("button", { name: /Memory Match/ }),
-    );
-    await screen.findByRole("dialog", { name: "Maya is playing Memory Match" });
-    expect(useScreensaverStore.getState().holds).toBe(1);
+  it("starts the screensaver after the usual idle time even with a game open", async () => {
+    function WithScreensaver() {
+      useScreensaverIdle(true);
+      return <GamesView />;
+    }
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      useScreensaverStore.setState({ delay: 1, isActive: false });
+      active = [session(15, 10 * 60_000)];
+      const { user } = renderWithUser(<WithScreensaver />);
+      await user.click(await screen.findByRole("button", { name: /Maya/ }));
+      await user.click(
+        await screen.findByRole("button", { name: /Memory Match/ }),
+      );
+      await screen.findByRole("dialog", {
+        name: "Maya is playing Memory Match",
+      });
 
-    await user.click(screen.getByRole("button", { name: "Change game" }));
-    await screen.findByText(/Pick a game/);
-    expect(useScreensaverStore.getState().holds).toBe(0);
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(useScreensaverStore.getState().isActive).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe("high scores", () => {

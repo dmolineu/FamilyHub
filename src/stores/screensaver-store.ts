@@ -55,13 +55,6 @@ interface ScreensaverState {
   isActive: boolean;
   /** Per device too: a wall in the kitchen goes dark at night, a phone does not care. */
   night: NightHours;
-  /**
-   * How many things on screen are holding the screensaver off right now (a game being
-   * played). Never persisted: a reload starts with none.
-   */
-  holds: number;
-  hold: () => void;
-  release: () => void;
   setNight: (night: Partial<NightHours>) => void;
   setDelay: (delay: ScreensaverDelay) => void;
   start: () => void;
@@ -74,9 +67,6 @@ export const useScreensaverStore = create<ScreensaverState>()(
       delay: "auto",
       isActive: false,
       night: DEFAULT_NIGHT,
-      holds: 0,
-      hold: () => set((state) => ({ holds: state.holds + 1 })),
-      release: () => set((state) => ({ holds: Math.max(0, state.holds - 1) })),
       setNight: (night) =>
         set((state) => ({ night: { ...state.night, ...night } })),
       setDelay: (delay) => set({ delay }),
