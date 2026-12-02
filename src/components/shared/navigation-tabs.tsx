@@ -6,11 +6,19 @@ import {
   Home,
   ImageIcon,
   ListTodo,
+  Lock,
   type LucideIcon,
   UtensilsCrossed,
 } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
 import { cn } from "@/lib/utils";
 import { type ModuleType, useAppStore } from "@/stores";
+
+const ScreenLockSheet = lazy(() =>
+  import("@/components/screensaver/screen-lock-sheet").then((m) => ({
+    default: m.ScreenLockSheet,
+  })),
+);
 
 // Keep TabType export for backward compatibility
 export type TabType = ModuleType;
@@ -35,34 +43,52 @@ const tabs: DesktopNavItem[] = [
 export function NavigationTabs() {
   const activeModule = useAppStore((state) => state.activeModule);
   const setActiveModule = useAppStore((state) => state.setActiveModule);
+  const [isLockOpen, setLockOpen] = useState(false);
 
   return (
-    <nav
-      aria-label="Primary"
-      className="flex w-20 flex-col items-center gap-2 py-6 bg-card border-r border-border shrink-0"
-    >
-      {tabs.map((tab) => {
-        const Icon = tab.icon;
-        const isActive = activeModule === tab.id;
+    <>
+      <nav
+        aria-label="Primary"
+        className="flex w-20 flex-col items-center gap-2 overflow-y-auto py-6 bg-card border-r border-border shrink-0"
+      >
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeModule === tab.id;
 
-        return (
-          <button
-            key={tab.label}
-            type="button"
-            onClick={() => setActiveModule(tab.id)}
-            aria-current={isActive ? "page" : undefined}
-            className={cn(
-              "flex flex-col items-center gap-1 px-2 py-3 rounded-xl w-16 transition-colors",
-              isActive
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <Icon className="h-5 w-5" />
-            <span className="text-[10px] font-medium">{tab.label}</span>
-          </button>
-        );
-      })}
-    </nav>
+          return (
+            <button
+              key={tab.label}
+              type="button"
+              onClick={() => setActiveModule(tab.id)}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "flex flex-col items-center gap-1 px-2 py-3 rounded-xl w-16 transition-colors",
+                isActive
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              <Icon className="h-5 w-5" />
+              <span className="text-[10px] font-medium">{tab.label}</span>
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={() => setLockOpen(true)}
+          className="mt-auto flex flex-col items-center gap-1 px-2 py-3 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <Lock className="h-5 w-5" />
+          <span className="text-[10px] font-medium">Lock</span>
+        </button>
+      </nav>
+
+      {isLockOpen && (
+        <Suspense fallback={null}>
+          <ScreenLockSheet isOpen onClose={() => setLockOpen(false)} />
+        </Suspense>
+      )}
+    </>
   );
 }

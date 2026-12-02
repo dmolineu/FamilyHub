@@ -17,12 +17,28 @@ interface ScreensaverHostProps {
 export function ScreensaverHost({ enabled }: ScreensaverHostProps) {
   useScreensaverIdle(enabled);
   const isActive = useScreensaverStore((s) => s.isActive);
+  const lockedUntil = useScreensaverStore((s) => s.lockedUntil);
+  const start = useScreensaverStore((s) => s.start);
   const stop = useScreensaverStore((s) => s.stop);
+  const unlock = useScreensaverStore((s) => s.unlock);
 
   // Signing out while it shows must not leave it covering the login screen.
   useEffect(() => {
-    if (!enabled && isActive) stop();
-  }, [enabled, isActive, stop]);
+    if (!enabled && (isActive || lockedUntil !== null)) unlock();
+  }, [enabled, isActive, lockedUntil, unlock]);
+
+  // Keep a locked screen in screensaver until the lock timer runs out.
+  useEffect(() => {
+    if (!enabled || lockedUntil === null) return;
+    const remaining = lockedUntil - Date.now();
+    if (remaining <= 0) {
+      unlock();
+      return;
+    }
+    if (!isActive) start();
+    const timer = window.setTimeout(unlock, remaining);
+    return () => window.clearTimeout(timer);
+  }, [enabled, lockedUntil, isActive, start, unlock]);
 
   if (!enabled || !isActive) return null;
   return (
@@ -32,7 +48,11 @@ export function ScreensaverHost({ enabled }: ScreensaverHostProps) {
           <div className="fixed inset-0 z-[200] bg-black" aria-hidden="true" />
         }
       >
-        <Screensaver onDismiss={stop} />
+        <Screensaver
+          onDismiss={stop}
+          lockedUntil={lockedUntil}
+          onUnlock={unlock}
+        />
       </Suspense>
     </OptionalChunkBoundary>
   );

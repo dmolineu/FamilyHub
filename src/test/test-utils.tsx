@@ -373,7 +373,11 @@ export function seedAuthStore(data?: { isAuthenticated?: boolean }): void {
  */
 export function resetAllStores(): void {
   resetTestQueryClient();
-  useScreensaverStore.setState({ delay: "auto", isActive: false });
+  useScreensaverStore.setState({
+    delay: "auto",
+    isActive: false,
+    lockedUntil: null,
+  });
   resetFamilyStore();
   resetCalendarStore();
   resetAppStore();

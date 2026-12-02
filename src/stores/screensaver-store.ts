@@ -48,17 +48,32 @@ function readNight(value: unknown): NightHours {
     : DEFAULT_NIGHT;
 }
 
+function readLockedUntil(value: unknown): number | null {
+  return typeof value === "number" &&
+    Number.isFinite(value) &&
+    value > Date.now()
+    ? value
+    : null;
+}
+
 interface ScreensaverState {
   /** Per device, like the look: the wall and a phone choose separately. */
   delay: ScreensaverDelay;
-  /** Showing right now (never persisted: a reload starts with the app). */
+  /** Showing right now (never persisted: a reload starts with the app unless locked). */
   isActive: boolean;
   /** Per device too: a wall in the kitchen goes dark at night, a phone does not care. */
   night: NightHours;
+  /**
+   * Epoch ms when a parent's screen lock expires, or null when unlocked. Persisted
+   * so a reload or wall update cannot bypass an active lock.
+   */
+  lockedUntil: number | null;
   setNight: (night: Partial<NightHours>) => void;
   setDelay: (delay: ScreensaverDelay) => void;
   start: () => void;
   stop: () => void;
+  lockUntil: (until: number) => void;
+  unlock: () => void;
 }
 
 export const useScreensaverStore = create<ScreensaverState>()(
@@ -67,28 +82,43 @@ export const useScreensaverStore = create<ScreensaverState>()(
       delay: "auto",
       isActive: false,
       night: DEFAULT_NIGHT,
+      lockedUntil: null,
       setNight: (night) =>
         set((state) => ({ night: { ...state.night, ...night } })),
       setDelay: (delay) => set({ delay }),
       start: () => set({ isActive: true }),
-      stop: () => set({ isActive: false }),
+      stop: () =>
+        set((state) =>
+          state.lockedUntil !== null && state.lockedUntil > Date.now()
+            ? state
+            : { isActive: false },
+        ),
+      lockUntil: (until) => set({ lockedUntil: until, isActive: true }),
+      unlock: () => set({ lockedUntil: null, isActive: false }),
     }),
     {
       name: SCREENSAVER_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ delay: state.delay, night: state.night }),
+      partialize: (state) => ({
+        delay: state.delay,
+        night: state.night,
+        lockedUntil: state.lockedUntil,
+      }),
       // A value from a future or broken build falls back to the default.
       merge: (persisted, current) => {
         const stored = persisted as
-          | { delay?: unknown; night?: unknown }
+          | { delay?: unknown; night?: unknown; lockedUntil?: unknown }
           | undefined;
         const delay = stored?.delay;
+        const lockedUntil = readLockedUntil(stored?.lockedUntil);
         return {
           ...current,
           delay: SCREENSAVER_DELAYS.includes(delay as ScreensaverDelay)
             ? (delay as ScreensaverDelay)
             : current.delay,
           night: readNight(stored?.night),
+          lockedUntil,
+          isActive: lockedUntil !== null ? true : current.isActive,
         };
       },
     },

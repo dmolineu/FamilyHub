@@ -28,4 +28,34 @@ describe("screensaver store", () => {
     });
     expect(state.night).toEqual(DEFAULT_NIGHT);
   });
+
+  it("locks until a future time, ignores normal stop while locked, and persists across reload", async () => {
+    const future = Date.now() + 30 * 60_000;
+    useScreensaverStore.getState().lockUntil(future);
+    expect(useScreensaverStore.getState().isActive).toBe(true);
+    expect(useScreensaverStore.getState().lockedUntil).toBe(future);
+
+    // Normal dismiss must not exit a locked screensaver.
+    useScreensaverStore.getState().stop();
+    expect(useScreensaverStore.getState().isActive).toBe(true);
+
+    // Reloading while locked keeps the lock active.
+    const reloaded = await rehydrateWith({
+      delay: "auto",
+      lockedUntil: future,
+    });
+    expect(reloaded.lockedUntil).toBe(future);
+    expect(reloaded.isActive).toBe(true);
+
+    // An expired saved lock is dropped on reload.
+    const expired = await rehydrateWith({
+      delay: "auto",
+      lockedUntil: Date.now() - 1000,
+    });
+    expect(expired.lockedUntil).toBeNull();
+
+    useScreensaverStore.getState().unlock();
+    expect(useScreensaverStore.getState().lockedUntil).toBeNull();
+    expect(useScreensaverStore.getState().isActive).toBe(false);
+  });
 });

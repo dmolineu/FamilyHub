@@ -1,4 +1,4 @@
-import { Cake } from "lucide-react";
+import { Cake, Lock } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,
   useCallback,
@@ -15,6 +15,8 @@ import {
   usePhotoUrl,
   useWeather,
 } from "@/api";
+import { ParentPinPad } from "@/components/chores/parent-pin-pad";
+import { Button } from "@/components/ui/button";
 import {
   countdownLabel,
   todayInZone,
@@ -30,6 +32,10 @@ interface ScreensaverProps {
   onDismiss: () => void;
   /** Shuffle the photos (the default); tests turn it off for a fixed order. */
   shuffle?: boolean;
+  /** Epoch ms while the screen is locked in screensaver; null when unlocked. */
+  lockedUntil?: number | null;
+  /** Called once a parent enters their PIN to end a screen lock early. */
+  onUnlock?: () => void;
 }
 
 /** Auto-advance interval (user request: every 10 seconds). */
@@ -69,7 +75,12 @@ function shuffled<T>(items: T[]): T[] {
  * it. It covers the screen without closing anything beneath, and it swallows
  * its own taps and keys so a dialog underneath never sees them.
  */
-export function Screensaver({ onDismiss, shuffle = true }: ScreensaverProps) {
+export function Screensaver({
+  onDismiss,
+  shuffle = true,
+  lockedUntil = null,
+  onUnlock,
+}: ScreensaverProps) {
   const photos = usePhotos();
   const family = useFamilyData();
   const members = useFamilyMembers();
@@ -78,10 +89,15 @@ export function Screensaver({ onDismiss, shuffle = true }: ScreensaverProps) {
     family?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const [now, setNow] = useState(() => new Date());
+  const [showUnlock, setShowUnlock] = useState(false);
+  const isLocked = lockedUntil !== null && lockedUntil > now.getTime();
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
     return () => window.clearInterval(timer);
   }, []);
+  useEffect(() => {
+    if (!isLocked) setShowUnlock(false);
+  }, [isLocked]);
 
   // Pictures from the family's own photo folder join the uploads.
   const folderPhotos = useFolderPhotoSample();
@@ -127,17 +143,28 @@ export function Screensaver({ onDismiss, shuffle = true }: ScreensaverProps) {
   }, [index, count, step]);
 
   // Capture phase on window, ahead of any dialog's own Escape handling.
+  // When the unlock PIN pad is open, let digits/Backspace/Enter reach it.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (showUnlock) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          setShowUnlock(false);
+        }
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       if (event.key === "ArrowRight") step(1);
       else if (event.key === "ArrowLeft") step(-1);
-      else onDismiss();
+      else if (lockedUntil !== null && lockedUntil > Date.now()) {
+        setShowUnlock(true);
+      } else onDismiss();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onDismiss, step]);
+  }, [onDismiss, step, showUnlock, lockedUntil]);
 
   const pressStart = useRef<{ x: number; y: number } | null>(null);
   const ignoreClick = useRef(false);
@@ -168,8 +195,13 @@ export function Screensaver({ onDismiss, shuffle = true }: ScreensaverProps) {
   // Close on click, not pointer up: the click is then spent on this layer and
   // cannot fall through to whatever is under the finger once it disappears.
   const onClick = () => {
+    if (showUnlock) return;
     if (ignoreClick.current) {
       ignoreClick.current = false;
+      return;
+    }
+    if (lockedUntil !== null && lockedUntil > Date.now()) {
+      setShowUnlock(true);
       return;
     }
     onDismiss();
@@ -200,7 +232,10 @@ export function Screensaver({ onDismiss, shuffle = true }: ScreensaverProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Screensaver. Tap to close, swipe to change photo."
-      className="fixed inset-0 z-[200] cursor-none touch-none select-none overflow-hidden bg-black text-white"
+      className={cn(
+        "fixed inset-0 z-[200] touch-none select-none overflow-hidden bg-black text-white",
+        !showUnlock && "cursor-none",
+      )}
       // A modal dialog underneath sets pointer-events: none on the body.
       style={{ pointerEvents: "auto" }}
       onPointerDown={onPointerDown}
@@ -284,6 +319,23 @@ export function Screensaver({ onDismiss, shuffle = true }: ScreensaverProps) {
                   <span className="text-white/85">{current.description}</span>
                 </div>
               )}
+              {isLocked && lockedUntil !== null && (
+                <div
+                  className={cn(
+                    "mt-[2vmin] inline-flex items-center gap-[1.2vmin] rounded-full bg-black/50 px-[2.5vmin] py-[0.8vmin] text-[2.8vmin] font-medium text-white/90",
+                    corner.right && "justify-end",
+                  )}
+                >
+                  <Lock className="h-[3vmin] w-[3vmin]" aria-hidden="true" />
+                  <span>
+                    Locked until{" "}
+                    {formatTimeInZone(
+                      new Date(lockedUntil).toISOString(),
+                      timeZone,
+                    )}
+                  </span>
+                </div>
+              )}
             </div>
 
             {birthdays.length > 0 && (
@@ -314,6 +366,52 @@ export function Screensaver({ onDismiss, shuffle = true }: ScreensaverProps) {
                 </ul>
               </section>
             )}
+          </div>
+        </div>
+      )}
+
+      {showUnlock && isLocked && lockedUntil !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Unlock screen"
+          className="fixed inset-0 z-[210] flex items-center justify-center bg-black/75 p-4 text-foreground backdrop-blur-sm"
+          onPointerDown={(event) => event.stopPropagation()}
+          onPointerUp={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (event.target === event.currentTarget) setShowUnlock(false);
+          }}
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-xl">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Lock className="h-5 w-5 text-primary" aria-hidden="true" />
+                <h2 className="text-lg font-semibold">Screen is locked</h2>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-11"
+                onClick={() => setShowUnlock(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Locked until{" "}
+              {formatTimeInZone(new Date(lockedUntil).toISOString(), timeZone)}.
+              Enter a parent PIN to unlock early.
+            </p>
+            <ParentPinPad
+              prompt="Who is unlocking?"
+              submitLabel="Unlock screen"
+              onSubmit={async () => {
+                setShowUnlock(false);
+                onUnlock?.();
+              }}
+            />
           </div>
         </div>
       )}

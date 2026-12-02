@@ -62,4 +62,15 @@ describe("NavigationTabs", () => {
     await user.click(screen.getByRole("button", { name: /games/i }));
     expect(useAppStore.getState().activeModule).toBe("games");
   });
+
+  it("offers a Lock button at the bottom of the rail that opens the lock sheet", async () => {
+    const { user } = renderWithUser(<NavigationTabs />);
+    const lockBtn = screen.getByRole("button", { name: /^lock$/i });
+    expect(lockBtn).toHaveClass("mt-auto");
+
+    await user.click(lockBtn);
+    expect(
+      await screen.findByRole("heading", { name: /lock screen/i }),
+    ).toBeInTheDocument();
+  });
 });
