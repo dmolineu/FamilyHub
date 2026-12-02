@@ -36,7 +36,7 @@ export function BubblePopGame({
 
   if (state === null) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 p-4">
+      <div className="flex h-full min-h-0 flex-col items-center justify-center gap-4 p-4 text-center">
         <p className="text-xl font-semibold text-foreground">
           Pop as many bubbles as you can in 30 seconds!
         </p>
@@ -56,12 +56,12 @@ export function BubblePopGame({
   );
 
   return (
-    <div className="flex h-full flex-col gap-2 p-4">
-      <div className="flex justify-between text-lg font-semibold text-foreground">
+    <div className="flex h-full min-h-0 flex-col gap-2 p-3 sm:p-4">
+      <div className="flex shrink-0 justify-between text-lg font-semibold text-foreground">
         <span>Score: {state.score}</span>
         <span>{secondsLeft}s</span>
       </div>
-      <div className="relative min-h-[60vh] flex-1 touch-none overflow-hidden rounded-2xl bg-sky-100 dark:bg-sky-950">
+      <div className="relative min-h-0 flex-1 touch-none overflow-hidden rounded-2xl bg-sky-100 dark:bg-sky-950">
         {!done &&
           state.bubbles.map((bubble) => (
             <button

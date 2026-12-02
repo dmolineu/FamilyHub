@@ -92,4 +92,163 @@ test.describe("Games", () => {
       "Mom",
     );
   });
+
+  test("every game fits on the screen without scrolling", async ({
+    page,
+    request,
+    isMobile,
+  }) => {
+    const registration = await registerFamily(request, {
+      familyName: "Fit Family",
+      members: [
+        { name: "Mom", color: "coral" },
+        { name: "Maya", color: "teal" },
+      ],
+    });
+    await seedBrowserAuth(page, {
+      ...registration,
+      family: await getFamily(request, registration.token),
+    });
+
+    if (!isMobile) {
+      await page.setViewportSize({ width: 2560, height: 1440 });
+      await page.goto("/?display=wall");
+    } else {
+      await page.reload();
+    }
+    await waitForHydration(page);
+    await openGames(page, isMobile);
+
+    await press(
+      page
+        .getByRole("group", { name: "Who is playing?" })
+        .getByRole("button", { name: /^Mom/ }),
+      isMobile,
+    );
+    await press(
+      page.getByRole("button", { name: "No time limit, free" }),
+      isMobile,
+    );
+
+    const checkFitsViewport = async (locator: Locator, label: string) => {
+      const viewport = page.viewportSize();
+      expect(viewport, label).not.toBeNull();
+      const box = await locator.boundingBox();
+      expect(box, `${label} bounding box`).not.toBeNull();
+      if (!box || !viewport) return;
+      expect(box.x, `${label} left`).toBeGreaterThanOrEqual(0);
+      expect(box.y, `${label} top`).toBeGreaterThanOrEqual(0);
+      expect(
+        box.x + box.width,
+        `${label} right <= ${viewport.width}`,
+      ).toBeLessThanOrEqual(viewport.width + 1);
+      expect(
+        box.y + box.height,
+        `${label} bottom <= ${viewport.height}`,
+      ).toBeLessThanOrEqual(viewport.height + 1);
+    };
+
+    const games: Array<{
+      name: string;
+      enter?: string;
+      target: (player: Locator) => Locator;
+    }> = [
+      {
+        name: "Memory Match",
+        target: (player) => player.getByRole("button", { name: /^Card 16,/ }),
+      },
+      {
+        name: "Slide & Merge",
+        target: (player) => player.getByRole("button", { name: "Slide down" }),
+      },
+      {
+        name: "Four in a Row",
+        enter: "Play the hub",
+        target: (player) => player.getByRole("img").last(),
+      },
+      {
+        name: "Bubble Pop",
+        enter: "Start",
+        target: (player) => player.getByText(/^Score:/),
+      },
+      {
+        name: "Mole Bop",
+        enter: "Start",
+        target: (player) => player.getByRole("button", { name: /^Hole 9/ }),
+      },
+      {
+        name: "Fruit Chop",
+        enter: "Start",
+        target: (player) => player.getByLabel("Fruit Chop play area"),
+      },
+      {
+        name: "Brick Breaker",
+        enter: "Start",
+        target: (player) => player.getByLabel("Brick Breaker play area"),
+      },
+      {
+        name: "Air Hockey",
+        enter: "Play the hub",
+        target: (player) => player.getByLabel("Air Hockey table"),
+      },
+    ];
+
+    const runAllGames = async () => {
+      for (const game of games) {
+        await press(
+          page.getByRole("button", { name: new RegExp(game.name) }),
+          isMobile,
+        );
+        const player = page.getByRole("dialog", {
+          name: `Mom is playing ${game.name}`,
+        });
+        await expect(player).toBeVisible();
+        if (game.enter) {
+          await press(
+            player.getByRole("button", { name: game.enter }),
+            isMobile,
+          );
+        }
+        await expect(game.target(player)).toBeVisible();
+
+        const main = player.getByRole("main");
+        const metrics = await main.evaluate((el) => ({
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight,
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+        }));
+        expect(
+          metrics.scrollHeight,
+          `${game.name} vertical overflow`,
+        ).toBeLessThanOrEqual(metrics.clientHeight);
+        expect(
+          metrics.scrollWidth,
+          `${game.name} horizontal overflow`,
+        ).toBeLessThanOrEqual(metrics.clientWidth);
+
+        await checkFitsViewport(game.target(player), game.name);
+        await press(
+          player.getByRole("button", { name: "Change game" }),
+          isMobile,
+        );
+      }
+    };
+
+    await runAllGames();
+
+    if (!isMobile) {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await page.goto("/?display=standard");
+      await waitForHydration(page);
+      await openGames(page, isMobile);
+      await press(
+        page
+          .getByRole("group", { name: "Who is playing?" })
+          .getByRole("button", { name: /^Mom/ }),
+        isMobile,
+      );
+      await runAllGames();
+    }
+  });
 });

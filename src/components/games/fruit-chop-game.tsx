@@ -112,8 +112,8 @@ export function FruitChopGame({
       : null;
 
   return (
-    <div className="flex h-full flex-col gap-2 p-4">
-      <div className="flex justify-between text-xl font-semibold text-foreground lg:text-3xl">
+    <div className="flex h-full min-h-0 flex-col gap-2 p-3 sm:p-4">
+      <div className="flex shrink-0 justify-between text-xl font-semibold text-foreground lg:text-3xl">
         <span>Score: {state?.score ?? 0}</span>
         {combo && (
           <span className="text-amber-600 dark:text-amber-400">
@@ -122,7 +122,7 @@ export function FruitChopGame({
         )}
         <span>{secondsLeft}s</span>
       </div>
-      <div className="relative min-h-[50vh] flex-1 overflow-hidden rounded-2xl bg-[radial-gradient(circle_at_50%_40%,#7a4a2a,#4a2a16)]">
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-[radial-gradient(circle_at_50%_40%,#7a4a2a,#4a2a16)]">
         <canvas
           ref={canvasRef}
           aria-label="Fruit Chop play area"

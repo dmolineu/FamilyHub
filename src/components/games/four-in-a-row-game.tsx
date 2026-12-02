@@ -46,7 +46,7 @@ export function FourInARowGame({
 
   if (mode === null) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 p-4">
+      <div className="flex h-full min-h-0 flex-col items-center justify-center gap-4 p-4">
         <p className="text-xl font-semibold text-foreground">Four in a Row</p>
         <Button
           className="min-h-14 w-56 text-lg"
@@ -92,57 +92,65 @@ export function FourInARowGame({
   };
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-2xl flex-col items-center gap-3 p-4">
-      <p role="status" className="text-xl font-semibold text-foreground">
-        {status}
-      </p>
-      <div className="grid w-full grid-cols-7 gap-1">
-        {Array.from({ length: COLS }, (_, c) => (
-          <button
-            key={c}
-            type="button"
-            aria-label={`Drop in column ${c + 1}`}
-            disabled={Boolean(won) || draw || hubThinking || grid[0][c] !== 0}
-            onClick={() => play(c)}
-            className="flex min-h-12 items-center justify-center rounded-lg bg-muted text-2xl font-bold disabled:opacity-40"
-          >
-            ↓
-          </button>
-        ))}
-      </div>
-      <div className="grid w-full grid-cols-7 gap-1 rounded-2xl bg-blue-700 p-2">
-        {grid.flatMap((row, r) =>
-          row.map((cell, c) => (
-            <span
-              key={`${r}-${c}`}
-              role="img"
-              aria-label={cell === 0 ? "Empty" : `${NAMES[cell]} disc`}
-              className={cn(
-                "aspect-square rounded-full",
-                cell === 0
-                  ? "bg-background"
-                  : cell === 1
-                    ? "bg-red-500"
-                    : "bg-yellow-400",
-              )}
-            />
-          )),
+    <div className="mx-auto flex h-full min-h-0 w-full flex-col items-center gap-2 p-3 sm:gap-3 sm:p-4">
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-3">
+        <p role="status" className="text-xl font-semibold text-foreground">
+          {status}
+        </p>
+        {(won || draw) && (
+          <div className="flex gap-2">
+            <Button className="min-h-11" onClick={restart}>
+              Play again
+            </Button>
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setMode(null)}
+            >
+              Change players
+            </Button>
+          </div>
         )}
       </div>
-      {(won || draw) && (
-        <div className="flex gap-2">
-          <Button className="min-h-11" onClick={restart}>
-            Play again
-          </Button>
-          <Button
-            variant="outline"
-            className="min-h-11"
-            onClick={() => setMode(null)}
-          >
-            Change players
-          </Button>
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
+        <div className="flex w-[min(100cqw,42rem,calc((100cqh-3.5rem)*7/6))] flex-col gap-1.5">
+          <div className="grid w-full shrink-0 grid-cols-7 gap-1">
+            {Array.from({ length: COLS }, (_, c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={`Drop in column ${c + 1}`}
+                disabled={
+                  Boolean(won) || draw || hubThinking || grid[0][c] !== 0
+                }
+                onClick={() => play(c)}
+                className="flex h-12 items-center justify-center rounded-lg bg-muted text-2xl font-bold disabled:opacity-40"
+              >
+                ↓
+              </button>
+            ))}
+          </div>
+          <div className="grid aspect-[7/6] w-full grid-cols-7 grid-rows-6 gap-1 rounded-2xl bg-blue-700 p-2">
+            {grid.flatMap((row, r) =>
+              row.map((cell, c) => (
+                <span
+                  key={`${r}-${c}`}
+                  role="img"
+                  aria-label={cell === 0 ? "Empty" : `${NAMES[cell]} disc`}
+                  className={cn(
+                    "h-full w-full min-h-0 min-w-0 rounded-full",
+                    cell === 0
+                      ? "bg-background"
+                      : cell === 1
+                        ? "bg-red-500"
+                        : "bg-yellow-400",
+                  )}
+                />
+              )),
+            )}
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }

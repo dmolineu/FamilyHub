@@ -188,8 +188,8 @@ export function AirHockeyGame(_props: HubGameProps) {
       : `${names[state.winner]} wins!`);
 
   return (
-    <div className="flex h-full flex-col gap-2 p-4">
-      <div className="flex items-center justify-between text-xl font-semibold text-foreground lg:text-3xl">
+    <div className="flex h-full min-h-0 flex-col gap-2 p-3 sm:p-4">
+      <div className="flex shrink-0 items-center justify-between text-xl font-semibold text-foreground lg:text-3xl">
         <span className="text-red-600 dark:text-red-400">Red</span>
         <span className="text-2xl tabular-nums lg:text-4xl">
           {state
@@ -198,7 +198,7 @@ export function AirHockeyGame(_props: HubGameProps) {
         </span>
         <span className="text-blue-600 dark:text-blue-400">Blue</span>
       </div>
-      <div className="relative min-h-[50vh] flex-1 overflow-hidden rounded-2xl bg-slate-300 dark:bg-slate-800">
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-slate-300 dark:bg-slate-800">
         <canvas
           ref={canvasRef}
           aria-label="Air Hockey table"

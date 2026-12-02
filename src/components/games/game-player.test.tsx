@@ -163,4 +163,11 @@ describe("GamePlayer sound", () => {
       screen.queryByRole("button", { name: "Mute sound" }),
     ).not.toBeInTheDocument();
   });
+
+  it("never scrolls the game area, so every game fits the screen", async () => {
+    renderPlayer(game());
+    await screen.findByRole("button", { name: "Finish round" });
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("main")).toHaveClass("overflow-hidden");
+  });
 });

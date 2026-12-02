@@ -109,7 +109,7 @@ export function GamePlayer({
       className="fixed inset-0 z-[180] bg-white dark:bg-black"
     >
       <div className="flex h-full flex-col bg-background">
-        <header className="flex flex-wrap items-center gap-4 border-b border-border px-6 pt-8 pb-4">
+        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2 sm:gap-4 sm:px-6 sm:pt-5 sm:pb-3">
           <h2 className="min-w-0 flex-1 truncate text-3xl font-bold text-foreground">
             {game.emoji} {title}
           </h2>
@@ -176,19 +176,19 @@ export function GamePlayer({
           )}
         </header>
         {left > 0 && left <= WARN_MS && (
-          <p className="bg-amber-100 px-3 py-2 text-center text-lg font-medium text-amber-900">
+          <p className="shrink-0 bg-amber-100 px-3 py-2 text-center text-lg font-medium text-amber-900">
             Two minutes left. The time you stop early isn't given back.
           </p>
         )}
         {cheer && (
           <p
             role="status"
-            className="bg-primary px-3 py-2 text-center text-2xl font-bold text-primary-foreground"
+            className="shrink-0 bg-primary px-3 py-2 text-center text-2xl font-bold text-primary-foreground"
           >
             {cheer}
           </p>
         )}
-        <main className="min-h-0 flex-1 overflow-auto">
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {timesUp ? (
             <div
               role="status"

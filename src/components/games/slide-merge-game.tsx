@@ -79,46 +79,65 @@ export function SlideMergeGame({
   };
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-lg flex-col items-center gap-4 p-4">
-      <p className="text-lg font-semibold text-foreground">Score: {score}</p>
-      {/* biome-ignore lint/a11y/useSemanticElements: a swipe surface, not a form group */}
-      <div
-        role="group"
-        aria-label="Slide & Merge board"
-        className="grid w-full touch-none grid-cols-4 gap-2 rounded-2xl bg-muted p-2"
-        onPointerDown={(e) => {
-          start.current = { x: e.clientX, y: e.clientY };
-        }}
-        onPointerUp={(e) => {
-          const from = start.current;
-          start.current = null;
-          if (!from) return;
-          const dx = e.clientX - from.x;
-          const dy = e.clientY - from.y;
-          if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return;
-          if (Math.abs(dx) > Math.abs(dy)) go(dx > 0 ? "right" : "left");
-          else go(dy > 0 ? "down" : "up");
-        }}
-      >
-        {board.flatMap((row, r) =>
-          row.map((value, c) => (
+    <div className="mx-auto flex h-full min-h-0 w-full flex-col items-center gap-2 p-3 sm:gap-3 sm:p-4">
+      <p className="shrink-0 text-lg font-semibold text-foreground">
+        Score: {score}
+      </p>
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
+        <div className="relative aspect-square h-[min(100cqw,100cqh,32rem)] w-[min(100cqw,100cqh,32rem)]">
+          {/* biome-ignore lint/a11y/useSemanticElements: a swipe surface, not a form group */}
+          <div
+            role="group"
+            aria-label="Slide & Merge board"
+            className="grid h-full w-full touch-none grid-cols-4 grid-rows-4 gap-2 rounded-2xl bg-muted p-2"
+            onPointerDown={(e) => {
+              start.current = { x: e.clientX, y: e.clientY };
+            }}
+            onPointerUp={(e) => {
+              const from = start.current;
+              start.current = null;
+              if (!from) return;
+              const dx = e.clientX - from.x;
+              const dy = e.clientY - from.y;
+              if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return;
+              if (Math.abs(dx) > Math.abs(dy)) go(dx > 0 ? "right" : "left");
+              else go(dy > 0 ? "down" : "up");
+            }}
+          >
+            {board.flatMap((row, r) =>
+              row.map((value, c) => (
+                <div
+                  key={`${r}-${c}`}
+                  data-testid="slide-tile"
+                  className={cn(
+                    "flex h-full w-full min-h-0 min-w-0 items-center justify-center rounded-xl text-[clamp(1rem,7cqmin,1.875rem)] font-bold",
+                    value === 0
+                      ? "bg-background/60"
+                      : (TILE_COLOURS[value] ??
+                          "bg-primary text-primary-foreground"),
+                  )}
+                >
+                  {value === 0 ? "" : value}
+                </div>
+              )),
+            )}
+          </div>
+          {over && (
             <div
-              key={`${r}-${c}`}
-              data-testid="slide-tile"
-              className={cn(
-                "flex aspect-square items-center justify-center rounded-xl text-3xl font-bold",
-                value === 0
-                  ? "bg-background/60"
-                  : (TILE_COLOURS[value] ??
-                      "bg-primary text-primary-foreground"),
-              )}
+              role="status"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-2xl bg-background/85 p-4 text-center"
             >
-              {value === 0 ? "" : value}
+              <p className="text-xl font-bold text-foreground">
+                No moves left. Score {score}.
+              </p>
+              <Button className="min-h-11" onClick={restart}>
+                New game
+              </Button>
             </div>
-          )),
-        )}
+          )}
+        </div>
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid shrink-0 grid-cols-3 gap-1.5 sm:gap-2">
         <span />
         <Button
           variant="outline"
@@ -154,16 +173,6 @@ export function SlideMergeGame({
           <ArrowRight />
         </Button>
       </div>
-      {over && (
-        <div role="status" className="flex flex-col items-center gap-2">
-          <p className="text-xl font-bold text-foreground">
-            No moves left. Score {score}.
-          </p>
-          <Button className="min-h-11" onClick={restart}>
-            New game
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

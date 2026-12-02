@@ -105,13 +105,13 @@ export function BrickBreakerGame({
   };
 
   return (
-    <div className="flex h-full flex-col gap-2 p-4">
-      <div className="flex justify-between text-xl font-semibold text-foreground lg:text-3xl">
+    <div className="flex h-full min-h-0 flex-col gap-2 p-3 sm:p-4">
+      <div className="flex shrink-0 justify-between text-xl font-semibold text-foreground lg:text-3xl">
         <span>Score: {state?.score ?? 0}</span>
         <span>Wall {state?.level ?? 1}</span>
         <span>Balls: {state?.lives ?? 3}</span>
       </div>
-      <div className="relative min-h-[50vh] flex-1 overflow-hidden rounded-2xl bg-[linear-gradient(#0f172a,#1e293b)]">
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-[linear-gradient(#0f172a,#1e293b)]">
         <canvas
           ref={canvasRef}
           aria-label="Brick Breaker play area"

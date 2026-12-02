@@ -69,76 +69,78 @@ export function MoleBopGame({
     : MOLE_ROUND_MS / 1000;
 
   return (
-    <div className="flex h-full flex-col items-center gap-2 p-4">
-      <div className="flex w-full max-w-[min(100%,calc(100dvh-14rem))] justify-between text-xl font-semibold text-foreground lg:text-3xl">
+    <div className="flex h-full min-h-0 w-full flex-col items-center gap-2 p-3 sm:p-4">
+      <div className="flex w-full max-w-3xl shrink-0 justify-between text-xl font-semibold text-foreground lg:text-3xl">
         <span>Score: {state?.score ?? 0}</span>
         <span>{secondsLeft}s</span>
       </div>
-      <div className="relative w-full max-w-[min(100%,calc(100dvh-14rem))]">
-        <div className="grid touch-none grid-cols-3 gap-3 rounded-3xl bg-emerald-300 p-3 dark:bg-emerald-900">
-          {Array.from({ length: HOLES }, (_, hole) => {
-            const mole = running
-              ? state.moles.find((m) => m.hole === hole)
-              : undefined;
-            const shown = running
-              ? state.hits.filter((h) => h.hole === hole)
-              : [];
-            return (
-              <button
-                key={hole}
-                type="button"
-                aria-label={`Hole ${hole + 1}${mole ? `, ${mole.golden ? "golden " : ""}mole` : ""}`}
-                onPointerDown={() => hit(hole)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    hit(hole);
-                  }
-                }}
-                className="relative aspect-square select-none overflow-hidden rounded-2xl focus-visible:outline-4"
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
+        <div className="relative aspect-square h-[min(100cqw,100cqh)] w-[min(100cqw,100cqh)]">
+          <div className="grid h-full w-full touch-none grid-cols-3 grid-rows-3 gap-2 rounded-3xl bg-emerald-300 p-2 sm:gap-3 sm:p-3 dark:bg-emerald-900">
+            {Array.from({ length: HOLES }, (_, hole) => {
+              const mole = running
+                ? state.moles.find((m) => m.hole === hole)
+                : undefined;
+              const shown = running
+                ? state.hits.filter((h) => h.hole === hole)
+                : [];
+              return (
+                <button
+                  key={hole}
+                  type="button"
+                  aria-label={`Hole ${hole + 1}${mole ? `, ${mole.golden ? "golden " : ""}mole` : ""}`}
+                  onPointerDown={() => hit(hole)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      hit(hole);
+                    }
+                  }}
+                  className="relative h-full w-full min-h-0 min-w-0 select-none overflow-hidden rounded-2xl focus-visible:outline-4"
+                >
+                  <HoleArt mole={mole} reduceMotion={reduceMotion} />
+                  {shown.map((h) => (
+                    <HitPop
+                      key={h.id}
+                      hit={h}
+                      elapsedMs={state?.elapsedMs ?? 0}
+                    />
+                  ))}
+                </button>
+              );
+            })}
+          </div>
+          {state === null && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-3xl bg-background/80 p-4 text-center">
+              <p className="text-xl font-semibold text-foreground">
+                Bop as many moles as you can in 30 seconds! Golden ones are
+                worth 3.
+              </p>
+              <Button
+                className="min-h-14 w-48 text-lg"
+                onClick={() => change(() => newMoleState())}
               >
-                <HoleArt mole={mole} reduceMotion={reduceMotion} />
-                {shown.map((h) => (
-                  <HitPop
-                    key={h.id}
-                    hit={h}
-                    elapsedMs={state?.elapsedMs ?? 0}
-                  />
-                ))}
-              </button>
-            );
-          })}
+                Start
+              </Button>
+            </div>
+          )}
+          {done && (
+            <div
+              role="status"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-3xl bg-background/85"
+            >
+              <p className="text-3xl font-bold text-foreground">
+                Time's up! Score {state.score}
+              </p>
+              <Button
+                className="min-h-11"
+                onClick={() => change(() => newMoleState())}
+              >
+                Again
+              </Button>
+            </div>
+          )}
         </div>
-        {state === null && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-3xl bg-background/80 p-4 text-center">
-            <p className="text-xl font-semibold text-foreground">
-              Bop as many moles as you can in 30 seconds! Golden ones are worth
-              3.
-            </p>
-            <Button
-              className="min-h-14 w-48 text-lg"
-              onClick={() => change(() => newMoleState())}
-            >
-              Start
-            </Button>
-          </div>
-        )}
-        {done && (
-          <div
-            role="status"
-            className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-3xl bg-background/85"
-          >
-            <p className="text-3xl font-bold text-foreground">
-              Time's up! Score {state.score}
-            </p>
-            <Button
-              className="min-h-11"
-              onClick={() => change(() => newMoleState())}
-            >
-              Again
-            </Button>
-          </div>
-        )}
       </div>
     </div>
   );
