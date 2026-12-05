@@ -43,6 +43,7 @@ const ICON_CHOICES = [
   "🐶",
   "📚",
   "🌱",
+  "☕",
   "⭐",
 ] as const;
 
