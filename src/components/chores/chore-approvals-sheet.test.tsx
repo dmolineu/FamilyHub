@@ -396,4 +396,63 @@ describe("ChoreApprovalsSheet", () => {
       ]);
     });
   });
+
+  describe("point requests", () => {
+    it("lets a parent selectively approve a kid's point request", async () => {
+      const pointDecisions: Array<Record<string, unknown>> = [];
+      server.use(
+        http.get(`${API_BASE}/chores/point-requests`, () =>
+          HttpResponse.json({
+            data: [
+              {
+                id: "pr1",
+                memberId: "maya",
+                memberName: "Maya",
+                points: 5,
+                reason: "Unloaded dishwasher",
+                requestedAt: "2026-10-26T18:00:00Z",
+              },
+            ],
+            message: "",
+          }),
+        ),
+        http.post(
+          `${API_BASE}/chores/point-requests/decide`,
+          async ({ request }) => {
+            const body = (await request.json()) as Record<string, unknown>;
+            pointDecisions.push(body);
+            return HttpResponse.json({
+              data: {
+                approved: Array.isArray(body.approve) ? body.approve.length : 0,
+                declined: Array.isArray(body.decline) ? body.decline.length : 0,
+              },
+              message: "",
+            });
+          },
+        ),
+      );
+
+      const { user } = renderWithUser(
+        <ChoreApprovalsSheet isOpen onClose={() => {}} />,
+      );
+      await unlock(user);
+
+      const list = await screen.findByRole("list", { name: "Point requests" });
+      expect(list).toHaveTextContent("Unloaded dishwasher");
+      expect(list).toHaveTextContent("5 points");
+
+      await user.click(
+        within(list).getByRole("button", {
+          name: "Approve Unloaded dishwasher for Maya",
+        }),
+      );
+
+      expect(pointDecisions).toEqual([
+        { approverMemberId: "mom", pin: "2468", approve: ["pr1"] },
+      ]);
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "Approved 5 points for Maya.",
+      );
+    });
+  });
 });

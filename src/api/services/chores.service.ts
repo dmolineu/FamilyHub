@@ -13,6 +13,10 @@ import type {
   ParentPinRequest,
   PendingApprovalCount,
   PendingChoreApproval,
+  PointRequest,
+  PointRequestCreateRequest,
+  PointRequestDecisionRequest,
+  PointRequestDecisionResult,
   PointsAdjustmentRequest,
   UpdateChoreTemplateRequest,
   UpdateCurrentPeriodCompletionRequest,
@@ -111,6 +115,40 @@ export const choreService = {
   ): Promise<ApiResponse<ChoreActivityEntry[]>> {
     return httpClient.post<ApiResponse<ChoreActivityEntry[]>>(
       "/chores/activity",
+      request,
+    );
+  },
+
+  /** Waiting ad-hoc point requests; needs no PIN so kids can see their own asks. */
+  async listPointRequests(): Promise<ApiResponse<PointRequest[]>> {
+    return httpClient.get<ApiResponse<PointRequest[]>>(
+      "/chores/point-requests",
+    );
+  },
+
+  /** A member submits an ad-hoc point request for parent approval. */
+  async submitPointRequest(
+    request: PointRequestCreateRequest,
+  ): Promise<ApiResponse<PointRequest>> {
+    return httpClient.post<ApiResponse<PointRequest>>(
+      "/chores/point-requests",
+      request,
+    );
+  },
+
+  /** The member who submitted a point request takes it back. */
+  async cancelPointRequest(id: string, memberId: string): Promise<void> {
+    await httpClient.post<void>(`/chores/point-requests/${id}/cancel`, {
+      memberId,
+    });
+  },
+
+  /** A parent approves and/or declines waiting point requests with their PIN. */
+  async decidePointRequests(
+    request: PointRequestDecisionRequest,
+  ): Promise<ApiResponse<PointRequestDecisionResult>> {
+    return httpClient.post<ApiResponse<PointRequestDecisionResult>>(
+      "/chores/point-requests/decide",
       request,
     );
   },

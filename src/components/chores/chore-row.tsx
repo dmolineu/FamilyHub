@@ -188,8 +188,9 @@ export function ChoreRow({
                   </span>
                 )}
                 {hasPoints && (
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-foreground">
-                    {chore.points} pts
+                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-foreground">
+                    <span aria-hidden="true">⭐</span>
+                    <span>{chore.points} pts</span>
                   </span>
                 )}
               </span>

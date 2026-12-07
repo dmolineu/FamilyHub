@@ -3147,6 +3147,51 @@ export const handlers = [
     return HttpResponse.json(createApiResponse([]));
   }),
 
+  // GET /chores/point-requests - no waiting point requests unless a test seeds them
+  http.get(`${API_BASE}/chores/point-requests`, () => {
+    return HttpResponse.json(createApiResponse([]));
+  }),
+
+  // POST /chores/point-requests - submits a pending point request
+  http.post(`${API_BASE}/chores/point-requests`, async ({ request }) => {
+    const body = (await request.json()) as {
+      memberId: string;
+      points: number;
+      reason: string;
+    };
+    const member = mockFamily?.members.find((m) => m.id === body.memberId);
+    return HttpResponse.json(
+      createApiResponse({
+        id: `pr-${Date.now()}`,
+        memberId: body.memberId,
+        memberName: member?.name ?? "Someone",
+        points: body.points,
+        reason: body.reason,
+        requestedAt: new Date().toISOString(),
+      }),
+      { status: 201 },
+    );
+  }),
+
+  // POST /chores/point-requests/:id/cancel - cancels a waiting point request
+  http.post(`${API_BASE}/chores/point-requests/:id/cancel`, () => {
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // POST /chores/point-requests/decide - echoes how many were decided
+  http.post(`${API_BASE}/chores/point-requests/decide`, async ({ request }) => {
+    const body = (await request.json()) as {
+      approve?: string[];
+      decline?: string[];
+    };
+    return HttpResponse.json(
+      createApiResponse({
+        approved: body.approve?.length ?? 0,
+        declined: body.decline?.length ?? 0,
+      }),
+    );
+  }),
+
   // ============================================================================
   // Family API Handlers
   // ============================================================================

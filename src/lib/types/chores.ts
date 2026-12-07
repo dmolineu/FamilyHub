@@ -201,7 +201,13 @@ export type ChoreActivityKind =
   /** A parent gave (positive) or took away (negative) points by hand. */
   | "ADJUSTED"
   /** Play time bought in the games; carries the points spent. */
-  | "GAMES";
+  | "GAMES"
+  /** A kid submitted an ad-hoc request for points; no points change yet. */
+  | "POINTS_REQUESTED"
+  /** A parent approved a kid's point request; carries the points awarded. */
+  | "POINTS_APPROVED"
+  /** A parent declined a kid's point request; no points change. */
+  | "POINTS_DECLINED";
 
 /** One line of the chore log. */
 export interface ChoreActivityEntry {
@@ -247,4 +253,37 @@ export interface PendingApprovalCount {
   count: number;
   /** Asks for rewards waiting too; absent from servers before the rewards shop. */
   rewardRequests?: number;
+  /** Kid-submitted ad-hoc point requests waiting for a parent. */
+  pointRequests?: number;
+}
+
+/** One waiting ad-hoc point request submitted by a member. */
+export interface PointRequest {
+  id: string;
+  memberId: string;
+  memberName: string;
+  points: number;
+  reason: string;
+  requestedAt: string;
+}
+
+/** A member asking for points for a task outside recurring chores. */
+export interface PointRequestCreateRequest {
+  memberId: string;
+  points: number;
+  reason: string;
+}
+
+/** A parent approving and/or declining waiting point requests with their PIN. */
+export interface PointRequestDecisionRequest {
+  approverMemberId: string;
+  pin: string;
+  approve?: string[];
+  decline?: string[];
+  reason?: string;
+}
+
+export interface PointRequestDecisionResult {
+  approved: number;
+  declined: number;
 }

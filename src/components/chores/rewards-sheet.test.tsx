@@ -100,6 +100,9 @@ describe("RewardsSheet", () => {
     await user.click(
       await screen.findByRole("button", { name: "Ask for Screen time" }),
     );
+    await user.click(
+      await screen.findByRole("button", { name: "Confirm Screen time" }),
+    );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Asked for Screen time. A parent will decide.",
@@ -128,7 +131,7 @@ describe("RewardsSheet", () => {
   it("parents add, change and remove rewards after their PIN", async () => {
     const { user } = open();
     await user.click(
-      await screen.findByRole("button", { name: "Manage rewards" }),
+      await screen.findByRole("button", { name: "Manage rewards & points" }),
     );
     await user.click(screen.getByRole("button", { name: "Mom" }));
     await tapPin(user, "2468");
@@ -160,7 +163,7 @@ describe("RewardsSheet", () => {
   it("a wrong PIN keeps the rewards locked and says why", async () => {
     const { user } = open();
     await user.click(
-      await screen.findByRole("button", { name: "Manage rewards" }),
+      await screen.findByRole("button", { name: "Manage rewards & points" }),
     );
     await user.click(screen.getByRole("button", { name: "Mom" }));
     await tapPin(user, "1111");
@@ -229,7 +232,7 @@ describe("RewardsSheet", () => {
     );
     const { user } = open();
     await user.click(
-      await screen.findByRole("button", { name: "Manage rewards" }),
+      await screen.findByRole("button", { name: "Manage rewards & points" }),
     );
     await user.click(screen.getByRole("button", { name: "Mom" }));
     await tapPin(user, "2468");
@@ -270,11 +273,12 @@ describe("RewardsSheet", () => {
     );
     const { user } = open();
     await user.click(
-      await screen.findByRole("button", { name: "Manage rewards" }),
+      await screen.findByRole("button", { name: "Manage rewards & points" }),
     );
     await user.click(screen.getByRole("button", { name: "Mom" }));
     await tapPin(user, "2468");
     await screen.findByText("Changing rewards as Mom");
+    await user.click(screen.getByRole("tab", { name: "Points" }));
 
     const whose = screen.getByRole("group", { name: "Whose points" });
     await user.click(within(whose).getByRole("button", { name: "Maya" }));
@@ -297,5 +301,52 @@ describe("RewardsSheet", () => {
       reason: "From Skylight",
     });
     expect(adjusted[1]).toMatchObject({ memberId: "maya", points: -5 });
+  });
+
+  it("a kid submits an ad-hoc point request for parent approval", async () => {
+    const submitted: Array<Record<string, unknown>> = [];
+    server.use(
+      http.post(`${API_BASE}/chores/point-requests`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        submitted.push(body);
+        return HttpResponse.json(
+          {
+            data: {
+              id: "pr-1",
+              memberId: body.memberId,
+              memberName: "Maya",
+              points: body.points,
+              reason: body.reason,
+              requestedAt: "2026-12-06T20:00:00Z",
+            },
+            message: "",
+          },
+          { status: 201 },
+        );
+      }),
+    );
+
+    const { user } = open();
+    await user.click(await screen.findByRole("button", { name: "Maya" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Ask for points" }),
+    );
+    await user.click(screen.getByRole("button", { name: "+5" }));
+    await user.type(
+      screen.getByLabelText("What did you do?"),
+      "Unloaded the dishwasher",
+    );
+    await user.click(screen.getByRole("button", { name: "Send request" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Asked for 5 points (Unloaded the dishwasher). A parent will decide.",
+    );
+    expect(submitted).toEqual([
+      {
+        memberId: "maya",
+        points: 5,
+        reason: "Unloaded the dishwasher",
+      },
+    ]);
   });
 });

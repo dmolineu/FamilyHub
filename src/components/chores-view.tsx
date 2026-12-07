@@ -15,6 +15,7 @@ import {
   useCreateChoreTemplate,
   useFamilyMemberMap,
   usePendingApprovalCount,
+  useRewardShop,
   useUncompleteChoreForCurrentPeriod,
   useUpdateChoreTemplate,
 } from "@/api";
@@ -65,25 +66,43 @@ function showStalePeriodRecovery(error: ApiException) {
 }
 
 /** Kids' points balances; nothing at all when the family has no kids yet. */
-function KidsPointsStrip() {
+function KidsPointsStrip({
+  onSelectKid,
+}: {
+  onSelectKid: (memberId: string) => void;
+}) {
   const points = useChorePoints();
+  const waiting = useRewardShop().data?.waiting ?? [];
   const kids = (points.data ?? []).filter((p) => p.role === "KID");
   if (kids.length === 0) return null;
   return (
     <section aria-label="Kids' points" className="flex flex-wrap gap-2">
-      {kids.map((kid) => (
-        <div
-          key={kid.memberId}
-          className="flex items-baseline gap-2 rounded-full border border-border bg-card px-3 py-1.5"
-        >
-          <span className="text-sm font-semibold text-foreground">
-            {kid.memberName}
-          </span>
-          <span className="text-sm text-muted-foreground">
-            {kid.points} point{kid.points === 1 ? "" : "s"}
-          </span>
-        </div>
-      ))}
+      {kids.map((kid) => {
+        const held = waiting
+          .filter((r) => r.memberId === kid.memberId)
+          .reduce((sum, r) => sum + r.points, 0);
+        const available = Math.max(0, kid.points - held);
+        return (
+          <button
+            key={kid.memberId}
+            type="button"
+            onClick={() => onSelectKid(kid.memberId)}
+            aria-label={`Open rewards for ${kid.memberName}`}
+            className="flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 transition-colors hover:bg-muted active:scale-[0.98]"
+          >
+            <span className="text-sm font-semibold text-foreground">
+              {kid.memberName}
+            </span>
+            <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+              <span aria-hidden="true">⭐</span>
+              <span>
+                {available} point{available === 1 ? "" : "s"}
+              </span>
+              {held > 0 && <span className="text-xs">({held} waiting)</span>}
+            </span>
+          </button>
+        );
+      })}
     </section>
   );
 }
@@ -102,6 +121,7 @@ export function ChoresView() {
   const [isApprovalsOpen, setApprovalsOpen] = useState(false);
   const [isLogOpen, setLogOpen] = useState(false);
   const [isRewardsOpen, setRewardsOpen] = useState(false);
+  const [rewardsMemberId, setRewardsMemberId] = useState<string | null>(null);
   const [pinUntick, setPinUntick] = useState<PinUntick | null>(null);
   const memberMap = useFamilyMemberMap();
   const pendingCount = usePendingApprovalCount().data ?? 0;
@@ -230,7 +250,12 @@ export function ChoresView() {
 
           {board && (
             <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-              <KidsPointsStrip />
+              <KidsPointsStrip
+                onSelectKid={(memberId) => {
+                  setRewardsMemberId(memberId);
+                  setRewardsOpen(true);
+                }}
+              />
               <div className="ml-auto flex flex-wrap gap-2">
                 {pendingCount > 0 && (
                   <Button
@@ -246,7 +271,10 @@ export function ChoresView() {
                   type="button"
                   variant="outline"
                   className="min-h-11"
-                  onClick={() => setRewardsOpen(true)}
+                  onClick={() => {
+                    setRewardsMemberId(null);
+                    setRewardsOpen(true);
+                  }}
                 >
                   <Gift className="h-4 w-4" aria-hidden="true" />
                   Rewards
@@ -330,7 +358,11 @@ export function ChoresView() {
       <ChoreLogSheet isOpen={isLogOpen} onClose={() => setLogOpen(false)} />
       <RewardsSheet
         isOpen={isRewardsOpen}
-        onClose={() => setRewardsOpen(false)}
+        initialMemberId={rewardsMemberId}
+        onClose={() => {
+          setRewardsOpen(false);
+          setRewardsMemberId(null);
+        }}
       />
       <MobileSheet
         isOpen={pinUntick !== null}

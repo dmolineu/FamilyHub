@@ -22,6 +22,10 @@ import type {
   ParentPinRequest,
   PendingApprovalCount,
   PendingChoreApproval,
+  PointRequest,
+  PointRequestCreateRequest,
+  PointRequestDecisionRequest,
+  PointRequestDecisionResult,
   PointsAdjustmentRequest,
   UpdateChoreTemplateRequest,
   UpdateCurrentPeriodCompletionRequest,
@@ -32,6 +36,7 @@ export const choreKeys = {
   board: () => [...choreKeys.all, "board"] as const,
   approvals: () => [...choreKeys.all, "approvals"] as const,
   points: () => [...choreKeys.all, "points"] as const,
+  pointRequests: () => [...choreKeys.all, "pointRequests"] as const,
 };
 
 type BoardScopeKey = "today" | "thisWeek" | "thisMonth";
@@ -428,7 +433,9 @@ export function usePendingApprovalCount() {
     queryKey: choreKeys.approvals(),
     queryFn: () => choreService.getApprovalCount(),
     select: (response: ApiResponse<PendingApprovalCount>) =>
-      response.data.count + (response.data.rewardRequests ?? 0),
+      response.data.count +
+      (response.data.rewardRequests ?? 0) +
+      (response.data.pointRequests ?? 0),
     staleTime: 30 * 1000,
     refetchInterval: 60 * 1000,
   });
@@ -507,5 +514,71 @@ export function useChoreActivity() {
     ChoreActivityRequest
   >({
     mutationFn: (request) => choreService.getActivity(request),
+  });
+}
+
+/** Waiting ad-hoc point requests; needs no PIN so kids can see what they asked for. */
+export function usePointRequests() {
+  return useQuery({
+    queryKey: choreKeys.pointRequests(),
+    queryFn: () => choreService.listPointRequests(),
+    select: (response: ApiResponse<PointRequest[]>) => response.data,
+    staleTime: 30 * 1000,
+  });
+}
+
+/** A member submits an ad-hoc point request for parent approval. */
+export function useSubmitPointRequest() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    ApiResponse<PointRequest>,
+    ApiException,
+    PointRequestCreateRequest
+  >({
+    mutationFn: (request) => {
+      assertOnlineForWrite();
+      return choreService.submitPointRequest(request);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: choreKeys.pointRequests() });
+      queryClient.invalidateQueries({ queryKey: choreKeys.approvals() });
+    },
+  });
+}
+
+/** The member who submitted a point request takes it back. */
+export function useCancelPointRequest() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    void,
+    ApiException,
+    { requestId: string; memberId: string }
+  >({
+    mutationFn: ({ requestId, memberId }) => {
+      assertOnlineForWrite();
+      return choreService.cancelPointRequest(requestId, memberId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: choreKeys.pointRequests() });
+      queryClient.invalidateQueries({ queryKey: choreKeys.approvals() });
+    },
+  });
+}
+
+/** A parent approves or declines waiting point requests; refreshes balances and badge. */
+export function useDecidePointRequests() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    ApiResponse<PointRequestDecisionResult>,
+    ApiException,
+    PointRequestDecisionRequest
+  >({
+    mutationFn: (request) => {
+      assertOnlineForWrite();
+      return choreService.decidePointRequests(request);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: choreKeys.all });
+    },
   });
 }

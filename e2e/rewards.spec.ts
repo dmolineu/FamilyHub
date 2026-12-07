@@ -88,7 +88,10 @@ test.describe("Rewards shop", () => {
     // A parent adds a reward behind their own PIN.
     await press(page.getByRole("button", { name: "Rewards" }), isMobile);
     const shop = page.getByRole("dialog", { name: "Rewards" });
-    await press(shop.getByRole("button", { name: "Manage rewards" }), isMobile);
+    await press(
+      shop.getByRole("button", { name: "Manage rewards & points" }),
+      isMobile,
+    );
     await press(shop.getByRole("button", { name: "Mom" }), isMobile);
     await tapPin(page, "2468", isMobile);
     await expect(shop.getByText("Changing rewards as Mom")).toBeVisible();
@@ -109,6 +112,10 @@ test.describe("Rewards shop", () => {
     await expect(shop.getByText("Maya has 30 points to spend")).toBeVisible();
     await press(
       shop.getByRole("button", { name: "Ask for Screen time" }),
+      isMobile,
+    );
+    await press(
+      shop.getByRole("button", { name: "Confirm Screen time" }),
       isMobile,
     );
     await expect(

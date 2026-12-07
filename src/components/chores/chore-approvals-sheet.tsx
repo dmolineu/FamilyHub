@@ -3,10 +3,12 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ApiException,
   useDecideChoreApprovals,
+  useDecidePointRequests,
   useDecideRedemptions,
   useFamilyData,
   useFamilyMembers,
   useOpenPendingApprovals,
+  usePointRequests,
   useRewardShop,
 } from "@/api";
 import { Button } from "@/components/ui/button";
@@ -14,7 +16,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
 import { formatDateTimeInZone } from "@/lib/chore-times";
-import type { PendingChoreApproval, Redemption } from "@/lib/types";
+import type {
+  PendingChoreApproval,
+  PointRequest,
+  Redemption,
+} from "@/lib/types";
 import { PARENT_GRACE_IDLE_MS, useParentGraceStore } from "@/stores";
 import { ParentPinPad } from "./parent-pin-pad";
 
@@ -57,9 +63,11 @@ export function ChoreApprovalsSheet({
 }: ChoreApprovalsSheetProps) {
   const openPending = useOpenPendingApprovals();
   const decide = useDecideChoreApprovals();
+  const decidePointRequests = useDecidePointRequests();
   const decideRewards = useDecideRedemptions();
   // The asks themselves are no secret (the shop shows them); deciding needs the PIN.
   const shop = useRewardShop();
+  const pointRequestsQuery = usePointRequests();
   const members = useFamilyMembers();
   const timeZone = useFamilyData()?.timezone;
   const grace = useParentGraceStore((state) => state.grace);
@@ -72,6 +80,7 @@ export function ChoreApprovalsSheet({
   const [status, setStatus] = useState<string | null>(null);
   const [lockNotice, setLockNotice] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [decliningPointId, setDecliningPointId] = useState<string | null>(null);
   const [decliningId, setDecliningId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -82,6 +91,7 @@ export function ChoreApprovalsSheet({
     setDecidedAny(false);
     setStatus(null);
     setRejectingId(null);
+    setDecliningPointId(null);
     setDecliningId(null);
     setReason("");
     setLockNotice(notice);
@@ -151,6 +161,43 @@ export function ChoreApprovalsSheet({
   };
 
   const asks = session ? (shop.data?.waiting ?? []) : [];
+  const pointRequests: PointRequest[] = session
+    ? (pointRequestsQuery.data ?? [])
+    : [];
+
+  const decideOnPointRequests = async (
+    ids: string[],
+    kind: "approve" | "decline",
+    done: string,
+  ) => {
+    if (!session || busy || ids.length === 0) return;
+    setBusy(true);
+    const trimmed = reason.trim();
+    try {
+      await decidePointRequests.mutateAsync({
+        approverMemberId: session.approverMemberId,
+        pin: session.pin,
+        ...(kind === "approve"
+          ? { approve: ids }
+          : { decline: ids, ...(trimmed ? { reason: trimmed } : {}) }),
+      });
+      setDecidedAny(true);
+      setStatus(done);
+      setDecliningPointId(null);
+      setReason("");
+    } catch (error) {
+      if (error instanceof ApiException && error.status === 403) {
+        lock(error.message);
+        endGrace(error.message);
+      } else {
+        setStatus(
+          error instanceof Error ? error.message : "That didn't go through.",
+        );
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const decideOnReward = async (
     ask: Redemption,
@@ -239,7 +286,9 @@ export function ChoreApprovalsSheet({
               </p>
             )}
 
-            {items.length === 0 && asks.length === 0 ? (
+            {items.length === 0 &&
+            pointRequests.length === 0 &&
+            asks.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {decidedAny
                   ? "All caught up."
@@ -363,6 +412,141 @@ export function ChoreApprovalsSheet({
                   })}
                 </ul>
               </>
+            )}
+
+            {pointRequests.length > 0 && (
+              <section className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                    Point requests
+                  </h3>
+                  {pointRequests.length > 1 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="min-h-9"
+                      disabled={busy}
+                      onClick={() =>
+                        decideOnPointRequests(
+                          pointRequests.map((req) => req.id),
+                          "approve",
+                          `Approved ${pointRequests.length} point requests.`,
+                        )
+                      }
+                    >
+                      Approve all {pointRequests.length}
+                    </Button>
+                  )}
+                </div>
+                <ul aria-label="Point requests" className="space-y-2">
+                  {pointRequests.map((req) => {
+                    const declining = decliningPointId === req.id;
+                    return (
+                      <li
+                        key={req.id}
+                        className="space-y-3 rounded-xl border border-border bg-card p-3"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-foreground">
+                              {req.reason}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              {req.memberName} · asked{" "}
+                              {formatDateTimeInZone(req.requestedAt, timeZone)}
+                            </p>
+                          </div>
+                          <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-muted-foreground">
+                            <span aria-hidden="true">⭐</span>
+                            <span>
+                              {req.points} point{req.points === 1 ? "" : "s"}
+                            </span>
+                          </span>
+                        </div>
+                        {declining ? (
+                          <div className="space-y-2">
+                            <Label htmlFor={`decline-point-${req.id}`}>
+                              Reason (optional)
+                            </Label>
+                            <Input
+                              id={`decline-point-${req.id}`}
+                              value={reason}
+                              maxLength={200}
+                              placeholder="So they know why"
+                              onChange={(event) =>
+                                setReason(event.target.value)
+                              }
+                              className="bg-input"
+                            />
+                            <div className="flex gap-2">
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                className="min-h-11 flex-1"
+                                aria-label={`Decline ${req.reason}`}
+                                disabled={busy}
+                                onClick={() =>
+                                  decideOnPointRequests(
+                                    [req.id],
+                                    "decline",
+                                    `Declined ${req.reason} for ${req.memberName}.`,
+                                  )
+                                }
+                              >
+                                Decline
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="min-h-11"
+                                onClick={() => {
+                                  setDecliningPointId(null);
+                                  setReason("");
+                                }}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              className="min-h-11 flex-1"
+                              aria-label={`Approve ${req.reason} for ${req.memberName}`}
+                              disabled={busy}
+                              onClick={() =>
+                                decideOnPointRequests(
+                                  [req.id],
+                                  "approve",
+                                  `Approved ${req.points} point${req.points === 1 ? "" : "s"} for ${req.memberName}.`,
+                                )
+                              }
+                            >
+                              Approve
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="min-h-11 flex-1"
+                              disabled={busy}
+                              onClick={() => {
+                                setDecliningPointId(req.id);
+                                setDecliningId(null);
+                                setRejectingId(null);
+                                setReason("");
+                              }}
+                            >
+                              Decline
+                            </Button>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
             )}
 
             {asks.length > 0 && (

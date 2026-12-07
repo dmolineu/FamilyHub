@@ -161,6 +161,57 @@ describe("ChoreLogSheet", () => {
     expect(items[1]).toHaveTextContent("-20");
   });
 
+  it("shows when a kid requested points and when a parent approved or declined", async () => {
+    server.use(
+      http.post(`${API_BASE}/chores/activity`, () =>
+        HttpResponse.json({
+          data: [
+            entry({
+              id: "pr3",
+              kind: "POINTS_DECLINED",
+              choreTemplateId: null,
+              choreTitle: "Walked the dog",
+              points: 0,
+              actorMemberId: "dad",
+              actorName: "Dad",
+              reason: "Already a daily chore",
+              occurredAt: "2026-10-26T02:00:00Z",
+            }),
+            entry({
+              id: "pr2",
+              kind: "POINTS_APPROVED",
+              choreTemplateId: null,
+              choreTitle: "Unloaded dishwasher",
+              points: 5,
+              actorMemberId: "mom",
+              actorName: "Mom",
+              occurredAt: "2026-10-26T01:30:00Z",
+            }),
+            entry({
+              id: "pr1",
+              kind: "POINTS_REQUESTED",
+              choreTemplateId: null,
+              choreTitle: "Unloaded dishwasher",
+              points: 0,
+              reason: "5 points",
+              occurredAt: "2026-10-26T01:00:00Z",
+            }),
+          ],
+          message: "",
+        }),
+      ),
+    );
+    await open();
+
+    const items = await screen.findAllByRole("listitem");
+    expect(items[0]).toHaveTextContent(
+      "Point request declined by Dad: Already a daily chore",
+    );
+    expect(items[1]).toHaveTextContent("Points approved by Mom");
+    expect(items[1]).toHaveTextContent("+5");
+    expect(items[2]).toHaveTextContent("Requested 5 points");
+  });
+
   it("says who gave or took away points by hand, and why", async () => {
     server.use(
       http.post(`${API_BASE}/chores/activity`, () =>

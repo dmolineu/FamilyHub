@@ -48,6 +48,12 @@ function describe(entry: ChoreActivityEntry): string {
       return "Spent on play time";
     case "ADJUSTED":
       return `${entry.points > 0 ? "Given" : "Taken away"} by ${actor}${entry.reason ? `: ${entry.reason}` : ""}`;
+    case "POINTS_REQUESTED":
+      return `Requested ${entry.reason ?? "points"}`;
+    case "POINTS_APPROVED":
+      return `Points approved by ${actor}`;
+    case "POINTS_DECLINED":
+      return `Point request declined by ${actor}${entry.reason ? `: ${entry.reason}` : ""}`;
   }
 }
 
@@ -153,8 +159,11 @@ export function ChoreLogSheet({ isOpen, onClose }: ChoreLogSheetProps) {
                     <span className="font-semibold text-foreground">
                       {kid.memberName}
                     </span>
-                    <span className="text-sm text-muted-foreground">
-                      {kid.points} point{kid.points === 1 ? "" : "s"}
+                    <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+                      <span aria-hidden="true">⭐</span>
+                      <span>
+                        {kid.points} point{kid.points === 1 ? "" : "s"}
+                      </span>
                     </span>
                   </div>
                 ))}
