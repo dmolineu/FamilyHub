@@ -87,7 +87,6 @@ function KidsPointsStrip({
             key={kid.memberId}
             type="button"
             onClick={() => onSelectKid(kid.memberId)}
-            aria-label={`Open rewards for ${kid.memberName}`}
             className="flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 transition-colors hover:bg-muted active:scale-[0.98]"
           >
             <span className="text-sm font-semibold text-foreground">
