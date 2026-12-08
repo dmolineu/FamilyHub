@@ -30,6 +30,7 @@ import type {
   MoveMealSlotRequest,
   UpsertMealSlotRequest,
 } from "@/lib/types";
+import { MealMealieLink } from "./meal-mealie-link";
 import { MealMovePicker } from "./meal-move-picker";
 import { formatMealType } from "./meal-type-utils";
 
@@ -41,6 +42,7 @@ function entryToRequest(entry: MealSlotEntry): MealEntryRequest {
       title: null,
       imageUrl: null,
       note: null,
+      mealieSlug: entry.mealieSlug ?? null,
     };
   }
   // quick entries, or recipe entries whose source was deleted: preserve the
@@ -51,6 +53,8 @@ function entryToRequest(entry: MealSlotEntry): MealEntryRequest {
     title: entry.title,
     imageUrl: entry.imageUrl,
     note: entry.note,
+    // Re-saving (an extra removed, a note changed) must not drop the Mealie link.
+    mealieSlug: entry.mealieSlug ?? null,
   };
 }
 
@@ -176,14 +180,19 @@ export function MealEditorSheet({
   function saveComposition(
     nextExtras: MealSlotEntry[],
     nextNote: string | null,
+    nextMealieSlug: string | null | undefined = undefined,
   ) {
     if (!activePrimary) return;
 
+    const primary = entryToRequest(activePrimary);
     const request: UpsertMealSlotRequest = {
       weekStartDate: activeSlot.weekStartDate,
       dayIndex: activeSlot.dayIndex,
       mealType: activeSlot.mealType,
-      primary: entryToRequest(activePrimary),
+      primary:
+        nextMealieSlug === undefined
+          ? primary
+          : { ...primary, mealieSlug: nextMealieSlug },
       extras: nextExtras.map(entryToRequest),
       note: nextNote,
       collisionMode: "replace_primary",
@@ -284,6 +293,14 @@ export function MealEditorSheet({
                   {activePrimary.note}
                 </p>
               ) : null}
+              <MealMealieLink
+                slot={activeSlot}
+                readOnly={readOnly}
+                disabled={actionDisabled}
+                onLink={(slug) =>
+                  saveComposition(activeSlot.extras, activeSlot.note, slug)
+                }
+              />
               {activeSlot.extras.length > 0 ? (
                 <div className="mt-3 flex flex-wrap gap-1">
                   {activeSlot.extras.map((extra) => (

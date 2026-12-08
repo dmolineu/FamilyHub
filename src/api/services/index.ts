@@ -11,6 +11,7 @@ export { gamesService } from "./games.service";
 export { googleCalendarService } from "./google-calendar.service";
 export { inboxService } from "./inbox.service";
 export { listsService } from "./lists.service";
+export { mealieService } from "./mealie.service";
 export { mealsService } from "./meals.service";
 export { photosService } from "./photos.service";
 export { recipesService } from "./recipes.service";

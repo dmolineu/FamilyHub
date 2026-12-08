@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MealBoard, RecipeDetail } from "@/lib/types";
 import {
   boardForRecipe,
+  boardForSlot,
   buildReviewModel,
   collectPlannedEntries,
   distinctRecipeIds,
@@ -87,6 +88,54 @@ describe("hasRecipeBackedEntry", () => {
 describe("distinctRecipeIds", () => {
   it("dedupes recipe fetch ids across meals", () => {
     expect(distinctRecipeIds(board())).toEqual(["r1"]);
+  });
+
+  it("asks Mealie for a quick dinner linked to a Mealie recipe", () => {
+    const b = board();
+    b.days[5].slots[2].primary = {
+      ...b.days[5].slots[2].primary!,
+      mealieSlug: "fish-tacos",
+    };
+    expect(distinctRecipeIds(b)).toEqual(["r1", "mealie:fish-tacos"]);
+    expect(hasRecipeBackedEntry(b)).toBe(true);
+  });
+});
+
+describe("buildReviewModel with Mealie", () => {
+  it("lists a Mealie-linked dinner's ingredients like a FamilyHub recipe", () => {
+    const b = board();
+    b.days[3].slots[2].primary = null;
+    b.days[4].slots[2].primary = null;
+    b.days[5].slots[2].primary = {
+      ...b.days[5].slots[2].primary!,
+      mealieSlug: "fish-tacos",
+    };
+    const model = buildReviewModel(b, {
+      "mealie:fish-tacos": {
+        status: "loaded",
+        detail: {
+          ...recipeR1,
+          id: "mealie:fish-tacos",
+          ingredients: ["1 lb cod"],
+        },
+      },
+    });
+    expect(model.recipeGroups).toHaveLength(1);
+    expect(model.recipeGroups[0].rows.map((row) => row.text)).toEqual([
+      "1 lb cod",
+    ]);
+    expect(model.noIngredientGroups).toHaveLength(0);
+  });
+});
+
+describe("boardForSlot", () => {
+  it("wraps one planned slot as a board, for one dinner's ingredients", () => {
+    const slot = board().days[5].slots[2];
+    const one = boardForSlot(slot);
+    expect(collectPlannedEntries(one).map((ref) => ref.entry.id)).toEqual([
+      "e3",
+    ]);
+    expect(one.days[0].dayIndex).toBe(5);
   });
 });
 

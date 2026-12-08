@@ -128,6 +128,11 @@ export {
   useUpdateListPreferences,
 } from "./use-lists";
 export {
+  mealieKeys,
+  useMealieConfig,
+  useMealieSearch,
+} from "./use-mealie";
+export {
   mealsKeys,
   useDuplicateMealSlot,
   useMealsBoard,

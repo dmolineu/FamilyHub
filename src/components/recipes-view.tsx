@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useRecipe, useRecipes, useUpdateRecipe } from "@/api";
+import { useMealieConfig, useRecipe, useRecipes, useUpdateRecipe } from "@/api";
 import { AddIngredientsContainer } from "@/components/meals/add-ingredients-container";
 import { boardForRecipe } from "@/components/meals/meal-ingredient-extraction";
 import { RecipeCreateSheet } from "@/components/recipes/recipe-create-sheet";
@@ -23,7 +23,7 @@ import { formatRecipeTag } from "@/lib/recipe-tags";
 import { formatLocalDate, getWeekStartSunday } from "@/lib/time-utils";
 import type { RecipeSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { useAppStore } from "@/stores";
+import { useAppStore, useMealieStore } from "@/stores";
 
 function normalizeValue(value: string) {
   return value.trim().toLowerCase();
@@ -80,6 +80,12 @@ function sortRecipes(recipes: RecipeSummary[], isSearching: boolean) {
 }
 
 export function RecipesView() {
+  // Mealie on this screen is parents only (PIN), as decided 2026-11-30.
+  const mealieConfig = useMealieConfig();
+  const mealieWebUrl = mealieConfig.data?.data.enabled
+    ? mealieConfig.data.data.webUrl
+    : null;
+  const openMealie = useMealieStore((state) => state.open);
   const isMobile = useIsMobile();
   const { data, error, isLoading, isError, refetch, isRefetching } =
     useRecipes();
@@ -216,13 +222,25 @@ export function RecipesView() {
               />
             ) : null}
             {selectedRecipeId === null ? (
-              <Button
-                type="button"
-                className="ml-auto min-h-11"
-                onClick={() => setIsCreateSheetOpen(true)}
-              >
-                Add recipe
-              </Button>
+              <div className="ml-auto flex flex-wrap gap-2">
+                {mealieWebUrl ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => openMealie(mealieWebUrl, { needsPin: true })}
+                  >
+                    Open Mealie
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  className="min-h-11"
+                  onClick={() => setIsCreateSheetOpen(true)}
+                >
+                  Add recipe
+                </Button>
+              </div>
             ) : null}
           </div>
         )}

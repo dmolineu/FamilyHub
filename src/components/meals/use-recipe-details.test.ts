@@ -74,6 +74,44 @@ describe("useRecipeDetails", () => {
     expect(result.current.resolutionsById.r3).toEqual({ status: "error" });
   });
 
+  it("reads a Mealie-linked dinner's ingredients from Mealie", async () => {
+    server.use(
+      http.get(`${API_BASE}/mealie/recipes/fish-tacos`, () =>
+        HttpResponse.json({
+          data: {
+            slug: "fish-tacos",
+            name: "Fish Tacos",
+            url: "https://recipes.test/g/home/r/fish-tacos",
+            imageUrl: null,
+            ingredients: ["1 lb cod"],
+          },
+          message: "",
+        }),
+      ),
+      http.get(`${API_BASE}/mealie/recipes/gone`, () =>
+        HttpResponse.json(
+          { message: "Mealie recipe not found" },
+          { status: 404 },
+        ),
+      ),
+    );
+
+    const { result } = renderHook(
+      () => useRecipeDetails(["mealie:fish-tacos", "mealie:gone"]),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const loaded = result.current.resolutionsById["mealie:fish-tacos"];
+    expect(loaded?.status).toBe("loaded");
+    expect(loaded?.status === "loaded" && loaded.detail.ingredients).toEqual([
+      "1 lb cod",
+    ]);
+    expect(result.current.resolutionsById["mealie:gone"]).toEqual({
+      status: "missing",
+    });
+  });
+
   it("reports loading while any recipe query is pending", async () => {
     seedMockRecipes([{ ...testRecipeDetail, id: "r1" }]);
 

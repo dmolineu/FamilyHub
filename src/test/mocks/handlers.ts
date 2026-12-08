@@ -38,6 +38,8 @@ import type {
   MealCollisionMode,
   MealDay,
   MealEntryRequest,
+  MealieConfig,
+  MealieRecipeDetail,
   MealSlot,
   MealSlotEntry,
   MealType,
@@ -135,6 +137,15 @@ let mockCategoryCatalogs: Record<ListKind, ListCategoryOption[]> =
 
 let mockRecipes: RecipeDetail[] = [];
 let mockWeather: WeatherData | null = null;
+
+// Mealie is off unless a test turns it on, like a server without MEALIE_* settings.
+const MEALIE_OFF: MealieConfig = {
+  enabled: false,
+  webUrl: null,
+  recipeUrlPrefix: null,
+};
+let mockMealieConfig: MealieConfig = MEALIE_OFF;
+let mockMealieRecipes: MealieRecipeDetail[] = [];
 interface MockThemePack {
   id: string;
   document: ThemePackDocument;
@@ -568,6 +579,21 @@ export function seedMockListPreferences(preferences: ListPreferences): void {
  */
 export function seedMockBackupDocument(document: BackupDocument): void {
   mockBackupDocument = document;
+}
+
+export function resetMockMealie(): void {
+  mockMealieConfig = MEALIE_OFF;
+  mockMealieRecipes = [];
+}
+
+/** Turns Mealie on at recipes.test with these recipes. */
+export function seedMockMealie(recipes: MealieRecipeDetail[] = []): void {
+  mockMealieConfig = {
+    enabled: true,
+    webUrl: "https://recipes.test",
+    recipeUrlPrefix: "https://recipes.test/g/home/r/",
+  };
+  mockMealieRecipes = structuredClone(recipes);
 }
 
 export function resetMockWeather(): void {
@@ -2723,6 +2749,34 @@ export const handlers = [
   // ============================================================================
   // Weather API Handlers
   // ============================================================================
+
+  // GET /mealie/config - off unless seeded
+  http.get(`${API_BASE}/mealie/config`, () =>
+    HttpResponse.json(createApiResponse(mockMealieConfig)),
+  ),
+
+  // GET /mealie/recipes?search= - name contains the query
+  http.get(`${API_BASE}/mealie/recipes`, ({ request }) => {
+    const query = (new URL(request.url).searchParams.get("search") ?? "")
+      .trim()
+      .toLowerCase();
+    const hits = mockMealieRecipes
+      .filter((recipe) => recipe.name.toLowerCase().includes(query))
+      .map(({ ingredients: _ingredients, ...summary }) => summary);
+    return HttpResponse.json(createApiResponse(hits));
+  }),
+
+  // GET /mealie/recipes/:slug
+  http.get(`${API_BASE}/mealie/recipes/:slug`, ({ params }) => {
+    const recipe = mockMealieRecipes.find((r) => r.slug === params.slug);
+    if (!recipe) {
+      return HttpResponse.json(
+        { message: "Mealie recipe not found" },
+        { status: 404 },
+      );
+    }
+    return HttpResponse.json(createApiResponse(recipe));
+  }),
 
   // GET /weather - 204 until a location is set, like the real API
   http.get(`${API_BASE}/weather`, () => {

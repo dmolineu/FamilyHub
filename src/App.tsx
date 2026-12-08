@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { useSetupComplete } from "@/api";
 import { CalendarModule } from "@/components/calendar";
 import { HomeDashboard } from "@/components/home";
+import { MealieOverlayHost } from "@/components/mealie/mealie-overlay-host";
 import { ScreensaverHost } from "@/components/screensaver/screensaver-host";
 import {
   AppHeader,
@@ -205,6 +206,7 @@ export default function FamilyHub() {
         </div>
 
         <OfflineBanner />
+        {isAuthenticated && setupComplete && <MealieOverlayHost />}
         <ScreensaverHost enabled={isAuthenticated && setupComplete} />
         {isWallDisplay && isAuthenticated && setupComplete && (
           <Suspense fallback={null}>

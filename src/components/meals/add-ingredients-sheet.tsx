@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { recipesKeys } from "@/api/hooks/use-recipes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
@@ -13,7 +12,7 @@ import {
   type ReviewRow,
   toBulkItemsRequest,
 } from "./meal-ingredient-extraction";
-import { useRecipeDetails } from "./use-recipe-details";
+import { recipeDetailQuery, useRecipeDetails } from "./use-recipe-details";
 
 const OFFLINE_COPY =
   "You're offline. Review your ingredients now and add them to your list when you're back online.";
@@ -267,7 +266,9 @@ export function AddIngredientsSheet({
   }
 
   function retryRecipe(recipeId: string) {
-    queryClient.invalidateQueries({ queryKey: recipesKeys.detail(recipeId) });
+    queryClient.invalidateQueries({
+      queryKey: recipeDetailQuery(recipeId).queryKey,
+    });
   }
 
   const anySelected = hasSelectedRow(model);

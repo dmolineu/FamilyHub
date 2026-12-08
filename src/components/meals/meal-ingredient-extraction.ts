@@ -1,7 +1,9 @@
+import { ingredientSourceKey } from "@/lib/mealie";
 import { formatLocalDate, getWeekStartSunday } from "@/lib/time-utils";
 import type {
   BulkCreateListItemsRequest,
   MealBoard,
+  MealSlot,
   MealSlotEntry,
   RecipeDetail,
 } from "@/lib/types";
@@ -53,6 +55,7 @@ export interface NoIngredientGroup {
 export interface ErrorGroup {
   key: string;
   label: string;
+  /** The ingredient key that failed: a recipe id, or "mealie:<slug>". */
   recipeId: string;
 }
 
@@ -71,8 +74,9 @@ export interface ReviewModel {
   errorGroups: ErrorGroup[];
 }
 
+// A meal has recipe ingredients when it is a FamilyHub recipe or links a Mealie one.
 function isRecipeBacked(entry: MealSlotEntry): boolean {
-  return entry.sourceType === "recipe" && entry.recipeId !== null;
+  return ingredientSourceKey(entry) !== null;
 }
 
 /**
@@ -116,6 +120,16 @@ export function boardForRecipe(recipe: {
   };
 }
 
+/** One planned slot as a board, so one dinner's ingredients can be reviewed alone. */
+export function boardForSlot(slot: MealSlot): MealBoard {
+  return {
+    weekStartDate: slot.weekStartDate,
+    days: [
+      { date: slot.weekStartDate, dayIndex: slot.dayIndex, slots: [slot] },
+    ],
+  };
+}
+
 export function collectPlannedEntries(board: MealBoard): PlannedEntryRef[] {
   const refs: PlannedEntryRef[] = [];
   for (const day of board.days) {
@@ -138,8 +152,8 @@ export function hasRecipeBackedEntry(board: MealBoard): boolean {
 export function distinctRecipeIds(board: MealBoard): string[] {
   const ids = new Set<string>();
   for (const ref of collectPlannedEntries(board)) {
-    if (isRecipeBacked(ref.entry) && ref.entry.recipeId)
-      ids.add(ref.entry.recipeId);
+    const key = ingredientSourceKey(ref.entry);
+    if (key) ids.add(key);
   }
   return [...ids];
 }
@@ -163,13 +177,14 @@ export function buildReviewModel(
   for (const ref of collectPlannedEntries(board)) {
     const key = groupKey(ref);
 
-    // Quick meals (and any entry without a recipe id) never have recipe ingredients.
-    if (!isRecipeBacked(ref.entry) || !ref.entry.recipeId) {
+    // Quick meals with no Mealie link never have recipe ingredients.
+    const sourceKey = ingredientSourceKey(ref.entry);
+    if (!sourceKey) {
       noIngredientGroups.push({ key, label: label(ref), manualRows: [] });
       continue;
     }
 
-    const resolution = resolutionsById[ref.entry.recipeId];
+    const resolution = resolutionsById[sourceKey];
 
     // Non-404 failure (or an unresolved id) → retryable error row; never silently dropped
     // and never treated as "no recipe ingredients".
@@ -177,7 +192,7 @@ export function buildReviewModel(
       errorGroups.push({
         key,
         label: label(ref),
-        recipeId: ref.entry.recipeId,
+        recipeId: sourceKey,
       });
       continue;
     }

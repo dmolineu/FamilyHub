@@ -35,6 +35,12 @@ export {
   type HapticCategory,
   useHapticsPreference,
 } from "./haptics-store";
+// Mealie - what is open over FamilyHub, and how long it may stay open on this device
+export {
+  DEFAULT_MEALIE_RETURN_MINUTES,
+  MEALIE_RETURN_MINUTES,
+  useMealieStore,
+} from "./mealie-store";
 // Parent grace - no PIN asked again for 5 minutes on this device
 export {
   PARENT_GRACE_IDLE_MS,

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { OptionalChunkBoundary } from "@/components/shared/lazy-module";
 import { useScreensaverIdle } from "@/hooks";
-import { useScreensaverStore } from "@/stores";
+import { useMealieStore, useScreensaverStore } from "@/stores";
 
 // Split out of the entry chunk: it only loads the first time it is shown.
 const Screensaver = lazy(() =>
@@ -15,7 +15,10 @@ interface ScreensaverHostProps {
 
 /** Starts the screensaver after this device's idle time and shows it. */
 export function ScreensaverHost({ enabled }: ScreensaverHostProps) {
-  useScreensaverIdle(enabled);
+  // Taps inside Mealie's frame never reach this page, so while it is open the idle
+  // count would run out under a parent's hands. Mealie has its own return timer.
+  const mealieOpen = useMealieStore((s) => s.openUrl !== null);
+  useScreensaverIdle(enabled && !mealieOpen);
   const isActive = useScreensaverStore((s) => s.isActive);
   const lockedUntil = useScreensaverStore((s) => s.lockedUntil);
   const start = useScreensaverStore((s) => s.start);

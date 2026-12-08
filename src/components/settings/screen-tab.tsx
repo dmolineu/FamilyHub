@@ -9,6 +9,7 @@ import {
   useSelectThemePack,
   useThemePacks,
 } from "@/api";
+import { MealieScreenSection } from "@/components/mealie/mealie-screen-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -205,6 +206,9 @@ export function ScreenTab() {
           />
         </Label>
       </section>
+
+      {/* Mealie: this device only, and only when the server has it */}
+      <MealieScreenSection />
 
       {/* Screensaver: this device only */}
       <section className="space-y-3">

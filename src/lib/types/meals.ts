@@ -13,6 +13,8 @@ export interface MealSlotEntry {
   title: string;
   imageUrl: string | null;
   note: string | null;
+  /** A Mealie recipe this meal points at, by its slug; absent or null for none. */
+  mealieSlug?: string | null;
 }
 
 export interface MealSlot {
@@ -42,6 +44,8 @@ export interface MealEntryRequest {
   title: string | null;
   imageUrl: string | null;
   note: string | null;
+  /** A Mealie recipe to point at, by its slug; null or absent for none. */
+  mealieSlug?: string | null;
 }
 
 export interface UpsertMealSlotRequest {

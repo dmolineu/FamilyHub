@@ -25,3 +25,6 @@ export const MOCK_USERS_STORAGE_KEY = "family-hub-mock-users";
 
 /** Per-device screensaver delay (see stores/screensaver-store.ts). */
 export const SCREENSAVER_STORAGE_KEY = "family-hub-screensaver";
+
+/** This device's Mealie settings (how long Mealie stays open on it). */
+export const MEALIE_STORAGE_KEY = "family-hub-mealie";

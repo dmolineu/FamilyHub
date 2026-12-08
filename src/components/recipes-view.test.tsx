@@ -5,7 +5,7 @@ import type {
   CreateRecipeRequest,
   ImportRecipeRequest,
 } from "@/lib/types/recipes";
-import { useBackStack } from "@/stores";
+import { useBackStack, useMealieStore } from "@/stores";
 import { useAppStore } from "@/stores/app-store";
 import {
   importedRecipeDetail,
@@ -14,6 +14,7 @@ import {
 } from "@/test/fixtures/recipes";
 import {
   API_BASE,
+  seedMockMealie,
   seedMockRecipes,
   server,
   setupMswServer,
@@ -44,6 +45,28 @@ describe("RecipesView", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     viewport.isMobile = false;
+  });
+
+  it("opens Mealie on this screen, behind a parent's PIN", async () => {
+    seedMockMealie();
+    seedMockRecipes(testRecipeDetails);
+    useMealieStore.setState({ openUrl: null, needsPin: false });
+    const { user } = renderWithUser(<RecipesView />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Open Mealie" }),
+    );
+
+    expect(useMealieStore.getState().openUrl).toBe("https://recipes.test");
+    expect(useMealieStore.getState().needsPin).toBe(true);
+  });
+
+  it("has no Mealie button while Mealie is not set up", async () => {
+    seedMockRecipes(testRecipeDetails);
+    render(<RecipesView />);
+
+    await screen.findByRole("button", { name: "Add recipe" });
+    expect(screen.queryByRole("button", { name: "Open Mealie" })).toBeNull();
   });
 
   it("widens the container for the grid but keeps recipe detail at reading width", async () => {

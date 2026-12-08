@@ -13,6 +13,7 @@ import {
   resetMockFamily,
   resetMockInbox,
   resetMockLists,
+  resetMockMealie,
   resetMockMeals,
   resetMockPhotos,
   resetMockRecipes,
@@ -29,6 +30,7 @@ import {
   seedMockInbox,
   seedMockListPreferences,
   seedMockLists,
+  seedMockMealie,
   seedMockMealsBoard,
   seedMockPhotoSource,
   seedMockPhotoStorage,
@@ -89,6 +91,7 @@ export function setupMswServer() {
     resetMockFamily();
     resetMockLists();
     resetMockMeals();
+    resetMockMealie();
     resetMockRecipes();
     resetMockAvatarPacks();
     resetMockRewards();
@@ -113,6 +116,7 @@ export {
   resetMockEvents,
   resetMockFamily,
   resetMockLists,
+  resetMockMealie,
   resetMockMeals,
   resetMockPhotos,
   resetMockRecipes,
@@ -128,6 +132,7 @@ export {
   seedMockInbox,
   seedMockListPreferences,
   seedMockLists,
+  seedMockMealie,
   seedMockMealsBoard,
   seedMockPhotoSource,
   seedMockPhotoStorage,
