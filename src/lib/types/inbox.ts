@@ -35,7 +35,6 @@ export interface InboxImport {
   subject: string | null;
   /** Present while an event waits for a parent. */
   proposal: InboxProposal | null;
-  calendarEventId: string | null;
   recipeId: string | null;
   photoId: string | null;
 }

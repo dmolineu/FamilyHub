@@ -50,7 +50,6 @@ const PICTURE_DAY: InboxImport = {
     people: ["Maya"],
     uncertainty: "The flyer gives no year",
   },
-  calendarEventId: null,
   recipeId: null,
   photoId: null,
 };
@@ -62,7 +61,6 @@ const SWIM_MEET: InboxImport = {
   title: "Swim meet",
   confidence: "HIGH",
   proposal: null,
-  calendarEventId: "event-1",
 };
 
 async function tapPin(
