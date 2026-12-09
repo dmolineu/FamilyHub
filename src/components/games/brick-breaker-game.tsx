@@ -47,6 +47,15 @@ function paint(ctx: CanvasRenderingContext2D, s: BrickState) {
 }
 
 /**
+ * What the page shows outside the canvas. The game re-renders only when this changes;
+ * the loop paints the ball and paddle itself.
+ */
+export function brickViewKey(s: BrickState | null): string {
+  if (!s) return "none";
+  return [s.score, s.lives, s.level, s.ball.stuck, s.over].join("|");
+}
+
+/**
  * Brick Breaker: drag anywhere to move the paddle (or use the arrow keys), tap (or
  * Space) to launch the ball, and clear the wall. Three balls; each new wall is faster.
  */
@@ -54,7 +63,10 @@ export function BrickBreakerGame({
   rng = Math.random,
   onScore,
 }: HubGameProps & { rng?: () => number }) {
-  const [state, change] = useLiveState<BrickState | null>(() => null);
+  const [state, change] = useLiveState<BrickState | null>(
+    () => null,
+    brickViewKey,
+  );
   const { canvasRef, draw, pointFrom } = usePlayfield(BRICK_WORLD);
   const over = state?.over ?? false;
   const running = state !== null && !over;

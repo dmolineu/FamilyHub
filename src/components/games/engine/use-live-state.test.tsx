@@ -22,4 +22,30 @@ describe("useLiveState", () => {
     });
     expect(result.current[0]).toEqual({ n: 0 });
   });
+
+  it("with a view key, re-renders only when the key changes, but keeps the newest state", () => {
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders++;
+      return useLiveState(
+        () => ({ x: 0, score: 0 }),
+        (s) => String(s.score),
+      );
+    });
+    const before = renders;
+    let returned: { x: number; score: number } | undefined;
+    act(() => {
+      // 30 animation frames that only move things on the canvas.
+      for (let i = 0; i < 30; i++) {
+        returned = result.current[1]((s) => ({ ...s, x: s.x + 1 }));
+      }
+    });
+    expect(returned).toEqual({ x: 30, score: 0 });
+    expect(renders).toBe(before);
+    act(() => {
+      result.current[1]((s) => ({ ...s, score: 1 }));
+    });
+    expect(renders).toBe(before + 1);
+    expect(result.current[0]).toEqual({ x: 30, score: 1 });
+  });
 });

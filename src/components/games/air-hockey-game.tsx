@@ -92,13 +92,25 @@ function paint(ctx: CanvasRenderingContext2D, s: HockeyState) {
 }
 
 /**
+ * What the page shows outside the canvas. The game re-renders only when this changes;
+ * the loop paints the puck and mallets itself.
+ */
+export function hockeyViewKey(s: HockeyState | null): string {
+  if (!s) return "none";
+  return [s.scores.left, s.scores.right, s.winner, s.hub].join("|");
+}
+
+/**
  * Air Hockey, first to seven. Two players share the wall: a finger on the left half
  * moves the red mallet and one on the right half the blue one (several fingers at once
  * on the Pi). Or play the hub, which takes the blue side; then any finger, the mouse or
  * the arrow keys move yours. No score for the leaderboard: it's a match, not a record.
  */
 export function AirHockeyGame(_props: HubGameProps) {
-  const [state, change] = useLiveState<HockeyState | null>(() => null);
+  const [state, change] = useLiveState<HockeyState | null>(
+    () => null,
+    hockeyViewKey,
+  );
   const { canvasRef, draw, pointFrom } = usePlayfield(HOCKEY_WORLD);
   /** Which side each finger that is down is moving. */
   const fingers = useRef(new Map<number, Side>());
