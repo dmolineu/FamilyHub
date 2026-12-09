@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { hockeyViewKey } from "./air-hockey-game";
 import { brickViewKey } from "./brick-breaker-game";
+import { fruitViewKey } from "./fruit-chop-game";
 import { newBrickState } from "./logic/brick-breaker";
+import { newFruitState } from "./logic/fruit-chop";
 
 /*
  * The wall's Pi stuttered when every animation frame re-rendered the game (2026-12-09).
@@ -38,5 +40,17 @@ describe("game view keys", () => {
     ).not.toBe(key);
     expect(hockeyViewKey({ ...base, winner: "left" } as never)).not.toBe(key);
     expect(hockeyViewKey({ ...base, hub: true } as never)).not.toBe(key);
+  });
+  it("Fruit Chop: flying fruit doesn't change the key; score, seconds, combo and the end do", () => {
+    const s = newFruitState();
+    const key = fruitViewKey(s);
+    expect(fruitViewKey({ ...s, elapsedMs: s.elapsedMs + 16 })).toBe(key);
+    expect(fruitViewKey({ ...s, score: s.score + 1 })).not.toBe(key);
+    expect(fruitViewKey({ ...s, elapsedMs: s.elapsedMs + 1000 })).not.toBe(key);
+    expect(
+      fruitViewKey({ ...s, combo: { count: 3, atMs: s.elapsedMs } } as never),
+    ).not.toBe(key);
+    expect(fruitViewKey({ ...s, elapsedMs: 60_000 })).not.toBe(key);
+    expect(fruitViewKey(null)).not.toBe(key);
   });
 });

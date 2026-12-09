@@ -23,6 +23,34 @@ import { useReportScore } from "./use-report-score";
 /** How long "Combo ×3!" stays up. */
 const COMBO_SHOW_MS = 1200;
 
+/** Whole seconds left in the round, as the page shows them. */
+function secondsLeftOf(state: FruitState | null): number {
+  return state
+    ? Math.max(0, Math.ceil((FRUIT_ROUND_MS - state.elapsedMs) / 1000))
+    : FRUIT_ROUND_MS / 1000;
+}
+
+/** The combo banner while it is showing, else null. */
+function shownCombo(state: FruitState | null) {
+  return state?.combo && state.elapsedMs - state.combo.atMs < COMBO_SHOW_MS
+    ? state.combo
+    : null;
+}
+
+/**
+ * What the page shows outside the canvas. The game re-renders only when this changes;
+ * the loop paints the fruit and blades itself.
+ */
+export function fruitViewKey(s: FruitState | null): string {
+  if (!s) return "none";
+  return [
+    s.score,
+    secondsLeftOf(s),
+    shownCombo(s)?.count ?? "",
+    s.elapsedMs >= FRUIT_ROUND_MS,
+  ].join("|");
+}
+
 /**
  * Fruit Chop: a minute of fruit thrown up from below; swipe through it to chop it.
  * Three or more in one swipe is a bonus; a bomb costs 10. Every finger is its own blade
@@ -32,7 +60,10 @@ export function FruitChopGame({
   rng = Math.random,
   onScore,
 }: HubGameProps & { rng?: () => number }) {
-  const [state, change] = useLiveState<FruitState | null>(() => null);
+  const [state, change] = useLiveState<FruitState | null>(
+    () => null,
+    fruitViewKey,
+  );
   const { canvasRef, draw, pointFrom } = usePlayfield(FRUIT_WORLD);
   const reduceMotion = usePrefersReducedMotion();
   /** Each finger that is down: its trail, newest point last. */
@@ -103,13 +134,8 @@ export function FruitChopGame({
     change(() => newFruitState());
   };
 
-  const secondsLeft = state
-    ? Math.max(0, Math.ceil((FRUIT_ROUND_MS - state.elapsedMs) / 1000))
-    : FRUIT_ROUND_MS / 1000;
-  const combo =
-    state?.combo && state.elapsedMs - state.combo.atMs < COMBO_SHOW_MS
-      ? state.combo
-      : null;
+  const secondsLeft = secondsLeftOf(state);
+  const combo = shownCombo(state);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3 sm:p-4">
