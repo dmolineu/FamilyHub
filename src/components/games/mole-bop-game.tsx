@@ -23,6 +23,21 @@ import { useReportScore } from "./use-report-score";
 const RISE_MS = 120;
 
 /**
+ * What the page shows: which moles are up, the "+1"s, the score, the seconds left and
+ * the end. Moles moving is CSS animation, so the game re-renders only when this changes.
+ */
+export function moleViewKey(s: MoleState | null): string {
+  if (!s) return "none";
+  return [
+    s.score,
+    Math.max(0, Math.ceil((MOLE_ROUND_MS - s.elapsedMs) / 1000)),
+    s.elapsedMs >= MOLE_ROUND_MS,
+    s.moles.map((m) => m.id).join(","),
+    s.hits.map((h) => h.id).join(","),
+  ].join("|");
+}
+
+/**
  * Mole Bop: thirty seconds of moles popping out of nine holes; tap one before it
  * ducks. Golden moles are worth three. Bops on touch-down, so quick fingers (several at
  * once on the wall) count; keys 1 to 9 bop the holes too.
@@ -31,7 +46,10 @@ export function MoleBopGame({
   rng = Math.random,
   onScore,
 }: HubGameProps & { rng?: () => number }) {
-  const [state, change] = useLiveState<MoleState | null>(() => null);
+  const [state, change] = useLiveState<MoleState | null>(
+    () => null,
+    moleViewKey,
+  );
   const reduceMotion = usePrefersReducedMotion();
   const done = state !== null && state.elapsedMs >= MOLE_ROUND_MS;
   const running = state !== null && !done;
@@ -100,11 +118,7 @@ export function MoleBopGame({
                 >
                   <HoleArt mole={mole} reduceMotion={reduceMotion} />
                   {shown.map((h) => (
-                    <HitPop
-                      key={h.id}
-                      hit={h}
-                      elapsedMs={state?.elapsedMs ?? 0}
-                    />
+                    <HitPop key={h.id} hit={h} reduceMotion={reduceMotion} />
                   ))}
                 </button>
               );
@@ -146,11 +160,64 @@ export function MoleBopGame({
   );
 }
 
-/** 0 (in the hole) to 1 (all the way up): rising, then ducking at the end. */
-function heightOf(mole: Mole, reduceMotion: boolean): number {
-  if (reduceMotion) return 1;
-  return Math.min(1, mole.upMs / RISE_MS, (mole.stayMs - mole.upMs) / RISE_MS);
+/**
+ * The mole itself, rising out of its hole and ducking back by CSS animation (keyframes
+ * `mole-rise` and `mole-duck` in index.css), timed from the mole's own clock. The page
+ * doesn't re-render while it moves: that made the wall's Pi stutter (2026-12-09).
+ */
+function MoleArt({
+  mole,
+  reduceMotion,
+}: {
+  mole: Mole;
+  reduceMotion: boolean;
+}) {
+  const fur = mole.golden ? "#f2b705" : "#8a5a33";
+  const belly = mole.golden ? "#ffe27a" : "#c79a6b";
+  const motion = (name: string, delayMs: number) =>
+    reduceMotion
+      ? undefined
+      : {
+          animationName: name,
+          animationDuration: `${RISE_MS}ms`,
+          animationTimingFunction: "linear",
+          animationFillMode: "both",
+          animationDelay: `${Math.round(delayMs)}ms`,
+        };
+  return (
+    <g data-mole-rise="" style={motion("mole-rise", -mole.upMs)}>
+      <g
+        data-mole-duck=""
+        style={motion("mole-duck", mole.stayMs - RISE_MS - mole.upMs)}
+      >
+        <ellipse cx="50" cy="58" rx="27" ry="31" fill={fur} />
+        <ellipse cx="50" cy="68" rx="17" ry="18" fill={belly} />
+        <circle cx="40" cy="47" r="4" fill="#1d1d1d" />
+        <circle cx="60" cy="47" r="4" fill="#1d1d1d" />
+        <circle cx="41.3" cy="45.6" r="1.3" fill="#fff" />
+        <circle cx="61.3" cy="45.6" r="1.3" fill="#fff" />
+        <ellipse cx="50" cy="57" rx="6.5" ry="4.8" fill="#f28db2" />
+        <rect x="46" y="62" width="3.6" height="5.5" rx="1" fill="#fff" />
+        <rect x="50.4" y="62" width="3.6" height="5.5" rx="1" fill="#fff" />
+        <path
+          d="M30 56 L40 58 M30 61 L40 60 M70 56 L60 58 M70 61 L60 60"
+          stroke="#2b1a0d"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+        />
+        {mole.golden && (
+          <path
+            d="M76 24 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z"
+            fill="#fff6c2"
+          />
+        )}
+      </g>
+    </g>
+  );
 }
+
+/** For tests: the mole drawing on its own. */
+export const MoleArtForTest = MoleArt;
 
 /** A hole in the grass, with its mole when one is up. Original drawing. */
 function HoleArt({
@@ -161,9 +228,6 @@ function HoleArt({
   reduceMotion: boolean;
 }) {
   const clipId = useId();
-  const drop = mole ? (1 - heightOf(mole, reduceMotion)) * 62 : 62;
-  const fur = mole?.golden ? "#f2b705" : "#8a5a33";
-  const belly = mole?.golden ? "#ffe27a" : "#c79a6b";
   return (
     <svg
       viewBox="0 0 100 100"
@@ -177,29 +241,7 @@ function HoleArt({
       </clipPath>
       {mole && (
         <g clipPath={`url(#${clipId})`}>
-          <g transform={`translate(0 ${drop})`}>
-            <ellipse cx="50" cy="58" rx="27" ry="31" fill={fur} />
-            <ellipse cx="50" cy="68" rx="17" ry="18" fill={belly} />
-            <circle cx="40" cy="47" r="4" fill="#1d1d1d" />
-            <circle cx="60" cy="47" r="4" fill="#1d1d1d" />
-            <circle cx="41.3" cy="45.6" r="1.3" fill="#fff" />
-            <circle cx="61.3" cy="45.6" r="1.3" fill="#fff" />
-            <ellipse cx="50" cy="57" rx="6.5" ry="4.8" fill="#f28db2" />
-            <rect x="46" y="62" width="3.6" height="5.5" rx="1" fill="#fff" />
-            <rect x="50.4" y="62" width="3.6" height="5.5" rx="1" fill="#fff" />
-            <path
-              d="M30 56 L40 58 M30 61 L40 60 M70 56 L60 58 M70 61 L60 60"
-              stroke="#2b1a0d"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-            />
-            {mole.golden && (
-              <path
-                d="M76 24 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z"
-                fill="#fff6c2"
-              />
-            )}
-          </g>
+          <MoleArt key={mole.id} mole={mole} reduceMotion={reduceMotion} />
         </g>
       )}
       <path
@@ -212,17 +254,17 @@ function HoleArt({
   );
 }
 
-/** "+1" rising from a bopped hole for a moment. */
-function HitPop({ hit, elapsedMs }: { hit: Hit; elapsedMs: number }) {
-  const age = Math.min(1, (elapsedMs - hit.atMs) / HIT_SHOW_MS);
+/** "+1" rising from a bopped hole for a moment (CSS animation `mole-hit-pop`). */
+function HitPop({ hit, reduceMotion }: { hit: Hit; reduceMotion: boolean }) {
   return (
     <span
       aria-hidden="true"
       className="pointer-events-none absolute inset-x-0 top-1/4 text-center text-4xl font-black text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.6)]"
-      style={{
-        transform: `translateY(${-age * 40}%)`,
-        opacity: 1 - age,
-      }}
+      style={
+        reduceMotion
+          ? undefined
+          : { animation: `mole-hit-pop ${HIT_SHOW_MS}ms linear both` }
+      }
     >
       +{hit.points}
     </span>

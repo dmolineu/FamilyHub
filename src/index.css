@@ -216,6 +216,38 @@
   background: var(--muted-foreground);
 }
 
+/* Mole Bop (mole-bop-game.tsx): moles rise, duck and "+1"s float by CSS animation, not
+ * by re-rendering every frame (that stuttered on the wall's Pi). In SVG, px here are
+ * the drawing's own units (its viewBox is 100 wide). */
+@keyframes mole-rise {
+  from {
+    transform: translateY(62px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes mole-duck {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(62px);
+  }
+}
+
+@keyframes mole-hit-pop {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-40%);
+    opacity: 0;
+  }
+}
+
 @keyframes home-breathing-pulse {
   0%,
   100% {
