@@ -3,6 +3,7 @@ import {
   getFamily,
   registerFamily,
   seedBrowserAuth,
+  setMemberPin,
 } from "./helpers/api-helpers";
 import { clearStorage, waitForHydration } from "./helpers/test-helpers";
 
@@ -20,6 +21,16 @@ async function openGames(page: Page, isMobile: boolean) {
   }
   await press(page.getByRole("button", { name: "Games" }).last(), isMobile);
   await expect(page.getByText("Who is playing?")).toBeVisible();
+}
+
+/** A parent's own game asks for that parent's PIN every time; the pad sends it at 4 digits. */
+async function enterPin(page: Page, pin: string, isMobile: boolean) {
+  for (const digit of pin) {
+    await press(
+      page.getByRole("button", { name: digit, exact: true }),
+      isMobile,
+    );
+  }
 }
 
 test.describe("Games", () => {
@@ -40,6 +51,8 @@ test.describe("Games", () => {
         { name: "Maya", color: "teal" },
       ],
     });
+    const [mom] = registration.family.members;
+    await setMemberPin(request, registration.token, mom.id, "2468");
     await seedBrowserAuth(page, {
       ...registration,
       family: await getFamily(request, registration.token),
@@ -48,7 +61,8 @@ test.describe("Games", () => {
     await waitForHydration(page);
     await openGames(page, isMobile);
 
-    // Parents play free, any length (15 is not whole 2-minute blocks; kids only buy those).
+    // Parents play free, any length (15 is not whole 2-minute blocks; kids only buy those),
+    // after their own PIN.
     await press(
       page
         .getByRole("group", { name: "Who is playing?" })
@@ -59,6 +73,7 @@ test.describe("Games", () => {
       page.getByRole("button", { name: "15 minutes, free" }),
       isMobile,
     );
+    await enterPin(page, "2468", isMobile);
     await press(page.getByRole("button", { name: /Mole Bop/ }), isMobile);
     const player = page.getByRole("dialog", {
       name: "Mom is playing Mole Bop",
@@ -105,6 +120,8 @@ test.describe("Games", () => {
         { name: "Maya", color: "teal" },
       ],
     });
+    const [mom] = registration.family.members;
+    await setMemberPin(request, registration.token, mom.id, "2468");
     await seedBrowserAuth(page, {
       ...registration,
       family: await getFamily(request, registration.token),
@@ -129,6 +146,7 @@ test.describe("Games", () => {
       page.getByRole("button", { name: "No time limit, free" }),
       isMobile,
     );
+    await enterPin(page, "2468", isMobile);
 
     const checkFitsViewport = async (locator: Locator, label: string) => {
       const viewport = page.viewportSize();
