@@ -15,6 +15,7 @@ import {
   usePhotoUrl,
   useWeather,
 } from "@/api";
+import { useBirthdayContacts } from "@/api/hooks/use-birthday-contacts";
 import { ParentPinPad } from "@/components/chores/parent-pin-pad";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +46,9 @@ const SWIPE_PX = 50;
 /** Any more movement than this is not a tap either (e.g. a vertical drag). */
 const TAP_SLOP_PX = 12;
 const CLOCK_TICK_MS = 15_000;
+
+/** At most this many birthdays are listed on the screensaver. */
+const SCREENSAVER_BIRTHDAYS = 8;
 /**
  * Every 10 minutes the time, weather and birthdays move to another corner, so
  * no part of a wall panel shows the same bright digits for hours (burn-in;
@@ -207,6 +211,7 @@ export function Screensaver({
     onDismiss();
   };
 
+  const birthdayContacts = useBirthdayContacts();
   const night = useScreensaverStore((s) => s.night);
   // During this device's night hours the wall shows nothing at all; a tap still wakes it.
   const dark =
@@ -217,7 +222,13 @@ export function Screensaver({
   // takes every corner in turn instead of starting in the same one each time.
   const corner =
     CORNERS[Math.floor(now.getTime() / SCREENSAVER_SHIFT_MS) % CORNERS.length];
-  const birthdays = upcomingBirthdays(members, todayInZone(now, timeZone), 366);
+  // Relatives' and friends' birthdays too; only the soonest few, so a long list of
+  // friends can't grow over the photo.
+  const birthdays = upcomingBirthdays(
+    [...members, ...birthdayContacts],
+    todayInZone(now, timeZone),
+    366,
+  ).slice(0, SCREENSAVER_BIRTHDAYS);
   const current = weather.data?.data?.current;
   const WeatherIcon = current
     ? weatherIcon(current.weatherCode, current.isDay)

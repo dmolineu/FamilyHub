@@ -6,6 +6,8 @@ import type {
   AvatarPackDocument,
   AvatarPackSummary,
   BackupDocument,
+  BirthdayContact,
+  BirthdayContactRequest,
   CalendarWriteBody,
   CategoryDeleteResult,
   ChangePasswordRequest,
@@ -165,6 +167,10 @@ let mockAvatarPacks: MockAvatarPack[] = [];
 let mockRewardShop: RewardShop = { rewards: [], waiting: [] };
 let mockRewardIdCounter = 1;
 const MOCK_PARENT_PIN = "2468";
+
+/** Relatives' and friends' birthdays; empty unless a test seeds them. */
+let mockBirthdayContacts: BirthdayContact[] = [];
+let mockBirthdayContactIdCounter = 1;
 
 /** Followed teams and their games; empty unless a test seeds them. */
 let mockSports: {
@@ -602,6 +608,21 @@ export function resetMockWeather(): void {
 
 export function seedMockWeather(weather: WeatherData | null): void {
   mockWeather = weather;
+}
+
+export function resetMockBirthdayContacts(): void {
+  mockBirthdayContacts = [];
+  mockBirthdayContactIdCounter = 1;
+}
+
+/** Seeds the birthday contacts the mock API lists. */
+export function seedMockBirthdayContacts(contacts: BirthdayContact[]): void {
+  mockBirthdayContacts = structuredClone(contacts);
+}
+
+/** The birthday contacts as the mock API holds them now. */
+export function getMockBirthdayContacts(): BirthdayContact[] {
+  return mockBirthdayContacts;
 }
 
 export function resetMockSports(): void {
@@ -2473,6 +2494,49 @@ export const handlers = [
         ),
       ),
     );
+  }),
+
+  http.get(`${API_BASE}/birthday-contacts`, () =>
+    HttpResponse.json(
+      createApiResponse(
+        [...mockBirthdayContacts].sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+        ),
+      ),
+    ),
+  ),
+
+  http.post(`${API_BASE}/birthday-contacts`, async ({ request }) => {
+    const body = (await request.json()) as BirthdayContactRequest;
+    const contact: BirthdayContact = {
+      id: `contact-${mockBirthdayContactIdCounter++}`,
+      name: body.name.trim(),
+      birthday: body.birthday,
+      avatarUrl: body.avatarUrl ?? null,
+    };
+    mockBirthdayContacts.push(contact);
+    return HttpResponse.json(createApiResponse(contact, "Birthday added"), {
+      status: 201,
+    });
+  }),
+
+  http.put(`${API_BASE}/birthday-contacts/:id`, async ({ params, request }) => {
+    const body = (await request.json()) as BirthdayContactRequest;
+    const contact = mockBirthdayContacts.find((c) => c.id === params.id);
+    if (!contact) {
+      return HttpResponse.json({ message: "Not found" }, { status: 404 });
+    }
+    contact.name = body.name.trim();
+    contact.birthday = body.birthday;
+    contact.avatarUrl = body.avatarUrl ?? null;
+    return HttpResponse.json(createApiResponse(contact, "Birthday saved"));
+  }),
+
+  http.delete(`${API_BASE}/birthday-contacts/:id`, ({ params }) => {
+    mockBirthdayContacts = mockBirthdayContacts.filter(
+      (c) => c.id !== params.id,
+    );
+    return new HttpResponse(null, { status: 204 });
   }),
 
   http.get(`${API_BASE}/sports/teams`, () =>

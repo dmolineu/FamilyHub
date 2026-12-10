@@ -4,6 +4,7 @@ export {
   avatarPackService,
 } from "./avatar-pack.service";
 export { backupService } from "./backup.service";
+export { birthdayContactsService } from "./birthday-contacts.service";
 export { calendarService } from "./calendar.service";
 export { choreService } from "./chores.service";
 export { familyService } from "./family.service";

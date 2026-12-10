@@ -1,6 +1,7 @@
 import { setupServer } from "msw/node";
 import {
   API_BASE,
+  getMockBirthdayContacts,
   getMockChoresBoard,
   getMockEvents,
   getMockFamily,
@@ -8,6 +9,7 @@ import {
   getMockPhotos,
   handlers,
   resetMockAvatarPacks,
+  resetMockBirthdayContacts,
   resetMockChoresBoard,
   resetMockEvents,
   resetMockFamily,
@@ -23,6 +25,7 @@ import {
   resetMockUsers,
   resetMockWeather,
   seedMockAvatarPacks,
+  seedMockBirthdayContacts,
   seedMockCategoryCatalog,
   seedMockChoresBoard,
   seedMockEvents,
@@ -94,6 +97,7 @@ export function setupMswServer() {
     resetMockMealie();
     resetMockRecipes();
     resetMockAvatarPacks();
+    resetMockBirthdayContacts();
     resetMockRewards();
     resetMockSports();
     resetMockThemePacks();
@@ -106,12 +110,14 @@ export function setupMswServer() {
 // Re-export mock data helpers and constants
 export {
   API_BASE,
+  getMockBirthdayContacts,
   getMockChoresBoard,
   getMockEvents,
   getMockFamily,
   getMockMealsBoard,
   getMockPhotos,
   resetMockAvatarPacks,
+  resetMockBirthdayContacts,
   resetMockChoresBoard,
   resetMockEvents,
   resetMockFamily,
@@ -125,6 +131,7 @@ export {
   resetMockThemePacks,
   resetMockUsers,
   seedMockAvatarPacks,
+  seedMockBirthdayContacts,
   seedMockCategoryCatalog,
   seedMockChoresBoard,
   seedMockEvents,

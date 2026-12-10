@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { type FamilyApiResponse, familyKeys } from "@/api";
 import type { FamilyData } from "@/lib/types";
-import { setupMswServer } from "@/test/mocks/server";
+import { seedMockBirthdayContacts, setupMswServer } from "@/test/mocks/server";
 import { useCalendarEvents } from "./use-calendar";
 
 const FAMILY: FamilyData = {
@@ -55,5 +55,46 @@ describe("useCalendarEvents with birthdays", () => {
     expect(
       birthdays.map((e) => [e.title, format(e.date, "yyyy-MM-dd"), e.memberId]),
     ).toEqual([["Maya's birthday (turns 10)", "2026-10-28", "m1"]]);
+  });
+  it("adds relatives' and friends' birthdays to the whole family's calendar, not to one member's", async () => {
+    seedMockBirthdayContacts([
+      {
+        id: "c1",
+        name: "Grandma",
+        birthday: { month: 10, day: 27 },
+        avatarUrl: null,
+      },
+    ]);
+    const all = renderHook(
+      () =>
+        useCalendarEvents({ startDate: "2026-10-25", endDate: "2026-10-31" }),
+      { wrapper: wrapperWithFamily(FAMILY) },
+    );
+    await waitFor(() =>
+      expect(
+        (all.result.current.data?.data ?? [])
+          .filter((e) => e.source === "BIRTHDAY")
+          .map((e) => [e.title, format(e.date, "yyyy-MM-dd"), e.memberId]),
+      ).toEqual([
+        ["Grandma's birthday", "2026-10-27", ""],
+        ["Maya's birthday (turns 10)", "2026-10-28", "m1"],
+      ]),
+    );
+
+    const maya = renderHook(
+      () =>
+        useCalendarEvents({
+          startDate: "2026-10-25",
+          endDate: "2026-10-31",
+          memberId: "m1",
+        }),
+      { wrapper: wrapperWithFamily(FAMILY) },
+    );
+    await waitFor(() => expect(maya.result.current.isSuccess).toBe(true));
+    expect(
+      (maya.result.current.data?.data ?? [])
+        .filter((e) => e.source === "BIRTHDAY")
+        .map((e) => e.title),
+    ).toEqual(["Maya's birthday (turns 10)"]);
   });
 });

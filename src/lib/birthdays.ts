@@ -99,12 +99,15 @@ function pad(n: number): string {
 
 /**
  * Birthdays as read-only all-day calendar entries for `[startDate, endDate]`
- * ("yyyy-MM-dd", inclusive), shown in the member's own lane.
+ * ("yyyy-MM-dd", inclusive). A member's goes in their own lane; a contact's (a
+ * relative or friend with no profile) belongs to nobody, so it shows on the whole
+ * family's calendar but in no lane.
  */
 export function birthdayEventsInRange(
   members: MemberWithBirthday[],
   startDate: string,
   endDate: string,
+  owner: "member" | "contact" = "member",
 ): CalendarEvent[] {
   const startYear = Number(startDate.slice(0, 4));
   const endYear = Number(endDate.slice(0, 4));
@@ -116,8 +119,11 @@ export function birthdayEventsInRange(
       const iso = `${day.year}-${pad(day.month)}-${pad(day.day)}`;
       if (iso < startDate || iso > endDate) continue;
       const turning = member.birthday.year ? year - member.birthday.year : null;
+      const contact = owner === "contact";
       events.push({
-        id: `birthday:${member.id}:${year}`,
+        id: contact
+          ? `birthday:contact:${member.id}:${year}`
+          : `birthday:${member.id}:${year}`,
         title:
           turning !== null && turning > 0
             ? `${member.name}'s birthday (turns ${turning})`
@@ -125,7 +131,8 @@ export function birthdayEventsInRange(
         startTime: "12:00 AM",
         endTime: "11:59 PM",
         date: parseLocalDate(iso),
-        memberId: member.id,
+        memberId: contact ? "" : member.id,
+        ...(contact ? { memberIds: [] } : {}),
         isAllDay: true,
         source: "BIRTHDAY",
       });

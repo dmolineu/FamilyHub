@@ -17,6 +17,7 @@ import type {
   UpdateEventRequest,
 } from "@/lib/types";
 import { useSportsStore } from "@/stores/sports-store";
+import { useBirthdayContacts } from "./use-birthday-contacts";
 import { useFamilyData, useFamilyMembers } from "./use-family";
 import { useFollowedTeams, useSportsGames } from "./use-sports";
 
@@ -42,6 +43,7 @@ export function useCalendarEvents(
   // events, merged into whatever range the views ask for. A device can hide the games.
   const members = useFamilyMembers();
   const timeZone = useFamilyData()?.timezone;
+  const contacts = useBirthdayContacts();
   const { startDate, endDate, memberId } = params;
   const hideSports = useSportsStore((s) => s.hideSports);
   const revealedGameIds = useSportsStore((s) => s.revealedGameIds);
@@ -52,7 +54,13 @@ export function useCalendarEvents(
       const relevant = memberId
         ? members.filter((member) => member.id === memberId)
         : members;
-      const birthdays = birthdayEventsInRange(relevant, startDate, endDate);
+      // Relatives' and friends' birthdays belong to no member: whole-family views only.
+      const birthdays = [
+        ...birthdayEventsInRange(relevant, startDate, endDate),
+        ...(memberId
+          ? []
+          : birthdayEventsInRange(contacts, startDate, endDate, "contact")),
+      ].sort((a, b) => a.date.getTime() - b.date.getTime());
       const sports =
         hideSports || !games
           ? []
@@ -70,6 +78,7 @@ export function useCalendarEvents(
     },
     [
       members,
+      contacts,
       startDate,
       endDate,
       memberId,

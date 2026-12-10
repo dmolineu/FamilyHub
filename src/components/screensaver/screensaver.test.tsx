@@ -11,6 +11,7 @@ import {
 import type { FamilyMember, Photo, WeatherData } from "@/lib/types";
 import { useScreensaverStore } from "@/stores";
 import {
+  seedMockBirthdayContacts,
   seedMockPhotoSource,
   seedMockPhotos,
   seedMockWeather,
@@ -126,6 +127,52 @@ describe("Screensaver", () => {
     ]);
     // Mom has no birthday set, so she is not listed.
     expect(birthdays).not.toHaveTextContent("Mom");
+  });
+
+  it("counts down to relatives' and friends' birthdays too", async () => {
+    seedMockBirthdayContacts([
+      {
+        id: "c1",
+        name: "Grandma",
+        birthday: { month: 10, day: 30 },
+        avatarUrl: null,
+      },
+    ]);
+    renderWithUser(<Screensaver onDismiss={vi.fn()} shuffle={false} />);
+
+    const birthdays = await screen.findByRole("region", { name: "Birthdays" });
+    await waitFor(() =>
+      expect(
+        within(birthdays)
+          .getAllByRole("listitem")
+          .map((row) => row.textContent),
+      ).toEqual([
+        expect.stringMatching(/Maya.*In 3 days/),
+        expect.stringMatching(/Grandma.*In 5 days/),
+        expect.stringMatching(/Dad.*In 9 days/),
+        expect.stringMatching(/Leo.*In 219 days/),
+      ]),
+    );
+  });
+
+  it("shows only the 8 soonest birthdays, so a long list can't cover the photo", async () => {
+    seedMockBirthdayContacts(
+      Array.from({ length: 10 }, (_, i) => ({
+        id: `c${i}`,
+        name: `Friend ${i}`,
+        birthday: { month: 12, day: i + 1 },
+        avatarUrl: null,
+      })),
+    );
+    renderWithUser(<Screensaver onDismiss={vi.fn()} shuffle={false} />);
+
+    const birthdays = await screen.findByRole("region", { name: "Birthdays" });
+    await waitFor(() =>
+      expect(within(birthdays).getByText("Friend 5")).toBeInTheDocument(),
+    );
+    expect(within(birthdays).getAllByRole("listitem")).toHaveLength(8);
+    // Maya and Dad, then Friends 0 to 5; Friends 6 to 9 and Leo wait their turn.
+    expect(within(birthdays).queryByText("Friend 6")).not.toBeInTheDocument();
   });
 
   it("moves to the next photo every 10 seconds", async () => {

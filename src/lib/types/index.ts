@@ -2,6 +2,7 @@ export * from "./api-response";
 export * from "./auth";
 export * from "./avatars";
 export * from "./backup";
+export * from "./birthday-contacts";
 export * from "./calendar";
 export * from "./chores";
 export * from "./family";

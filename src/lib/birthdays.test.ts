@@ -109,3 +109,37 @@ describe("birthdayEventsInRange", () => {
     );
   });
 });
+
+describe("birthdayEventsInRange for contacts", () => {
+  it("gives a relative's or friend's birthday to nobody's lane, with its own id", () => {
+    const events = birthdayEventsInRange(
+      [
+        {
+          id: "c1",
+          name: "Grandma",
+          birthday: { month: 11, day: 1, year: 1950 },
+        },
+      ],
+      "2026-10-01",
+      "2026-11-30",
+      "contact",
+    );
+    expect(
+      events.map((e) => [
+        e.id,
+        e.title,
+        format(e.date, "yyyy-MM-dd"),
+        e.memberId,
+        e.memberIds,
+      ]),
+    ).toEqual([
+      [
+        "birthday:contact:c1:2026",
+        "Grandma's birthday (turns 76)",
+        "2026-11-01",
+        "",
+        [],
+      ],
+    ]);
+  });
+});
