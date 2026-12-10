@@ -113,6 +113,9 @@ test.describe("Games", () => {
     request,
     isMobile,
   }) => {
+    // Opens every game twice (wall size, then laptop size): WebKit on CI ran past the
+    // 60 s default once the parent's PIN step was added (2026-12-10).
+    test.slow();
     const registration = await registerFamily(request, {
       familyName: "Fit Family",
       members: [
@@ -245,7 +248,11 @@ test.describe("Games", () => {
           `${game.name} horizontal overflow`,
         ).toBeLessThanOrEqual(metrics.clientWidth);
 
-        await checkFitsViewport(game.target(player), game.name);
+        // A canvas game can re-render just after it shows, leaving no box for a moment
+        // (WebKit, Brick Breaker, 2026-12-10): measure again until it settles.
+        await expect(async () => {
+          await checkFitsViewport(game.target(player), game.name);
+        }).toPass({ timeout: 5_000 });
         await press(
           player.getByRole("button", { name: "Change game" }),
           isMobile,
