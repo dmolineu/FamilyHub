@@ -1,5 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { HttpResponse, http } from "msw";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { AGENT_URL } from "@/lib/games-agent";
 import { useAppStore } from "@/stores";
+import { useDisplayStore } from "@/stores/display-store";
+import { server, setupMswServer } from "@/test/mocks/server";
 import { render, renderWithUser, screen } from "@/test/test-utils";
 import { NavigationTabs } from "./navigation-tabs";
 
@@ -72,5 +76,86 @@ describe("NavigationTabs", () => {
     expect(
       await screen.findByRole("heading", { name: /lock screen/i }),
     ).toBeInTheDocument();
+  });
+
+  // The wall's Power button (user, 2026-12-09): the Pi 5 has no sleep, so the
+  // wall's own helper shuts it down; its power button starts it again.
+  describe("Power (wall only)", () => {
+    setupMswServer();
+    afterEach(() => useDisplayStore.setState({ mode: "standard" }));
+
+    function helper({ answers = true } = {}) {
+      const calls: string[] = [];
+      server.use(
+        http.get(`${AGENT_URL}/status`, () =>
+          answers
+            ? HttpResponse.json({ playing: false })
+            : HttpResponse.error(),
+        ),
+        http.post(`${AGENT_URL}/shutdown`, () => {
+          calls.push("shutdown");
+          return HttpResponse.json(
+            { message: "Turning off." },
+            { status: 202 },
+          );
+        }),
+      );
+      return calls;
+    }
+
+    it("is not offered off the wall, and never asks for the helper there", () => {
+      render(<NavigationTabs />);
+      expect(
+        screen.queryByRole("button", { name: /^power$/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("is not offered on a wall screen without the helper", async () => {
+      useDisplayStore.setState({ mode: "wall" });
+      helper({ answers: false });
+      render(<NavigationTabs />);
+      await screen.findByRole("button", { name: /^lock$/i });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(
+        screen.queryByRole("button", { name: /^power$/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("sits just above Lock on the wall", async () => {
+      useDisplayStore.setState({ mode: "wall" });
+      helper();
+      render(<NavigationTabs />);
+      const power = await screen.findByRole("button", { name: /^power$/i });
+      const lock = screen.getByRole("button", { name: /^lock$/i });
+      expect(power.nextElementSibling).toBe(lock);
+      expect(power).toHaveClass("mt-auto");
+      expect(lock).not.toHaveClass("mt-auto");
+    });
+
+    it("asks first; Cancel leaves the screen on", async () => {
+      useDisplayStore.setState({ mode: "wall" });
+      const calls = helper();
+      const { user } = renderWithUser(<NavigationTabs />);
+      await user.click(await screen.findByRole("button", { name: /^power$/i }));
+      expect(
+        await screen.findByRole("dialog", {
+          name: /turn off the wall screen/i,
+        }),
+      ).toHaveTextContent(/press the button on the Pi/i);
+      await user.click(screen.getByRole("button", { name: /cancel/i }));
+      expect(calls).toEqual([]);
+    });
+
+    it("turns the screen off when confirmed", async () => {
+      useDisplayStore.setState({ mode: "wall" });
+      const calls = helper();
+      const { user } = renderWithUser(<NavigationTabs />);
+      await user.click(await screen.findByRole("button", { name: /^power$/i }));
+      await user.click(
+        await screen.findByRole("button", { name: /^turn off$/i }),
+      );
+      expect(await screen.findByText(/turning off/i)).toBeInTheDocument();
+      expect(calls).toEqual(["shutdown"]);
+    });
   });
 });

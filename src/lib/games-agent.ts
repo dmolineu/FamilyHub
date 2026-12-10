@@ -78,3 +78,29 @@ export async function agentStatus(): Promise<{
     endsAt?: string;
   };
 }
+
+/**
+ * Whether this screen has the wall's helper (the Pi behind the wall). Phones and
+ * laptops have none, so this answers false there after a short wait.
+ */
+export async function hasScreenHelper(): Promise<boolean> {
+  try {
+    const response = await fetch(`${AGENT_URL}/status`, {
+      signal: AbortSignal.timeout(PROBE_MS),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Turns the wall's Pi off (it has no sleep); its own power button starts it again.
+ * The helper answers before it shuts down.
+ */
+export async function shutDownScreen(): Promise<void> {
+  const response = await fetch(`${AGENT_URL}/shutdown`, { method: "POST" });
+  if (!response.ok) {
+    throw new Error(`The screen didn't turn off (${response.status}).`);
+  }
+}
