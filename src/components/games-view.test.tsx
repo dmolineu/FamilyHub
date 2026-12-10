@@ -11,6 +11,7 @@ import type {
 } from "@/lib/types";
 import { useScreensaverStore } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
+import { useParentGraceStore } from "@/stores/parent-grace-store";
 import { API_BASE, server, setupMswServer } from "@/test/mocks/server";
 import {
   act,
@@ -78,7 +79,18 @@ describe("GamesView", () => {
   let started: Array<Record<string, unknown>>;
   let scores: GameBestScore[];
 
+  // A parent's own game needs that parent's PIN (user, 2026-12-09); the server's
+  // unlock turns Mom's 2468 into the pass the start request carries.
+  const MOM_PASS = { approverMemberId: "mom", pin: "pp_mom" };
+  async function enterMomsPin(user: {
+    keyboard: (text: string) => Promise<void>;
+  }) {
+    expect(await screen.findByLabelText(/Mom's PIN/)).toBeInTheDocument();
+    await user.keyboard("2468");
+  }
+
   beforeEach(() => {
+    useParentGraceStore.setState({ grace: null });
     settings = { ...SETTINGS };
     points = [
       { memberId: "mom", memberName: "Mom", role: "PARENT", points: 0 },
@@ -112,6 +124,18 @@ describe("GamesView", () => {
           : session(Number(body.minutes), Number(body.minutes) * 60_000);
         active = [made];
         return HttpResponse.json({ data: made, message: "" }, { status: 201 });
+      }),
+      http.post(`${API_BASE}/family/unlock`, async ({ request }) => {
+        const body = (await request.json()) as { pin: string };
+        return body.pin === "2468"
+          ? HttpResponse.json({
+              data: { pass: "pp_mom", expiresAt: "2099-01-01T00:00:00Z" },
+              message: "Unlocked",
+            })
+          : HttpResponse.json(
+              { message: "Wrong PIN for Mom. 4 tries left." },
+              { status: 403 },
+            );
       }),
       http.post(`${API_BASE}/games/sessions/:id/end`, () => {
         active = [];
@@ -268,9 +292,24 @@ describe("GamesView", () => {
       "90 minutes, free",
     ]);
     await user.click(screen.getByRole("button", { name: "30 minutes, free" }));
+    await enterMomsPin(user);
     await waitFor(() =>
-      expect(started).toEqual([{ memberId: "mom", minutes: 30 }]),
+      expect(started).toEqual([{ memberId: "mom", minutes: 30, ...MOM_PASS }]),
     );
+  });
+
+  it("a parent's own game waits for that parent's PIN, even when kids need none", async () => {
+    // Parents play free, so a kid tapping Mom must not get free time.
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Mom/ }));
+    await user.click(
+      await screen.findByRole("button", { name: "15 minutes, free" }),
+    );
+    expect(await screen.findByLabelText(/Mom's PIN/)).toBeInTheDocument();
+    expect(started).toEqual([]);
+    await user.keyboard("1111");
+    expect(await screen.findByText(/Wrong PIN/)).toBeInTheDocument();
+    expect(started).toEqual([]);
   });
 
   it("parents can pick any number of minutes with + and −", async () => {
@@ -291,8 +330,9 @@ describe("GamesView", () => {
     await user.click(
       within(picker).getByRole("button", { name: "Play 50 minutes, free" }),
     );
+    await enterMomsPin(user);
     await waitFor(() =>
-      expect(started).toEqual([{ memberId: "mom", minutes: 50 }]),
+      expect(started).toEqual([{ memberId: "mom", minutes: 50, ...MOM_PASS }]),
     );
   });
 
@@ -302,8 +342,11 @@ describe("GamesView", () => {
     await user.click(
       await screen.findByRole("button", { name: "No time limit, free" }),
     );
+    await enterMomsPin(user);
     await waitFor(() =>
-      expect(started).toEqual([{ memberId: "mom", unlimited: true }]),
+      expect(started).toEqual([
+        { memberId: "mom", unlimited: true, ...MOM_PASS },
+      ]),
     );
     expect(await screen.findByText(/no time limit/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Memory Match/ }));

@@ -48,10 +48,17 @@ const DEFAULT_MAX_POINTS = 15;
  */
 const STOPPED_ELSEWHERE_MS = 30_000;
 
+/** The PIN pad's go button for a length, or for a parent's game with no limit. */
+function startLabel(minutes: number | "unlimited"): string {
+  return minutes === "unlimited"
+    ? "Start, no time limit"
+    : `Start ${minutes} minutes`;
+}
+
 type Step =
   | { kind: "who" }
   | { kind: "length"; memberId: string }
-  | { kind: "pin"; memberId: string; minutes: number }
+  | { kind: "pin"; memberId: string; minutes: number | "unlimited" }
   // The session just bought rides along, for a game picked before the running list
   // has caught up with it.
   | { kind: "pick"; memberId: string; session?: GameSession }
@@ -192,6 +199,16 @@ export function GamesView() {
   const memberName = (memberId: string) =>
     members.find((m) => m.id === memberId)?.name ?? "Someone";
 
+  // A parent's own game always needs that parent's PIN: parents play free, so a kid
+  // must not get free time by tapping a parent's name (user, 2026-12-09). Kids need
+  // a parent's OK only when the family turns "A parent's PIN to start" on.
+  const needsPin = (memberId: string) =>
+    isKid(memberId) ? settings?.pinToStart === true : true;
+  const startOrAsk = (memberId: string, minutes: number | "unlimited") =>
+    needsPin(memberId)
+      ? setStep({ kind: "pin", memberId, minutes })
+      : buy(memberId, minutes);
+
   const buy = async (
     memberId: string,
     minutes: number | "unlimited",
@@ -212,11 +229,7 @@ export function GamesView() {
         e instanceof Error ? e.message : "That didn't go through.";
       if (approver) throw e;
       setError(message);
-      if (
-        e instanceof ApiException &&
-        e.status === 403 &&
-        minutes !== "unlimited"
-      )
+      if (e instanceof ApiException && e.status === 403)
         setStep({ kind: "pin", memberId, minutes });
     }
   };
@@ -355,13 +368,11 @@ export function GamesView() {
           <div className="grid grid-cols-2 gap-3">
             {(isKid(step.memberId) ? lengthsFor(settings) : PARENT_LENGTHS).map(
               (minutes) => {
-                const member = members.find((m) => m.id === step.memberId);
                 // Parents play free (user, 2026-11-29).
                 const cost = isKid(step.memberId)
                   ? costOf(minutes, settings)
                   : 0;
                 const price = cost === 0 ? "free" : `${cost} points`;
-                const needsPin = settings.pinToStart && member?.role === "KID";
                 return (
                   <Button
                     key={minutes}
@@ -370,15 +381,7 @@ export function GamesView() {
                     disabled={
                       cost > freePoints(step.memberId) || startSession.isPending
                     }
-                    onClick={() =>
-                      needsPin
-                        ? setStep({
-                            kind: "pin",
-                            memberId: step.memberId,
-                            minutes,
-                          })
-                        : buy(step.memberId, minutes)
-                    }
+                    onClick={() => startOrAsk(step.memberId, minutes)}
                   >
                     <span>{minutes} minutes</span>
                     <span className="text-sm font-normal opacity-80">
@@ -395,7 +398,7 @@ export function GamesView() {
                 className="min-h-16 w-full text-lg"
                 aria-label="No time limit, free"
                 disabled={startSession.isPending}
-                onClick={() => buy(step.memberId, "unlimited")}
+                onClick={() => startOrAsk(step.memberId, "unlimited")}
               >
                 No time limit
                 <span className="text-sm font-normal opacity-80">free</span>
@@ -434,7 +437,7 @@ export function GamesView() {
                   className="min-h-12 text-base"
                   aria-label={`Play ${otherMinutes} minutes, free`}
                   disabled={startSession.isPending}
-                  onClick={() => buy(step.memberId, otherMinutes)}
+                  onClick={() => startOrAsk(step.memberId, otherMinutes)}
                 >
                   Play {otherMinutes} minutes
                 </Button>
@@ -453,13 +456,24 @@ export function GamesView() {
           >
             ← Back
           </Button>
-          <ParentPinPad
-            prompt="A parent's OK to play"
-            submitLabel={`Start ${step.minutes} minutes`}
-            onSubmit={(approverId, pin) =>
-              buy(step.memberId, step.minutes, { id: approverId, pin })
-            }
-          />
+          {isKid(step.memberId) ? (
+            <ParentPinPad
+              prompt="A parent's OK to play"
+              submitLabel={startLabel(step.minutes)}
+              onSubmit={(approverId, pin) =>
+                buy(step.memberId, step.minutes, { id: approverId, pin })
+              }
+            />
+          ) : (
+            <ParentPinPad
+              prompt={`${memberName(step.memberId)}'s PIN to play`}
+              submitLabel={startLabel(step.minutes)}
+              memberId={step.memberId}
+              onSubmit={(approverId, pin) =>
+                buy(step.memberId, step.minutes, { id: approverId, pin })
+              }
+            />
+          )}
         </div>
       )}
 
