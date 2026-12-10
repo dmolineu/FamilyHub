@@ -24,6 +24,12 @@ interface ParentPinPadProps {
   onSubmit: (approverMemberId: string, pin: string) => Promise<unknown>;
   /** Only this parent may answer: the pad starts on their PIN and offers nobody else. */
   memberId?: string;
+  /**
+   * Always ask for the PIN, even within a parent's 5 minutes on this device.
+   * For a parent's own free game, so a kid can't start one as them just after
+   * they approved something (user, 2026-12-09).
+   */
+  askEveryTime?: boolean;
 }
 
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
@@ -81,13 +87,14 @@ function namesList(names: string[]): string {
  * Within 5 minutes of a parent unlocking on this device it asks nothing new: it
  * goes ahead as that parent, and asks only if the server refuses. "Not Mom?"
  * ends that and shows the faces. Given a `memberId` (a parent's own profile),
- * only that parent's PIN will do.
+ * only that parent's PIN will do. `askEveryTime` turns the 5 minutes off here.
  */
 export function ParentPinPad({
   prompt,
   submitLabel,
   onSubmit,
   memberId,
+  askEveryTime = false,
 }: ParentPinPadProps) {
   const members = useFamilyMembers();
   const unlock = useParentUnlock();
@@ -111,7 +118,7 @@ export function ParentPinPad({
   // Another parent's unlock does not stand in for the one parent asked for.
   const outerSession = useParentSession();
   const session =
-    memberId && outerSession?.approverMemberId !== memberId
+    askEveryTime || (memberId && outerSession?.approverMemberId !== memberId)
       ? null
       : outerSession;
   const [askAgain, setAskAgain] = useState(false);

@@ -312,6 +312,27 @@ describe("ParentPinPad passes and app codes", () => {
     expect(onSubmit).toHaveBeenCalledWith("mom", "pp_mom");
   });
 
+  it("asks for the PIN within the 5 minutes when told to ask every time", async () => {
+    useParentGraceStore.getState().start({
+      approverMemberId: "mom",
+      approverName: "Mom",
+      pin: "pp_mom",
+      expiresAt: Date.now() + 300_000,
+    });
+    renderWithUser(
+      <ParentPinPad
+        prompt="Mom's PIN to play"
+        submitLabel="Play"
+        memberId="mom"
+        askEveryTime
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText("Mom's PIN")).toBeInTheDocument();
+    expect(screen.queryByText(/Going ahead as Mom/)).not.toBeInTheDocument();
+  });
+
   it("lets someone say they are not that parent, which ends the 5 minutes", async () => {
     useParentGraceStore.getState().start({
       approverMemberId: "mom",

@@ -469,6 +469,7 @@ export function GamesView() {
               prompt={`${memberName(step.memberId)}'s PIN to play`}
               submitLabel={startLabel(step.minutes)}
               memberId={step.memberId}
+              askEveryTime
               onSubmit={(approverId, pin) =>
                 buy(step.memberId, step.minutes, { id: approverId, pin })
               }

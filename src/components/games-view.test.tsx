@@ -298,6 +298,25 @@ describe("GamesView", () => {
     );
   });
 
+  it("a parent's game asks for the PIN even right after that parent unlocked", async () => {
+    // The user, 2026-12-09: games always ask parents, with no 5-minute shortcut,
+    // so a kid can't start Mom's free game just after she approved chores.
+    useParentGraceStore.getState().start({
+      approverMemberId: "mom",
+      approverName: "Mom",
+      pin: "pp_mom",
+      expiresAt: Date.now() + 300_000,
+    });
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Mom/ }));
+    await user.click(
+      await screen.findByRole("button", { name: "15 minutes, free" }),
+    );
+    expect(await screen.findByLabelText(/Mom's PIN/)).toBeInTheDocument();
+    expect(screen.queryByText(/Going ahead as Mom/)).not.toBeInTheDocument();
+    expect(started).toEqual([]);
+  });
+
   it("a parent's own game waits for that parent's PIN, even when kids need none", async () => {
     // Parents play free, so a kid tapping Mom must not get free time.
     const { user } = renderWithUser(<GamesView />);
