@@ -9,11 +9,25 @@ export const themePackKeys = {
   list: () => [...themePackKeys.all, "list"] as const,
 };
 
-/** The family's imported looks, for the Appearance picker and members' own looks. */
+/**
+ * Packs by name, ignoring case and accents, so every picker lists them the same
+ * way however the server orders them (the user asked for A to Z, 2026-12-09).
+ */
+function byName(packs: ThemePackSummary[]): ThemePackSummary[] {
+  return [...packs].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, {
+      sensitivity: "base",
+      numeric: true,
+    }),
+  );
+}
+
+/** The family's imported looks, A to Z, for the Appearance picker and members' own looks. */
 export function useThemePacks(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: themePackKeys.list(),
     queryFn: themePackService.list,
+    select: byName,
     staleTime: 5 * 60 * 1000,
     enabled: options?.enabled ?? true,
   });

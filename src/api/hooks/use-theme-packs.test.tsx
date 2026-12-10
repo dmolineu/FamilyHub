@@ -72,6 +72,29 @@ describe("theme pack hooks", () => {
     expect(result.current.data?.[0].dark).toBe(true);
   });
 
+  it("lists the packs alphabetically, whatever order the server keeps them in", async () => {
+    // The user, 2026-12-09: the pickers grew to twelve looks in import order.
+    const named = (name: string): ThemePackDocument => ({ ...PADRES, name });
+    seedMockThemePacks([
+      named("Pokémon (night)"),
+      named("beach (day)"),
+      named("Brain (night)"),
+      named("Chiefs (day)"),
+      named("Brain (day)"),
+    ]);
+    const { result } = renderHook(() => useThemePacks(), {
+      wrapper: createWrapper(createClient()),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.map((p) => p.name)).toEqual([
+      "beach (day)",
+      "Brain (day)",
+      "Brain (night)",
+      "Chiefs (day)",
+      "Pokémon (night)",
+    ]);
+  });
+
   it("imports a pack and refreshes the list", async () => {
     const client = createClient();
     const wrapper = createWrapper(client);
