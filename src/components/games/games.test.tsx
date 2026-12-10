@@ -6,8 +6,10 @@ import { BrickBreakerGame } from "./brick-breaker-game";
 import { BubblePopGame } from "./bubble-pop-game";
 import { FourInARowGame } from "./four-in-a-row-game";
 import { FruitChopGame } from "./fruit-chop-game";
+import type { Puzzle } from "./logic/pupduku";
 import { MemoryMatchGame } from "./memory-match-game";
 import { MoleBopGame } from "./mole-bop-game";
+import { PupdukuGame } from "./pupduku-game";
 import { SlideMergeGame } from "./slide-merge-game";
 
 /** No shuffling: pairs sit side by side. */
@@ -410,5 +412,101 @@ describe("Air Hockey", () => {
     fireEvent.click(screen.getByRole("button", { name: "Play the hub" }));
     expect(screen.getByText("You 0 – 0 Hub")).toBeInTheDocument();
     expect(screen.getByText(/First to 7/)).toBeInTheDocument();
+  });
+});
+
+/** The 5 x 5 puzzle from the logic tests: its one answer is (0,0) (1,2) (2,4) (3,1) (4,3). */
+const PUP_PUZZLE: Puzzle = {
+  size: 5,
+  regions: [
+    [0, 0, 1, 1, 1],
+    [1, 1, 1, 1, 2],
+    [1, 1, 1, 1, 2],
+    [1, 3, 1, 1, 1],
+    [1, 3, 3, 4, 1],
+  ],
+  solution: [0, 2, 4, 1, 3],
+};
+
+describe("Pupduku", () => {
+  afterEach(() => vi.useRealTimers());
+
+  const square = (row: number, col: number) =>
+    screen.getByRole("button", {
+      name: new RegExp(`^Row ${row}, column ${col},`),
+    });
+
+  it("offers board sizes, then a board of that size", async () => {
+    const { user } = renderWithUser(<PupdukuGame />);
+    for (const size of ["5 × 5", "6 × 6", "7 × 7", "8 × 8"]) {
+      expect(
+        screen.getByRole("button", { name: new RegExp(size) }),
+      ).toBeInTheDocument();
+    }
+    await user.click(screen.getByRole("button", { name: /6 × 6/ }));
+    expect(
+      within(screen.getByRole("group", { name: "Pupduku board" })).getAllByRole(
+        "button",
+      ),
+    ).toHaveLength(36);
+  });
+
+  it("a tap marks a cross, a second a puppy, a third clears it; clashing puppies say so", async () => {
+    const { user } = renderWithUser(
+      <PupdukuGame makePuzzle={() => PUP_PUZZLE} />,
+    );
+    await user.click(screen.getByRole("button", { name: /5 × 5/ }));
+    await user.click(square(1, 1));
+    expect(square(1, 1)).toHaveAccessibleName("Row 1, column 1, cross");
+    await user.click(square(1, 1));
+    expect(square(1, 1)).toHaveAccessibleName("Row 1, column 1, puppy");
+    await user.click(square(2, 2));
+    await user.click(square(2, 2));
+    expect(square(1, 1)).toHaveAccessibleName(
+      "Row 1, column 1, puppy, clashes",
+    );
+    expect(square(2, 2)).toHaveAccessibleName(
+      "Row 2, column 2, puppy, clashes",
+    );
+    await user.click(square(2, 2));
+    expect(square(2, 2)).toHaveAccessibleName("Row 2, column 2, empty");
+    expect(square(1, 1)).toHaveAccessibleName("Row 1, column 1, puppy");
+  });
+
+  it("says solved, with the time, and reports the score once", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onScore = vi.fn();
+    const { user } = renderWithUser(
+      <PupdukuGame makePuzzle={() => PUP_PUZZLE} onScore={onScore} />,
+    );
+    await user.click(screen.getByRole("button", { name: /5 × 5/ }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(screen.getByText(/1:0\d/)).toBeInTheDocument();
+    for (const [r, c] of PUP_PUZZLE.solution.map((c, r) => [r, c])) {
+      await user.click(square(r + 1, c + 1));
+      await user.click(square(r + 1, c + 1));
+    }
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /Solved in 1:0\d/,
+    );
+    expect(onScore).toHaveBeenCalledTimes(1);
+    expect(onScore.mock.calls[0][0]).toBeLessThanOrEqual(440);
+    expect(onScore.mock.calls[0][0]).toBeGreaterThan(420);
+    expect(square(1, 1)).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "New puzzle" }));
+    expect(square(1, 1)).toHaveAccessibleName("Row 1, column 1, empty");
+  });
+
+  it("reports nothing when closed before it is solved", async () => {
+    const onScore = vi.fn();
+    const { user, unmount } = renderWithUser(
+      <PupdukuGame makePuzzle={() => PUP_PUZZLE} onScore={onScore} />,
+    );
+    await user.click(screen.getByRole("button", { name: /5 × 5/ }));
+    await user.click(square(1, 1));
+    unmount();
+    expect(onScore).not.toHaveBeenCalled();
   });
 });

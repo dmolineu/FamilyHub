@@ -1,0 +1,241 @@
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { HubGameProps } from "./catalog";
+import {
+  clashes,
+  cycleCell,
+  emptyMarks,
+  isSolved,
+  type Marks,
+  newPupdukuPuzzle,
+  type Puzzle,
+  scoreFor,
+} from "./logic/pupduku";
+import { useReportScore } from "./use-report-score";
+
+/** The board sizes offered, smallest (for the kids) first. */
+const SIZES: ReadonlyArray<{ size: number; label: string }> = [
+  { size: 5, label: "5 × 5 Easy" },
+  { size: 6, label: "6 × 6" },
+  { size: 7, label: "7 × 7" },
+  { size: 8, label: "8 × 8 Hard" },
+];
+
+/**
+ * One soft colour per patch. Light on purpose in both themes: the dark patch borders and
+ * the puppies need a light square to stand on, and the borders carry the shapes for
+ * anyone who can't tell two colours apart.
+ */
+const PATCH_COLOURS = [
+  "#fde68a",
+  "#bfdbfe",
+  "#fbcfe8",
+  "#bbf7d0",
+  "#ddd6fe",
+  "#fed7aa",
+  "#a5f3fc",
+  "#e9d5ff",
+  "#d9f99d",
+  "#fecaca",
+];
+
+const THICK = "3px solid rgb(30 30 40 / 0.75)";
+const THIN = "1px solid rgb(30 30 40 / 0.15)";
+
+interface PupdukuGameProps extends HubGameProps {
+  /** Makes the puzzle for a size; a test hands in a fixed one. */
+  makePuzzle?: (size: number) => Puzzle;
+}
+
+function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Pupduku: put one puppy in every row, column and coloured patch, with no two puppies
+ * touching, not even at a corner. Tap a square once for a cross (no puppy here), twice
+ * for a puppy, three times to clear it. Each puzzle is new and has exactly one answer.
+ * The score is higher on bigger boards and for faster solves; only a solve counts.
+ */
+export function PupdukuGame({
+  onScore,
+  makePuzzle = (size) => newPupdukuPuzzle(size),
+}: PupdukuGameProps) {
+  const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
+  const [marks, setMarks] = useState<Marks>([]);
+  const [startedAt, setStartedAt] = useState(0);
+  const [now, setNow] = useState(0);
+
+  const solved = puzzle !== null && isSolved(puzzle, marks);
+  const seconds = (now - startedAt) / 1000;
+  const [solvedIn, setSolvedIn] = useState<number | null>(null);
+  const score =
+    solvedIn === null || !puzzle ? 0 : scoreFor(puzzle.size, solvedIn);
+  useReportScore(onScore, score, solvedIn !== null);
+
+  // The clock ticks while a puzzle is on, and stops at the solve.
+  useEffect(() => {
+    if (!puzzle || solved) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [puzzle, solved]);
+
+  useEffect(() => {
+    if (solved && solvedIn === null)
+      setSolvedIn((Date.now() - startedAt) / 1000);
+  }, [solved, solvedIn, startedAt]);
+
+  const clashing = useMemo(
+    () => (puzzle ? clashes(puzzle, marks) : new Set<string>()),
+    [puzzle, marks],
+  );
+
+  const start = (size: number) => {
+    const next = makePuzzle(size);
+    const at = Date.now();
+    setPuzzle(next);
+    setMarks(emptyMarks(next.size));
+    setStartedAt(at);
+    setNow(at);
+    setSolvedIn(null);
+  };
+
+  if (!puzzle) {
+    return (
+      <div className="mx-auto flex h-full w-full max-w-md flex-col items-center justify-center gap-4 p-4 text-center">
+        <p className="text-4xl" aria-hidden="true">
+          🐶
+        </p>
+        <p className="text-lg text-foreground">
+          One puppy in every row, every column and every colour. Puppies can't
+          touch, not even at the corners.
+        </p>
+        <div className="grid w-full grid-cols-2 gap-3">
+          {SIZES.map(({ size, label }) => (
+            <Button
+              key={size}
+              className="min-h-14 text-lg"
+              onClick={() => start(size)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const { size, regions } = puzzle;
+  const differs = (r: number, c: number, nr: number, nc: number) =>
+    regions[nr]?.[nc] !== undefined && regions[nr][nc] !== regions[r][c];
+
+  return (
+    <div className="mx-auto flex h-full min-h-0 w-full flex-col items-center gap-2 p-3 sm:gap-3 sm:p-4">
+      <div className="flex shrink-0 items-center gap-3">
+        <p className="text-lg font-semibold tabular-nums text-foreground">
+          ⏱ {clock(solvedIn ?? seconds)}
+        </p>
+        {solvedIn === null && (
+          <>
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={() => start(size)}
+            >
+              New puzzle
+            </Button>
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setPuzzle(null)}
+            >
+              Size
+            </Button>
+          </>
+        )}
+      </div>
+      <p className="shrink-0 text-center text-sm text-muted-foreground">
+        Tap once for ✕, twice for 🐶. One in every row, column and colour; no
+        touching.
+      </p>
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
+        <div className="relative aspect-square h-[min(100cqw,100cqh,40rem)] w-[min(100cqw,100cqh,40rem)]">
+          {/* biome-ignore lint/a11y/useSemanticElements: a board of buttons, not a form group */}
+          <div
+            role="group"
+            aria-label="Pupduku board"
+            className="grid h-full w-full overflow-hidden rounded-xl"
+            style={{
+              gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${size}, minmax(0, 1fr))`,
+              border: THICK,
+            }}
+          >
+            {marks.flatMap((line, r) =>
+              line.map((mark, c) => {
+                const clash = clashing.has(`${r},${c}`);
+                const said =
+                  mark === "pup"
+                    ? "puppy"
+                    : mark === "cross"
+                      ? "cross"
+                      : "empty";
+                return (
+                  <button
+                    key={`${r}-${c}`}
+                    type="button"
+                    disabled={solved}
+                    aria-label={`Row ${r + 1}, column ${c + 1}, ${said}${clash ? ", clashes" : ""}`}
+                    onClick={() => setMarks((m) => cycleCell(m, r, c))}
+                    className={cn(
+                      "flex h-full w-full min-h-0 min-w-0 select-none items-center justify-center text-[clamp(1rem,calc(60cqmin/var(--pup-size)),3rem)] leading-none text-slate-700 transition-transform active:scale-95 disabled:cursor-default",
+                      clash && "animate-pulse",
+                    )}
+                    style={
+                      {
+                        "--pup-size": size,
+                        backgroundColor: clash
+                          ? "#fca5a5"
+                          : PATCH_COLOURS[regions[r][c] % PATCH_COLOURS.length],
+                        borderTop:
+                          r > 0 && differs(r, c, r - 1, c) ? THICK : THIN,
+                        borderLeft:
+                          c > 0 && differs(r, c, r, c - 1) ? THICK : THIN,
+                      } as CSSProperties
+                    }
+                  >
+                    {mark === "pup" ? "🐶" : mark === "cross" ? "✕" : ""}
+                  </button>
+                );
+              }),
+            )}
+          </div>
+          {solvedIn !== null && (
+            <div
+              role="status"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-xl bg-background/85 p-4 text-center"
+            >
+              <p className="text-2xl font-bold text-foreground">
+                🐶 Solved in {clock(solvedIn)}! Score {score}.
+              </p>
+              <div className="flex gap-3">
+                <Button className="min-h-11" onClick={() => start(size)}>
+                  New puzzle
+                </Button>
+                <Button
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() => setPuzzle(null)}
+                >
+                  Other size
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
