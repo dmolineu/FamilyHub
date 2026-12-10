@@ -87,7 +87,10 @@ export function LargeNowHero({
           {/* line-clamp keeps extreme titles from burying the state strip
               below the fold on tablet heights (spec allows intentional
               truncation; the full title lives in the aria-label). */}
-          <h2 className="line-clamp-4 max-w-[12ch] text-6xl font-semibold leading-[1.03] text-foreground lg:text-7xl 2xl:text-8xl">
+          {/* Capped at text-5xl: the wall raises the root font to ~29px, where
+              text-8xl was ~174px and clipped a one-word title. 16ch fits a
+              long word such as "GYMNASTICS" at that size. */}
+          <h2 className="line-clamp-4 max-w-[16ch] text-4xl font-semibold leading-[1.05] text-foreground lg:text-5xl">
             {titleFor(state)}
           </h2>
           {event?.location && (

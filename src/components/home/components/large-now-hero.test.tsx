@@ -61,6 +61,25 @@ describe("LargeNowHero", () => {
     expect(screen.getByText(/Up next · in 30 min/i)).toBeInTheDocument();
   });
 
+  // The wall raises the root font to ~29px, so rem sizes grow ~1.8x there: text-8xl
+  // came out ~174px and clipped a one-word title (2026-12-10). Capped at text-5xl.
+  it("keeps the title a readable size, not poster-sized, and wide enough for long words", () => {
+    render(
+      <LargeNowHero
+        state={{ kind: "UP_NEXT", event }}
+        member={member}
+        now={new Date(2026, 6, 5, 8, 30)}
+        onOpenEvent={vi.fn()}
+      />,
+    );
+
+    const title = screen.getByRole("heading", { level: 2 });
+    expect(title.className).not.toMatch(/text-(6|7|8|9)xl/);
+    expect(title.className).toMatch(/\btext-4xl\b/);
+    expect(title.className).toMatch(/\blg:text-5xl\b/);
+    expect(title.className).toMatch(/max-w-\[16ch\]/);
+  });
+
   it("routes event taps through the callback", async () => {
     const onOpenEvent = vi.fn();
     const { user } = renderWithUser(
