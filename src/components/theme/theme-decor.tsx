@@ -37,7 +37,12 @@ export function ThemeHeaderLogo({ className }: { className?: string }) {
   );
 }
 
-/** A wide picture above the Home dashboard. */
+/**
+ * A wide picture above the Home dashboard, shown whole at its own proportions:
+ * as wide as the column allows, no taller than the old fixed height, centred.
+ * Never object-cover: a banner not shaped like the 1920x440 slot (a family's own
+ * artwork) lost its edges, and the slot's shape changes with the screen.
+ */
 export function ThemeHomeBanner({ className }: { className?: string }) {
   const pack = useActivePack();
   const src = slotImage(pack, pack?.slots?.homeBanner);
@@ -48,7 +53,7 @@ export function ThemeHomeBanner({ className }: { className?: string }) {
       src={src}
       alt=""
       className={cn(
-        "h-40 w-full rounded-xl object-cover shadow-sm xl:h-52",
+        "block h-auto max-h-40 w-auto max-w-full self-center rounded-xl shadow-sm xl:max-h-52",
         className,
       )}
     />

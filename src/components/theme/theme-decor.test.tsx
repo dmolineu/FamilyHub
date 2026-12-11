@@ -58,6 +58,23 @@ describe("theme decoration slots", () => {
     expect(screen.queryByTestId("theme-mascots")).not.toBeInTheDocument();
   });
 
+  // A banner not shaped like the 1920x440 slot (a family's own artwork) lost its
+  // edges to object-cover: "Molineu Family Hub" was cut off on the wall (2026-12-11).
+  it("shows the whole home banner at its own proportions, never cropped", () => {
+    selectPack({ homeBanner: "petco" });
+    render(<ThemeHomeBanner />);
+    const banner = screen.getByTestId("theme-home-banner");
+    expect(banner.className).not.toMatch(/object-cover/);
+    expect(banner.className).not.toMatch(/(^|\s)(xl:)?h-(40|52)(\s|$)/);
+    expect(banner.className).toMatch(/\bh-auto\b/);
+    expect(banner.className).toMatch(/\bw-auto\b/);
+    expect(banner.className).toMatch(/\bmax-w-full\b/);
+    expect(banner.className).toMatch(/\bmax-h-40\b/);
+    expect(banner.className).toMatch(/\bxl:max-h-52\b/);
+    // In the dashboard's flex column a stretched <img> would be distorted.
+    expect(banner.className).toMatch(/\bself-center\b/);
+  });
+
   it("show the pack's header logo, home banner and mascots from its image slots", () => {
     selectPack({
       headerLogo: "logo",
