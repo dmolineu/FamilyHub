@@ -177,4 +177,16 @@ describe("NavigationTabs", () => {
       expect(calls).toEqual(["shutdown"]);
     });
   });
+
+  it("puts Weather right under Calendar and opens it", async () => {
+    const { user } = renderWithUser(<NavigationTabs />);
+
+    const labels = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(labels.indexOf("Weather")).toBe(labels.indexOf("Calendar") + 1);
+
+    await user.click(screen.getByRole("button", { name: /^weather$/i }));
+    expect(useAppStore.getState().activeModule).toBe("weather");
+  });
 });

@@ -2,6 +2,7 @@ import { HttpResponse, http } from "msw";
 import { formatLocalDate, parseLocalDate } from "@/lib/time-utils";
 import type {
   AddMemberRequest,
+  AddWeatherPlaceRequest,
   ApiResponse,
   AvatarPackDocument,
   AvatarPackSummary,
@@ -77,6 +78,7 @@ import type {
   UpsertMealSlotRequest,
   UsernameCheckResponse,
   WeatherData,
+  WeatherPlace,
 } from "@/lib/types";
 import { saveMealPlanSchema } from "@/lib/validations";
 import {
@@ -84,6 +86,7 @@ import {
   fromWriteBody,
   toApiEvent,
 } from "@/test/fixtures/calendar";
+import { testWeatherDetail } from "@/test/fixtures/weather";
 
 // In-memory storage for mock calendar events (reset between tests)
 // Stored in the family's terms (string dates); sent and received in the real API's
@@ -139,6 +142,9 @@ let mockCategoryCatalogs: Record<ListKind, ListCategoryOption[]> =
 
 let mockRecipes: RecipeDetail[] = [];
 let mockWeather: WeatherData | null = null;
+/** The Weather screen's places, the default (id null) first, like the real API. */
+let mockWeatherPlaces: WeatherPlace[] = [];
+let mockWeatherPlaceIdCounter = 1;
 
 // Mealie is off unless a test turns it on, like a server without MEALIE_* settings.
 const MEALIE_OFF: MealieConfig = {
@@ -604,6 +610,16 @@ export function seedMockMealie(recipes: MealieRecipeDetail[] = []): void {
 
 export function resetMockWeather(): void {
   mockWeather = null;
+  mockWeatherPlaces = [];
+  mockWeatherPlaceIdCounter = 1;
+}
+
+export function seedMockWeatherPlaces(places: WeatherPlace[]): void {
+  mockWeatherPlaces = structuredClone(places);
+}
+
+export function getMockWeatherPlaces(): WeatherPlace[] {
+  return mockWeatherPlaces;
 }
 
 export function seedMockWeather(weather: WeatherData | null): void {
@@ -2849,6 +2865,89 @@ export const handlers = [
     }
     return HttpResponse.json(createApiResponse(mockWeather));
   }),
+
+  // GET /weather/places - the default first, then the saved places
+  http.get(`${API_BASE}/weather/places`, () =>
+    HttpResponse.json(createApiResponse(mockWeatherPlaces)),
+  ),
+
+  // GET /weather/detail?place= - 204 when the default is asked for and none is set
+  http.get(`${API_BASE}/weather/detail`, ({ request }) => {
+    const id = new URL(request.url).searchParams.get("place");
+    const place = mockWeatherPlaces.find((p) =>
+      id ? p.id === id : p.isDefault,
+    );
+    if (!place) {
+      return id
+        ? HttpResponse.json({ message: "Not found" }, { status: 404 })
+        : new HttpResponse(null, { status: 204 });
+    }
+    return HttpResponse.json(createApiResponse(testWeatherDetail(place.name)));
+  }),
+
+  // POST /weather/places - a parent's PIN; "Nowhere" is unknown, like a failed geocode
+  http.post(`${API_BASE}/weather/places`, async ({ request }) => {
+    const body = (await request.json()) as AddWeatherPlaceRequest;
+    if (body.pin !== MOCK_PARENT_PIN) return wrongPin();
+    if (body.query.trim() === "Nowhere") {
+      return HttpResponse.json(
+        {
+          message:
+            "Could not find that location. Try a city and state, or a postal code.",
+        },
+        { status: 400 },
+      );
+    }
+    // With no default yet, the first place becomes it, like the real API.
+    const hasDefault = mockWeatherPlaces.some((p) => p.isDefault);
+    const place: WeatherPlace = hasDefault
+      ? {
+          id: `place-${mockWeatherPlaceIdCounter++}`,
+          name: body.query.trim(),
+          isDefault: false,
+        }
+      : { id: null, name: body.query.trim(), isDefault: true };
+    if (place.isDefault) mockWeatherPlaces.unshift(place);
+    else mockWeatherPlaces.push(place);
+    return HttpResponse.json(createApiResponse(place), { status: 201 });
+  }),
+
+  // DELETE /weather/places/:id - a parent's PIN in the body
+  http.delete(`${API_BASE}/weather/places/:id`, async ({ params, request }) => {
+    const body = (await request.json()) as ParentPinRequest;
+    if (body.pin !== MOCK_PARENT_PIN) return wrongPin();
+    mockWeatherPlaces = mockWeatherPlaces.filter((p) => p.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // POST /weather/places/:id/default - swaps the place with the old default
+  http.post(
+    `${API_BASE}/weather/places/:id/default`,
+    async ({ params, request }) => {
+      const body = (await request.json()) as ParentPinRequest;
+      if (body.pin !== MOCK_PARENT_PIN) return wrongPin();
+      const chosen = mockWeatherPlaces.find((p) => p.id === params.id);
+      if (!chosen) return HttpResponse.json({}, { status: 404 });
+      const oldDefault = mockWeatherPlaces.find((p) => p.isDefault);
+      const rest = mockWeatherPlaces.filter(
+        (p) => p !== chosen && p !== oldDefault,
+      );
+      mockWeatherPlaces = [
+        { id: null, name: chosen.name, isDefault: true },
+        ...rest,
+        ...(oldDefault
+          ? [
+              {
+                id: `place-${mockWeatherPlaceIdCounter++}`,
+                name: oldDefault.name,
+                isDefault: false,
+              },
+            ]
+          : []),
+      ];
+      return HttpResponse.json(createApiResponse(mockWeatherPlaces));
+    },
+  ),
 
   // ============================================================================
   // Chores API Handlers

@@ -11,6 +11,8 @@ interface WeatherCardProps {
   weather: WeatherData | null | undefined;
   isLoading?: boolean;
   className?: string;
+  /** Opens the Weather screen; without it the card is not tappable. */
+  onOpen?: () => void;
 }
 
 function dayLabel(date: string, index: number): string {
@@ -22,11 +24,29 @@ function dayLabel(date: string, index: number): string {
  * The large variant is a landmark region so the wall's screen reader users and the
  * tests can find it by name; the compact one stays a single line under the header.
  */
+/**
+ * A clear button over the whole card that opens the Weather screen (user,
+ * 2026-12-11). It lies over the content rather than around it, because a
+ * button may not hold the forecast's list; the card needs `relative`.
+ */
+function OpenButton({ onOpen }: { onOpen?: () => void }) {
+  if (!onOpen) return null;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label="Open the weather"
+      className="absolute inset-0 rounded-lg transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    />
+  );
+}
+
 export function WeatherCard({
   variant,
   weather,
   isLoading = false,
   className,
+  onOpen,
 }: WeatherCardProps) {
   if (variant === "compact") {
     if (!weather) return null;
@@ -39,7 +59,8 @@ export function WeatherCard({
       <section
         aria-label="Weather"
         className={cn(
-          "flex items-center gap-2 px-4 pt-2 text-sm text-muted-foreground",
+          "relative flex items-center gap-2 px-4 pt-2 text-sm text-muted-foreground",
+          onOpen && "min-h-11",
           className,
         )}
       >
@@ -55,6 +76,7 @@ export function WeatherCard({
             </>
           )}
         </span>
+        <OpenButton onOpen={onOpen} />
       </section>
     );
   }
@@ -90,7 +112,7 @@ export function WeatherCard({
       aria-label="Weather"
       className={cn(
         shell,
-        "flex flex-wrap items-center justify-between gap-x-6 gap-y-4",
+        "relative flex flex-wrap items-center justify-between gap-x-6 gap-y-4",
         className,
       )}
     >
@@ -135,6 +157,7 @@ export function WeatherCard({
           );
         })}
       </ul>
+      <OpenButton onOpen={onOpen} />
     </section>
   );
 }

@@ -346,7 +346,11 @@ export function MobileHomeDashboard({
   return (
     <div className="flex-1 overflow-y-auto pb-[max(8.5rem,calc(env(safe-area-inset-bottom)+8.5rem))]">
       <DashboardHeader familyName={familyName} now={now} />
-      <WeatherCard variant="compact" weather={weather.data?.data} />
+      <WeatherCard
+        variant="compact"
+        weather={weather.data?.data}
+        onOpen={() => useAppStore.getState().setActiveModule("weather")}
+      />
       <BirthdaysCard className="mx-4" />
       <MemberChipRow
         members={members}

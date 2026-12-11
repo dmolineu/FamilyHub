@@ -7,6 +7,7 @@ import {
   getMockFamily,
   getMockMealsBoard,
   getMockPhotos,
+  getMockWeatherPlaces,
   handlers,
   resetMockAvatarPacks,
   resetMockBirthdayContacts,
@@ -43,6 +44,7 @@ import {
   seedMockSports,
   seedMockThemePacks,
   seedMockWeather,
+  seedMockWeatherPlaces,
 } from "./handlers";
 
 /**
@@ -116,6 +118,7 @@ export {
   getMockFamily,
   getMockMealsBoard,
   getMockPhotos,
+  getMockWeatherPlaces,
   resetMockAvatarPacks,
   resetMockBirthdayContacts,
   resetMockChoresBoard,
@@ -149,4 +152,5 @@ export {
   seedMockSports,
   seedMockThemePacks,
   seedMockWeather,
+  seedMockWeatherPlaces,
 };

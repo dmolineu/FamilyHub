@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import { testWeather } from "@/test/fixtures/weather";
 import { WeatherCard } from "./weather-card";
 
@@ -57,5 +58,37 @@ describe("WeatherCard (compact)", () => {
     );
 
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("WeatherCard opens the Weather screen", () => {
+  it("calls onOpen when the large card is tapped", async () => {
+    const onOpen = vi.fn();
+    render(
+      <WeatherCard variant="large" weather={testWeather} onOpen={onOpen} />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /open the weather/i }),
+    );
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls onOpen when the compact line is tapped", async () => {
+    const onOpen = vi.fn();
+    render(
+      <WeatherCard variant="compact" weather={testWeather} onOpen={onOpen} />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /open the weather/i }),
+    );
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not a button without onOpen", () => {
+    render(<WeatherCard variant="large" weather={testWeather} />);
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

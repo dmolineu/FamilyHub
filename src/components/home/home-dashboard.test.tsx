@@ -347,6 +347,31 @@ describe("HomeDashboard", () => {
     expect(weather).toHaveTextContent("H 75°");
   });
 
+  it("opens the Weather screen when the large-screen forecast is tapped", async () => {
+    setViewportWidth(1024);
+    seedMockWeather(testWeather);
+    const { user } = renderWithUser(
+      <HomeDashboard nowOverride={new Date(2026, 5, 21, 12)} />,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: /open the weather/i }),
+    );
+    expect(useAppStore.getState().activeModule).toBe("weather");
+  });
+
+  it("opens the Weather screen when the mobile forecast line is tapped", async () => {
+    seedMockWeather(testWeather);
+    const { user } = renderWithUser(
+      <HomeDashboard nowOverride={new Date(2026, 5, 21, 12)} />,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: /open the weather/i }),
+    );
+    expect(useAppStore.getState().activeModule).toBe("weather");
+  });
+
   it("routes large-screen event taps to Calendar instead of opening inline detail", async () => {
     setViewportWidth(1024);
     seedMockEvents([

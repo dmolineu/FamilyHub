@@ -2,6 +2,7 @@ import {
   BookOpenText,
   Calendar,
   CheckSquare,
+  CloudSun,
   Gamepad2,
   Home,
   ImageIcon,
@@ -64,6 +65,7 @@ type DesktopNavItem = {
 const tabs: DesktopNavItem[] = [
   { id: null, label: "Home", icon: Home },
   { id: "calendar", label: "Calendar", icon: Calendar },
+  { id: "weather", label: "Weather", icon: CloudSun },
   { id: "lists", label: "Lists", icon: ListTodo },
   { id: "chores", label: "Chores", icon: CheckSquare },
   { id: "meals", label: "Meals", icon: UtensilsCrossed },

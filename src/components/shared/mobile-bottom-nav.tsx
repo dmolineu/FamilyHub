@@ -2,6 +2,7 @@ import {
   BookOpenText,
   Calendar,
   CheckSquare,
+  CloudSun,
   Gamepad2,
   Home,
   ListTodo,
@@ -28,6 +29,7 @@ const MODULES: NavModule[] = [
   { id: "meals", label: "Meals", icon: UtensilsCrossed },
   { id: "recipes", label: "Recipes", icon: BookOpenText },
   { id: "games", label: "Games", icon: Gamepad2 },
+  { id: "weather", label: "Weather", icon: CloudSun },
 ];
 const PRIMARY_COUNT = 4;
 const primaryModules = MODULES.slice(0, PRIMARY_COUNT);

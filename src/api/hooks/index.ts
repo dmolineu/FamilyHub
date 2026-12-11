@@ -204,4 +204,12 @@ export {
   useWallMessages,
   wallMessageKeys,
 } from "./use-wall-messages";
-export { useWeather, weatherKeys } from "./use-weather";
+export {
+  useAddWeatherPlace,
+  useMakeDefaultWeatherPlace,
+  useRemoveWeatherPlace,
+  useWeather,
+  useWeatherDetail,
+  useWeatherPlaces,
+  weatherKeys,
+} from "./use-weather";

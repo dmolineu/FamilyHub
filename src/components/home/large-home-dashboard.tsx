@@ -48,6 +48,7 @@ export function LargeHomeDashboard({
   });
   const summaries = useLargeHomeSummaries({ now });
   const weather = useWeather();
+  const openWeather = () => useAppStore.getState().setActiveModule("weather");
   const heroState = useMemo(
     () => deriveHeroState({ todayEvents: today, now }),
     [now, today],
@@ -119,6 +120,7 @@ export function LargeHomeDashboard({
             variant="large"
             weather={weather.data?.data}
             isLoading={weather.isLoading}
+            onOpen={openWeather}
           />
           <LargeNowHero
             state={heroState}
