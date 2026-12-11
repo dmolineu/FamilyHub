@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FrameStats } from "./frame-stats";
 import { frameStep, MAX_FRAME_MS, useGameLoop } from "./use-game-loop";
 
 describe("frameStep", () => {
@@ -49,5 +50,12 @@ describe("useGameLoop", () => {
     rerender({ name: "b" });
     act(() => vi.advanceTimersByTime(50));
     expect(seen.at(-1)).toBe("b");
+  });
+
+  it("records each frame for the frame meter when given somewhere to keep it", () => {
+    const stats = new FrameStats();
+    renderHook(() => useGameLoop(() => {}, true, stats));
+    act(() => vi.advanceTimersByTime(500));
+    expect(stats.summary()?.fps).toBeGreaterThan(10);
   });
 });

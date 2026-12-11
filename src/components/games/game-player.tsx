@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import type { GameScoreResult, GameSession } from "@/lib/types";
 import { useGameSoundStore } from "@/stores/game-sound-store";
 import type { HubGame } from "./catalog";
+import { fpsMeterOn } from "./engine/frame-stats";
+import { FrameMeter } from "./frame-meter";
 
 /** Warn this long before the end. */
 const WARN_MS = 2 * 60 * 1000;
@@ -105,6 +107,7 @@ export function GamePlayer({
       aria-label={title}
       className="fixed inset-0 z-[180] bg-white dark:bg-black"
     >
+      {fpsMeterOn(window.location.search) && <FrameMeter />}
       <div className="flex h-full flex-col bg-background">
         <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2 sm:gap-4 sm:px-6 sm:pt-5 sm:pb-3">
           <h2 className="min-w-0 flex-1 truncate text-3xl font-bold text-foreground">

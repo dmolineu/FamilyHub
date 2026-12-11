@@ -1,4 +1,11 @@
 import { useEffect, useRef } from "react";
+import { type FrameStats, fpsMeterOn, frameStats } from "./frame-stats";
+
+/** Where frames are recorded: the page's stats while the frame meter is on (`?fps=1`). */
+const defaultStats =
+  typeof window !== "undefined" && fpsMeterOn(window.location.search)
+    ? frameStats
+    : null;
 
 /**
  * The longest step one frame may take. After a stall (a busy Pi, a tab in the
@@ -16,11 +23,13 @@ export function frameStep(prev: number | null, now: number): number {
 /**
  * Runs `onFrame(dtMs)` on every screen refresh while `running`. The newest `onFrame` is
  * used each frame, so a game can pass a fresh closure on every render without restarting
- * the loop.
+ * the loop. With `stats`, each frame's time and the time `onFrame` took are recorded
+ * for the frame meter.
  */
 export function useGameLoop(
   onFrame: (dtMs: number) => void,
   running: boolean,
+  stats: FrameStats | null = defaultStats,
 ): void {
   const latest = useRef(onFrame);
   useEffect(() => {
@@ -34,10 +43,14 @@ export function useGameLoop(
     const frame = (now: number) => {
       const dt = frameStep(prev, now);
       prev = now;
-      if (dt > 0) latest.current(dt);
+      if (stats) {
+        const started = performance.now();
+        if (dt > 0) latest.current(dt);
+        stats.record(now, performance.now() - started);
+      } else if (dt > 0) latest.current(dt);
       handle = window.requestAnimationFrame(frame);
     };
     handle = window.requestAnimationFrame(frame);
     return () => window.cancelAnimationFrame(handle);
-  }, [running]);
+  }, [running, stats]);
 }
