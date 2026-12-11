@@ -5,9 +5,11 @@ import {
   cycleCell,
   emptyMarks,
   isSolved,
+  newEasyPupdukuPuzzle,
   newPupdukuPuzzle,
   type Puzzle,
   scoreFor,
+  solvesStepByStep,
 } from "./pupduku";
 
 /** A small seeded random source, so each puzzle in a test is the same every run. */
@@ -64,6 +66,38 @@ const HAND: Puzzle = {
   solution: [0, 2, 4, 1, 3],
 };
 
+/**
+ * A 5 x 5 puzzle that goes one step at a time: patch 3 is a single square, and after
+ * each puppy some row, column or colour has just one square left.
+ */
+const STEPS: Puzzle = {
+  size: 5,
+  regions: [
+    [0, 0, 0, 0, 0],
+    [0, 2, 0, 0, 1],
+    [2, 2, 1, 1, 1],
+    [2, 2, 2, 3, 1],
+    [2, 4, 4, 1, 1],
+  ],
+  solution: [2, 4, 0, 3, 1],
+};
+
+/**
+ * The board from the user's photo (2026-12-10): one answer, but after the yellow puppy
+ * no row, column or colour is down to one square; it takes thinking ahead.
+ */
+const NEEDS_THINKING: Puzzle = {
+  size: 5,
+  regions: [
+    [0, 0, 0, 0, 1],
+    [0, 0, 0, 2, 2],
+    [3, 3, 0, 2, 2],
+    [4, 4, 2, 2, 2],
+    [4, 4, 2, 2, 2],
+  ],
+  solution: [4, 2, 0, 3, 1],
+};
+
 function withPuppies(size: number, puppies: Array<[number, number]>) {
   const marks = emptyMarks(size);
   for (const [r, c] of puppies) marks[r][c] = "pup";
@@ -91,6 +125,31 @@ describe("Pupduku puzzles", () => {
         for (let region = 0; region < size; region++)
           expect(isConnected(puzzle, region)).toBe(true);
         expect(countSolutions(puzzle)).toBe(1);
+      }
+    },
+  );
+
+  it("tells a one-step-at-a-time puzzle from one that needs thinking ahead", () => {
+    expect(countSolutions(STEPS)).toBe(1);
+    expect(solvesStepByStep(STEPS)).toBe(true);
+    expect(countSolutions(NEEDS_THINKING)).toBe(1);
+    expect(solvesStepByStep(NEEDS_THINKING)).toBe(false);
+  });
+
+  it.each([5, 6, 7, 8])(
+    "makes easy %i-wide puzzles that go one step at a time, with one answer",
+    (size) => {
+      for (let seed = 1; seed <= 4; seed++) {
+        const puzzle = newEasyPupdukuPuzzle(size, seeded(seed * 31 + size));
+        expect(puzzle.size).toBe(size);
+        expect(solvesStepByStep(puzzle)).toBe(true);
+        expect(countSolutions(puzzle)).toBe(1);
+        const patchOfPuppy = puzzle.solution.map(
+          (c, r) => puzzle.regions[r][c],
+        );
+        expect(new Set(patchOfPuppy).size).toBe(size);
+        for (let region = 0; region < size; region++)
+          expect(isConnected(puzzle, region)).toBe(true);
       }
     },
   );
@@ -190,6 +249,10 @@ describe("Pupduku play", () => {
         >),
       ),
     ).toBe(false);
+  });
+
+  it("scores an easy puzzle half of the same solve on a normal one", () => {
+    expect(scoreFor(6, 100, true)).toBe(Math.round(scoreFor(6, 100) / 2));
   });
 
   it("scores bigger boards higher and faster solves higher, never below a floor", () => {

@@ -8,19 +8,18 @@ import {
   emptyMarks,
   isSolved,
   type Marks,
+  newEasyPupdukuPuzzle,
   newPupdukuPuzzle,
   type Puzzle,
   scoreFor,
 } from "./logic/pupduku";
 import { useReportScore } from "./use-report-score";
 
-/** The board sizes offered, smallest (for the kids) first. */
-const SIZES: ReadonlyArray<{ size: number; label: string }> = [
-  { size: 5, label: "5 × 5 Easy" },
-  { size: 6, label: "6 × 6" },
-  { size: 7, label: "7 × 7" },
-  { size: 8, label: "8 × 8 Hard" },
-];
+/**
+ * The board sizes offered, smallest (for the kids) first. Each comes plain and easy:
+ * an easy one goes one step at a time (user, 2026-12-10).
+ */
+const SIZES = [5, 6, 7, 8];
 
 /**
  * One soft colour per patch. Light on purpose in both themes: the dark patch borders and
@@ -44,8 +43,8 @@ const THICK = "3px solid rgb(30 30 40 / 0.75)";
 const THIN = "1px solid rgb(30 30 40 / 0.15)";
 
 interface PupdukuGameProps extends HubGameProps {
-  /** Makes the puzzle for a size; a test hands in a fixed one. */
-  makePuzzle?: (size: number) => Puzzle;
+  /** Makes the puzzle for a size, easy or not; a test hands in a fixed one. */
+  makePuzzle?: (size: number, easy: boolean) => Puzzle;
 }
 
 function clock(seconds: number): string {
@@ -61,9 +60,11 @@ function clock(seconds: number): string {
  */
 export function PupdukuGame({
   onScore,
-  makePuzzle = (size) => newPupdukuPuzzle(size),
+  makePuzzle = (size, easy) =>
+    easy ? newEasyPupdukuPuzzle(size) : newPupdukuPuzzle(size),
 }: PupdukuGameProps) {
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
+  const [easy, setEasy] = useState(false);
   const [marks, setMarks] = useState<Marks>([]);
   const [startedAt, setStartedAt] = useState(0);
   const [now, setNow] = useState(0);
@@ -72,7 +73,7 @@ export function PupdukuGame({
   const seconds = (now - startedAt) / 1000;
   const [solvedIn, setSolvedIn] = useState<number | null>(null);
   const score =
-    solvedIn === null || !puzzle ? 0 : scoreFor(puzzle.size, solvedIn);
+    solvedIn === null || !puzzle ? 0 : scoreFor(puzzle.size, solvedIn, easy);
   useReportScore(onScore, score, solvedIn !== null);
 
   // The clock ticks while a puzzle is on, and stops at the solve.
@@ -92,8 +93,9 @@ export function PupdukuGame({
     [puzzle, marks],
   );
 
-  const start = (size: number) => {
-    const next = makePuzzle(size);
+  const start = (size: number, asEasy = easy) => {
+    const next = makePuzzle(size, asEasy);
+    setEasy(asEasy);
     const at = Date.now();
     setPuzzle(next);
     setMarks(emptyMarks(next.size));
@@ -113,15 +115,23 @@ export function PupdukuGame({
           touch, not even at the corners.
         </p>
         <div className="grid w-full grid-cols-2 gap-3">
-          {SIZES.map(({ size, label }) => (
+          {SIZES.flatMap((size) => [
+            <Button
+              key={`${size}-easy`}
+              variant="outline"
+              className="min-h-14 text-lg"
+              onClick={() => start(size, true)}
+            >
+              {`${size} × ${size} Easy`}
+            </Button>,
             <Button
               key={size}
               className="min-h-14 text-lg"
-              onClick={() => start(size)}
+              onClick={() => start(size, false)}
             >
-              {label}
-            </Button>
-          ))}
+              {`${size} × ${size}`}
+            </Button>,
+          ])}
         </div>
       </div>
     );
@@ -159,6 +169,8 @@ export function PupdukuGame({
       <p className="shrink-0 text-center text-sm text-muted-foreground">
         Tap once for ✕, twice for 🐶. One in every row, column and colour; no
         touching.
+        {easy &&
+          " Easy: at every step, some row, column or colour has just one square left."}
       </p>
       <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
         <div className="relative aspect-square h-[min(100cqw,100cqh,40rem)] w-[min(100cqw,100cqh,40rem)]">

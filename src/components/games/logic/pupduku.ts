@@ -144,6 +144,134 @@ export function newPupdukuPuzzle(
   }
 }
 
+/**
+ * How far the one-step-at-a-time way gets: put a puppy wherever a row, a column or a
+ * colour has just one open square left, then rule out its row, column, colour and the
+ * eight squares around it; repeat. Returns the puppies placed, or -1 when a row, column
+ * or colour runs out of squares (the patches can't be right).
+ */
+function stepByStepPuppies(size: number, regions: number[][]): number {
+  const open = Array.from({ length: size }, () =>
+    Array<boolean>(size).fill(true),
+  );
+  const units: Array<Array<[number, number]>> = [];
+  for (let i = 0; i < size; i++) {
+    units.push([...Array(size).keys()].map((c) => [i, c]));
+    units.push([...Array(size).keys()].map((r) => [r, i]));
+    const patch: Array<[number, number]> = [];
+    for (let r = 0; r < size; r++)
+      for (let c = 0; c < size; c++)
+        if (regions[r][c] === i) patch.push([r, c]);
+    units.push(patch);
+  }
+  const pups = new Set<string>();
+  const put = (row: number, col: number) => {
+    pups.add(`${row},${col}`);
+    for (let r = 0; r < size; r++)
+      for (let c = 0; c < size; c++) {
+        const near = Math.abs(r - row) <= 1 && Math.abs(c - col) <= 1;
+        const same =
+          r === row || c === col || regions[r][c] === regions[row][col];
+        if ((near || same) && !(r === row && c === col)) open[r][c] = false;
+      }
+  };
+  for (;;) {
+    let placed = false;
+    for (const unit of units) {
+      if (unit.some(([r, c]) => pups.has(`${r},${c}`))) continue;
+      const left = unit.filter(([r, c]) => open[r][c]);
+      if (left.length === 0) return -1;
+      if (left.length === 1) {
+        put(left[0][0], left[0][1]);
+        placed = true;
+      }
+    }
+    if (!placed || pups.size === size) return pups.size;
+  }
+}
+
+/**
+ * True when the puzzle can be solved one step at a time: at every point some row, column
+ * or colour has just one square left (easy mode, user 2026-12-10). Every step is forced,
+ * so such a puzzle also has exactly one answer.
+ */
+export function solvesStepByStep(
+  puzzle: Pick<Puzzle, "size" | "regions">,
+): boolean {
+  return stepByStepPuppies(puzzle.size, puzzle.regions) === puzzle.size;
+}
+
+/** How many reshaping moves an easy puzzle gets before starting over. */
+const EASY_MOVES = 4000;
+
+/** True when the patch is still one piece. */
+function patchInOnePiece(regions: number[][], patch: number): boolean {
+  const size = regions.length;
+  let first: [number, number] | null = null;
+  let count = 0;
+  for (let r = 0; r < size; r++)
+    for (let c = 0; c < size; c++)
+      if (regions[r][c] === patch) {
+        count++;
+        first ??= [r, c];
+      }
+  if (!first) return false;
+  const seen = new Set([`${first[0]},${first[1]}`]);
+  const queue = [first];
+  while (queue.length) {
+    const [r, c] = queue.pop() as [number, number];
+    for (const [dr, dc] of SIDES) {
+      const key = `${r + dr},${c + dc}`;
+      if (regions[r + dr]?.[c + dc] === patch && !seen.has(key)) {
+        seen.add(key);
+        queue.push([r + dr, c + dc]);
+      }
+    }
+  }
+  return seen.size === count;
+}
+
+/**
+ * An easy puzzle: one that goes one step at a time ({@link solvesStepByStep}). Random
+ * patches almost never do on bigger boards (none in 3000 at 8 x 8), so the patches are
+ * reshaped a square at a time, keeping each change that lets the step-by-step way place
+ * as many puppies or more, until it places them all. Sizes 5 to 8 take well under a
+ * second.
+ */
+export function newEasyPupdukuPuzzle(
+  size: number,
+  rng: () => number = Math.random,
+): Puzzle {
+  if (size < 5 || size > 8) {
+    throw new Error(
+      `Easy Pupduku boards are 5 to 8 squares wide, not ${size}.`,
+    );
+  }
+  for (;;) {
+    const solution = placePuppies(size, rng);
+    const regions = growRegions(size, solution, rng);
+    let best = stepByStepPuppies(size, regions);
+    for (let move = 0; move < EASY_MOVES && best < size; move++) {
+      const r = Math.floor(rng() * size);
+      const c = Math.floor(rng() * size);
+      // A puppy's own square stays in its patch.
+      if (solution[r] === c) continue;
+      const others = SIDES.map(([dr, dc]) => regions[r + dr]?.[c + dc]).filter(
+        (p): p is number => p !== undefined && p !== regions[r][c],
+      );
+      if (others.length === 0) continue;
+      const was = regions[r][c];
+      regions[r][c] = others[Math.floor(rng() * others.length)];
+      const now = patchInOnePiece(regions, was)
+        ? stepByStepPuppies(size, regions)
+        : -1;
+      if (now >= best) best = now;
+      else regions[r][c] = was;
+    }
+    if (best === size) return { size, regions, solution };
+  }
+}
+
 /** A board with nothing on it yet. */
 export function emptyMarks(size: number): Marks {
   return Array.from({ length: size }, () => Array<Mark>(size).fill("empty"));
@@ -205,8 +333,10 @@ export function isSolved(puzzle: Puzzle, marks: Marks): boolean {
 
 /**
  * The leaderboard score for a solve: bigger boards are worth more, and every second
- * taken costs a point, down to a floor of ten points per row.
+ * taken costs a point, down to a floor of ten points per row. An easy puzzle's is half.
  */
-export function scoreFor(size: number, seconds: number): number {
-  return Math.max(size * 10, size * size * 20 - Math.floor(seconds));
+export function scoreFor(size: number, seconds: number, easy = false): number {
+  const score = Math.max(size * 10, size * size * 20 - Math.floor(seconds));
+  // Easy puzzles go much faster, so they count half on the shared leaderboard.
+  return easy ? Math.round(score / 2) : score;
 }
