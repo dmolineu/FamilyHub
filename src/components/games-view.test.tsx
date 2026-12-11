@@ -617,6 +617,110 @@ describe("GamesView", () => {
     );
   });
 
+  describe("play anyway", () => {
+    // A kids' limit (chores first, the daily cap, the hours) said no; a parent's PIN
+    // lets the kid play anyway, points still paid (user, 2026-12-10).
+    beforeEach(() => {
+      server.use(
+        http.post(`${API_BASE}/games/sessions`, async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>;
+          started.push(body);
+          if (!body.parentOverride) {
+            return HttpResponse.json(
+              {
+                message: "Maya has chores to finish first.",
+                code: "KID_LIMIT",
+              },
+              { status: 409 },
+            );
+          }
+          const made = session(Number(body.minutes), 60_000);
+          active = [made];
+          return HttpResponse.json(
+            { data: made, message: "" },
+            { status: 201 },
+          );
+        }),
+      );
+    });
+
+    async function blockedAtFifteenMinutes(user: {
+      click: (element: Element) => Promise<void>;
+    }) {
+      await user.click(await screen.findByRole("button", { name: /Maya/ }));
+      await user.click(
+        await screen.findByRole("button", { name: /15 minutes, 5 points/ }),
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Maya has chores to finish first.",
+      );
+    }
+
+    it("lets a parent's PIN start the game past the kids' limit", async () => {
+      const { user } = renderWithUser(<GamesView />);
+      await blockedAtFifteenMinutes(user);
+
+      await user.click(
+        screen.getByRole("button", { name: "Play anyway with a parent's PIN" }),
+      );
+      expect(
+        await screen.findByText("A parent's OK to play anyway"),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /Mom/ }));
+      await enterMomsPin(user);
+
+      await waitFor(() =>
+        expect(started.at(-1)).toEqual({
+          memberId: "maya",
+          minutes: 15,
+          parentOverride: true,
+          ...MOM_PASS,
+        }),
+      );
+      expect(await screen.findByText(/Pupduku/)).toBeInTheDocument();
+    });
+
+    it("asks for the PIN even right after a parent unlocked", async () => {
+      useParentGraceStore.getState().start({
+        approverMemberId: "mom",
+        approverName: "Mom",
+        pin: "pp_mom",
+        expiresAt: Date.now() + 300_000,
+      });
+      const { user } = renderWithUser(<GamesView />);
+      await blockedAtFifteenMinutes(user);
+      await user.click(
+        screen.getByRole("button", { name: "Play anyway with a parent's PIN" }),
+      );
+      await user.click(await screen.findByRole("button", { name: /Mom/ }));
+
+      expect(await screen.findByLabelText(/Mom's PIN/)).toBeInTheDocument();
+      expect(screen.queryByText(/Going ahead as Mom/)).not.toBeInTheDocument();
+      expect(started).toHaveLength(1);
+    });
+  });
+
+  it("offers no 'play anyway' for a no a parent can't lift", async () => {
+    server.use(
+      http.post(`${API_BASE}/games/sessions`, () =>
+        HttpResponse.json(
+          { message: "Maya has 2 points free; 15 minutes cost 5." },
+          { status: 409 },
+        ),
+      ),
+    );
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /15 minutes, 5 points/ }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("points free");
+    expect(
+      screen.queryByRole("button", { name: /Play anyway/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("says when games are switched off", async () => {
     settings = { ...SETTINGS, enabled: false };
     renderWithUser(<GamesView />);

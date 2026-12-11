@@ -100,6 +100,7 @@ async function parseErrorResponse(response: Response): Promise<{
   status: number;
   errors?: ValidationError[];
   field?: string;
+  reason?: string;
 }> {
   try {
     const body = await response.json();
@@ -109,6 +110,7 @@ async function parseErrorResponse(response: Response): Promise<{
       status: response.status,
       errors: body.errors,
       field: body.errors?.[0]?.field,
+      reason: typeof body.code === "string" ? body.code : undefined,
     };
   } catch {
     return {

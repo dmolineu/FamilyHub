@@ -22,6 +22,8 @@ export interface ApiErrorDetails {
   status: number;
   errors?: ValidationError[];
   field?: string;
+  /** The server's own reason code, for errors the app acts on (e.g. "KID_LIMIT"). */
+  reason?: string;
 }
 
 export class ApiException extends Error {
@@ -29,6 +31,8 @@ export class ApiException extends Error {
   readonly status: number;
   readonly errors?: ValidationError[];
   readonly field?: string;
+  /** The server's own reason code, when it sent one (e.g. "KID_LIMIT"). */
+  readonly reason?: string;
   readonly originalError?: unknown;
 
   constructor(error: ApiErrorDetails, originalError?: unknown) {
@@ -38,6 +42,7 @@ export class ApiException extends Error {
     this.status = error.status;
     this.errors = error.errors;
     this.field = error.field;
+    this.reason = error.reason;
     this.originalError = originalError;
   }
 

@@ -47,6 +47,11 @@ export interface StartGameSessionRequest {
   game?: string;
   approverMemberId?: string;
   pin?: string;
+  /**
+   * A parent lets a kid play anyway past chores first, the daily cap or the hours;
+   * needs that parent's PIN (user, 2026-12-10). Points are still paid.
+   */
+  parentOverride?: boolean;
 }
 
 /** One line of the family leaderboard: a member's best in one game. */

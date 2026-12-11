@@ -48,6 +48,12 @@ const DEFAULT_MAX_POINTS = 15;
  */
 const STOPPED_ELSEWHERE_MS = 30_000;
 
+/**
+ * The server's code for a no that a parent's PIN can lift: chores first, the daily cap
+ * or the allowed hours (user, 2026-12-10). Points never are.
+ */
+const KID_LIMIT = "KID_LIMIT";
+
 /** The PIN pad's go button for a length, or for a parent's game with no limit. */
 function startLabel(minutes: number | "unlimited"): string {
   return minutes === "unlimited"
@@ -58,7 +64,13 @@ function startLabel(minutes: number | "unlimited"): string {
 type Step =
   | { kind: "who" }
   | { kind: "length"; memberId: string }
-  | { kind: "pin"; memberId: string; minutes: number | "unlimited" }
+  // `anyway`: a parent is letting a kid play past a kids' limit.
+  | {
+      kind: "pin";
+      memberId: string;
+      minutes: number | "unlimited";
+      anyway?: boolean;
+    }
   // The session just bought rides along, for a game picked before the running list
   // has caught up with it.
   | { kind: "pick"; memberId: string; session?: GameSession }
@@ -135,6 +147,11 @@ export function GamesView() {
   const [step, setStep] = useState<Step>({ kind: "who" });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The kid's choice a kids' limit just refused, for "Play anyway".
+  const [blocked, setBlocked] = useState<{
+    memberId: string;
+    minutes: number | "unlimited";
+  } | null>(null);
   const [otherMinutes, setOtherMinutes] = useState(OTHER_START);
   // Console games are only on the wall, where the games helper runs beside the kiosk.
   const isWall = useDisplayStore((s) => s.mode === "wall");
@@ -149,6 +166,7 @@ export function GamesView() {
   const backToStart = useCallback(() => {
     setStep({ kind: "who" });
     setError(null);
+    setBlocked(null);
   }, []);
 
   // Stopped on another screen: the session left the server's list with time still on
@@ -213,8 +231,10 @@ export function GamesView() {
     memberId: string,
     minutes: number | "unlimited",
     approver?: { id: string; pin: string },
+    anyway = false,
   ) => {
     setError(null);
+    setBlocked(null);
     try {
       const bought = await startSession.mutateAsync({
         memberId,
@@ -222,11 +242,19 @@ export function GamesView() {
         ...(approver
           ? { approverMemberId: approver.id, pin: approver.pin }
           : {}),
+        ...(anyway ? { parentOverride: true } : {}),
       });
       setStep({ kind: "pick", memberId, session: bought.data });
     } catch (e) {
       const message =
         e instanceof Error ? e.message : "That didn't go through.";
+      // A kids' limit said no: say why, and offer a parent's PIN to play anyway.
+      if (!anyway && e instanceof ApiException && e.reason === KID_LIMIT) {
+        setError(message);
+        setBlocked({ memberId, minutes });
+        setStep({ kind: "length", memberId });
+        return;
+      }
       if (approver) throw e;
       setError(message);
       if (e instanceof ApiException && e.status === 403)
@@ -237,6 +265,7 @@ export function GamesView() {
   const choose = (memberId: string) => {
     setError(null);
     setNotice(null);
+    setBlocked(null);
     setStep(
       sessionOf(memberId)
         ? { kind: "pick", memberId }
@@ -308,6 +337,19 @@ export function GamesView() {
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
+      )}
+      {blocked && step.kind === "length" && (
+        <Button
+          variant="outline"
+          className="min-h-11"
+          onClick={() => {
+            setError(null);
+            setBlocked(null);
+            setStep({ kind: "pin", ...blocked, anyway: true });
+          }}
+        >
+          Play anyway with a parent's PIN
+        </Button>
       )}
       {notice && (
         <p role="status" className="text-base text-muted-foreground">
@@ -456,7 +498,18 @@ export function GamesView() {
           >
             ← Back
           </Button>
-          {isKid(step.memberId) ? (
+          {step.anyway ? (
+            // Asked every time: a parent's unlock a minute ago (for chores, say)
+            // must not let a kid skip the limits on their own.
+            <ParentPinPad
+              prompt="A parent's OK to play anyway"
+              submitLabel={startLabel(step.minutes)}
+              askEveryTime
+              onSubmit={(approverId, pin) =>
+                buy(step.memberId, step.minutes, { id: approverId, pin }, true)
+              }
+            />
+          ) : isKid(step.memberId) ? (
             <ParentPinPad
               prompt="A parent's OK to play"
               submitLabel={startLabel(step.minutes)}
