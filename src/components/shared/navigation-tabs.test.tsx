@@ -146,6 +146,25 @@ describe("NavigationTabs", () => {
       expect(calls).toEqual([]);
     });
 
+    // The explanation sat inside the dialog header, a row, so it became a wide
+    // second column beside a squeezed title (user, 2026-12-10). It reads as one
+    // block now: the title, then the explanation under it.
+    it("puts the explanation under the question, not beside it", async () => {
+      useDisplayStore.setState({ mode: "wall" });
+      helper();
+      const { user } = renderWithUser(<NavigationTabs />);
+      await user.click(await screen.findByRole("button", { name: /^power$/i }));
+      const title = await screen.findByRole("heading", {
+        name: /turn off the wall screen/i,
+      });
+      const explanation = screen.getByText(/the screen goes dark/i);
+      expect(title.parentElement).not.toContainElement(explanation);
+      expect(
+        title.compareDocumentPosition(explanation) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
     it("turns the screen off when confirmed", async () => {
       useDisplayStore.setState({ mode: "wall" });
       const calls = helper();

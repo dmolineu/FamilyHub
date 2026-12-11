@@ -43,13 +43,15 @@ export function PowerOffDialog({ onClose }: PowerOffDialogProps) {
       }}
     >
       <DialogContent>
-        <DialogHeader>
+        {/* The header is a row (title and close button), so the explanation sits
+            below it rather than inside, where it became a second column. */}
+        <DialogHeader className="mb-2">
           <DialogTitle>Turn off the wall screen?</DialogTitle>
-          <DialogDescription>
-            The screen goes dark and the Pi behind it shuts down. To turn it
-            back on, press the button on the Pi.
-          </DialogDescription>
         </DialogHeader>
+        <DialogDescription className="mb-4 text-base leading-6">
+          The screen goes dark and the Pi behind it shuts down. To turn it back
+          on, press the button on the Pi.
+        </DialogDescription>
         {state === "turning-off" && (
           <p className="text-sm text-muted-foreground" role="status">
             Turning off…
