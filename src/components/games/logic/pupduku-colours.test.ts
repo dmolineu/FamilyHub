@@ -25,7 +25,7 @@ const apart = (a: number, b: number) => {
   return Math.min(d, 360 - d);
 };
 
-describe("Pupduku patch colours", () => {
+describe("Pupdoku patch colours", () => {
   // On the wall's panel, light blue, lavender and light purple all looked grey, so two
   // patches could look like one (user, 2026-12-10).
   it("gives the eight patches of an 8 x 8 board clearly different colours", () => {

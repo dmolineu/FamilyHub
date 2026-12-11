@@ -57,7 +57,7 @@ function clock(seconds: number): string {
 }
 
 /**
- * Pupduku: put one puppy in every row, column and coloured patch, with no two puppies
+ * Pupdoku: put one puppy in every row, column and coloured patch, with no two puppies
  * touching, not even at a corner. Tap a square once for a cross (no puppy here), twice
  * for a puppy, three times to clear it. Each puzzle is new and has exactly one answer.
  * The score is higher on bigger boards and for faster solves; only a solve counts.
@@ -205,7 +205,7 @@ export function PupdukuGame({
           {/* biome-ignore lint/a11y/useSemanticElements: a board of buttons, not a form group */}
           <div
             role="group"
-            aria-label="Pupduku board"
+            aria-label="Pupdoku board"
             className="grid h-full w-full overflow-hidden rounded-xl"
             style={{
               gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`,

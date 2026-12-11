@@ -1,5 +1,5 @@
 /**
- * One colour per Pupduku patch, in patch order. On the wall's panel the old pastels
+ * One colour per Pupdoku patch, in patch order. On the wall's panel the old pastels
  * (light blue, lavender, light purple) all looked grey, so two patches could look like
  * one (user, 2026-12-10). These eight are far apart in hue, with one grey, and still
  * light enough for the puppies, the crosses and the dark patch borders. The last two are

@@ -279,14 +279,14 @@ describe("GamesView", () => {
     ).toBeInTheDocument();
   });
 
-  it("offers Pupduku, the puppy puzzle, and opens it on its board sizes", async () => {
+  it("offers Pupdoku, the puppy puzzle, and opens it on its board sizes", async () => {
     active = [session(15, 10 * 60_000)];
     const { user } = renderWithUser(<GamesView />);
     await user.click(await screen.findByRole("button", { name: /Maya/ }));
-    await user.click(await screen.findByRole("button", { name: /Pupduku/ }));
+    await user.click(await screen.findByRole("button", { name: /Pupdoku/ }));
 
     const player = await screen.findByRole("dialog", {
-      name: "Maya is playing Pupduku",
+      name: "Maya is playing Pupdoku",
     });
     expect(
       await within(player).findByRole("button", { name: /5 × 5 Easy/ }),
@@ -678,7 +678,7 @@ describe("GamesView", () => {
           ...MOM_PASS,
         }),
       );
-      expect(await screen.findByText(/Pupduku/)).toBeInTheDocument();
+      expect(await screen.findByText(/Pupdoku/)).toBeInTheDocument();
     });
 
     it("asks for the PIN even right after a parent unlocked", async () => {

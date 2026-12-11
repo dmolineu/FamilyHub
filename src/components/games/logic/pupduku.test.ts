@@ -105,7 +105,7 @@ function withPuppies(size: number, puppies: Array<[number, number]>) {
   return marks;
 }
 
-describe("Pupduku puzzles", () => {
+describe("Pupdoku puzzles", () => {
   it.each([5, 6, 7, 8])(
     "makes %i x %i puzzles with one connected patch per puppy and exactly one answer",
     (size) => {
@@ -166,7 +166,7 @@ describe("Pupduku puzzles", () => {
   });
 });
 
-describe("Pupduku hints", () => {
+describe("Pupdoku hints", () => {
   it("points at the colour, row or column with just one square left", () => {
     // Empty board: patch 3 is a single square.
     expect(nextHint(STEPS, emptyMarks(5))).toEqual({
@@ -230,7 +230,7 @@ describe("Pupduku hints", () => {
   });
 });
 
-describe("Pupduku play", () => {
+describe("Pupdoku play", () => {
   it("a tap cycles a square from empty to a cross to a puppy and back", () => {
     let marks = emptyMarks(5);
     marks = cycleCell(marks, 1, 2);

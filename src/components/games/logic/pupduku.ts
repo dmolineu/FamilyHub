@@ -1,5 +1,5 @@
 /**
- * Pupduku: a square board split into coloured patches, one patch per row. Place one
+ * Pupdoku: a square board split into coloured patches, one patch per row. Place one
  * puppy in every row, every column and every patch, and no two puppies may touch, not
  * even at a corner. (The classic "Star Battle" puzzle with one star each; the user asked
  * for it with puppies, 2026-12-10.) Pure functions; the board is indexed [row][column].
@@ -131,7 +131,7 @@ export function newPupdukuPuzzle(
   rng: () => number = Math.random,
 ): Puzzle {
   if (size < 5 || size > 10) {
-    throw new Error(`Pupduku boards are 5 to 10 squares wide, not ${size}.`);
+    throw new Error(`Pupdoku boards are 5 to 10 squares wide, not ${size}.`);
   }
   for (;;) {
     const solution = placePuppies(size, rng);
@@ -307,7 +307,7 @@ export function newEasyPupdukuPuzzle(
 ): Puzzle {
   if (size < 5 || size > 8) {
     throw new Error(
-      `Easy Pupduku boards are 5 to 8 squares wide, not ${size}.`,
+      `Easy Pupdoku boards are 5 to 8 squares wide, not ${size}.`,
     );
   }
   for (;;) {

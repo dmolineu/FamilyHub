@@ -428,7 +428,7 @@ const PUP_PUZZLE: Puzzle = {
   solution: [0, 2, 4, 1, 3],
 };
 
-describe("Pupduku", () => {
+describe("Pupdoku", () => {
   afterEach(() => vi.useRealTimers());
 
   const square = (row: number, col: number) =>
@@ -447,7 +447,7 @@ describe("Pupduku", () => {
     }
     await user.click(screen.getByRole("button", { name: "6 × 6" }));
     expect(
-      within(screen.getByRole("group", { name: "Pupduku board" })).getAllByRole(
+      within(screen.getByRole("group", { name: "Pupdoku board" })).getAllByRole(
         "button",
       ),
     ).toHaveLength(36);

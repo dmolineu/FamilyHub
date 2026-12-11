@@ -17,7 +17,7 @@ const AirHockeyGame = lazy(() =>
 const MoleBopGame = lazy(() =>
   import("./mole-bop-game").then((m) => ({ default: m.MoleBopGame })),
 );
-// The puzzle maker and its board are only fetched when someone picks Pupduku.
+// The puzzle maker and its board are only fetched when someone picks Pupdoku.
 const PupdukuGame = lazy(() =>
   import("./pupduku-game").then((m) => ({ default: m.PupdukuGame })),
 );
@@ -74,7 +74,7 @@ export const HUB_GAMES: readonly HubGame[] = [
   },
   {
     id: "pupduku",
-    name: "Pupduku",
+    name: "Pupdoku",
     blurb: "A puppy in every row, column and colour",
     emoji: "🐾",
     component: PupdukuGame,
