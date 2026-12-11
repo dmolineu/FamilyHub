@@ -62,6 +62,12 @@ test.describe("Photos and the screensaver", () => {
       },
     );
     expect(response.ok()).toBe(true);
+    // The birthdays show only in the first minute of every five (user, 2026-12-10):
+    // start the clock 5 seconds into the current five-minute slot.
+    const slot = 5 * 60_000;
+    await page.clock.install({
+      time: new Date(Math.floor(Date.now() / slot) * slot + 5_000),
+    });
     await seedBrowserAuth(page, registration);
     await page.reload();
     await waitForHydration(page);
