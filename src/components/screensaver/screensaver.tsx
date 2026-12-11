@@ -349,23 +349,24 @@ export function Screensaver({
               )}
             </div>
 
+            {/* 70% of the first size, so the photos show more (user, 2026-12-10). */}
             {birthdays.length > 0 && (
               <section
                 aria-label="Birthdays"
-                className="min-w-[30vmin] rounded-[2vmin] bg-black/35 px-[3vmin] py-[2vmin] backdrop-blur-sm"
+                className="min-w-[21vmin] rounded-[1.4vmin] bg-black/35 px-[2.1vmin] py-[1.4vmin] backdrop-blur-sm"
               >
-                <h2 className="mb-[1vmin] flex items-center gap-[1vmin] text-[3vmin] font-semibold tracking-wide text-white/80 uppercase">
+                <h2 className="mb-[0.7vmin] flex items-center gap-[0.7vmin] text-[2.1vmin] font-semibold tracking-wide text-white/80 uppercase">
                   <Cake
-                    className="h-[3.2vmin] w-[3.2vmin]"
+                    className="h-[2.2vmin] w-[2.2vmin]"
                     aria-hidden="true"
                   />
                   Birthdays
                 </h2>
-                <ul className="space-y-[0.8vmin]">
+                <ul className="space-y-[0.6vmin]">
                   {birthdays.map((b) => (
                     <li
                       key={b.member.id}
-                      className="flex items-baseline justify-between gap-[3vmin] text-[3.4vmin] leading-tight"
+                      className="flex items-baseline justify-between gap-[2.1vmin] text-[2.4vmin] leading-tight"
                     >
                       <span className="font-semibold">{b.member.name}</span>
                       <span className="text-white/85">

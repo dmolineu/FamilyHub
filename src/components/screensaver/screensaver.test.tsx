@@ -129,6 +129,18 @@ describe("Screensaver", () => {
     expect(birthdays).not.toHaveTextContent("Mom");
   });
 
+  it("keeps the birthdays box small: 70% of its first size (user, 2026-12-10)", async () => {
+    renderWithUser(<Screensaver onDismiss={vi.fn()} shuffle={false} />);
+
+    const birthdays = await screen.findByRole("region", { name: "Birthdays" });
+    expect(birthdays).toHaveClass("min-w-[21vmin]", "px-[2.1vmin]");
+    expect(within(birthdays).getByRole("heading")).toHaveClass(
+      "text-[2.1vmin]",
+    );
+    for (const row of within(birthdays).getAllByRole("listitem"))
+      expect(row).toHaveClass("text-[2.4vmin]");
+  });
+
   it("counts down to relatives' and friends' birthdays too", async () => {
     seedMockBirthdayContacts([
       {
