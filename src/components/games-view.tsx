@@ -14,7 +14,11 @@ import {
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
 import { ParentPinPad } from "@/components/chores/parent-pin-pad";
 import { Button } from "@/components/ui/button";
-import { listConsoleGames, playConsoleGame } from "@/lib/games-agent";
+import {
+  consoleArtUrl,
+  listConsoleGames,
+  playConsoleGame,
+} from "@/lib/games-agent";
 import type { GameBestScore, GameSession, GameSettings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useDisplayStore } from "@/stores/display-store";
@@ -595,18 +599,15 @@ export function GamesView() {
                   <p className="text-sm font-medium text-foreground">
                     {system.name}
                   </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
                     {system.games.map((game) => (
-                      <Button
+                      <ConsoleGameTile
                         key={game.id}
-                        variant="outline"
-                        className="min-h-14 justify-start text-left"
-                        onClick={() =>
+                        game={game}
+                        onPick={() =>
                           startConsole(step.memberId, game, step.session)
                         }
-                      >
-                        {game.title}
-                      </Button>
+                      />
                     ))}
                   </div>
                 </div>
@@ -616,6 +617,38 @@ export function GamesView() {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * A console game in the picker: its box art from the wall's games helper, with the
+ * title under it. A game with no cover shows its title alone (user, 2026-12-10).
+ */
+function ConsoleGameTile({
+  game,
+  onPick,
+}: {
+  game: { id: string; title: string };
+  onPick: () => void;
+}) {
+  const [noCover, setNoCover] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      className="flex min-h-14 flex-col items-center justify-end gap-2 rounded-lg border bg-card p-2 text-center text-sm font-medium text-foreground shadow-sm transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {!noCover && (
+        <img
+          src={consoleArtUrl(game.id)}
+          alt=""
+          loading="lazy"
+          className="aspect-[3/4] w-full rounded object-contain"
+          onError={() => setNoCover(true)}
+        />
+      )}
+      <span>{game.title}</span>
+    </button>
   );
 }
 

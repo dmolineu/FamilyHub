@@ -40,6 +40,14 @@ export async function listConsoleGames(): Promise<ConsoleSystem[]> {
   }
 }
 
+/**
+ * The helper's address for a game's box art (the family's own picture, or libretro's
+ * free cover, kept on the Pi). Each part of the game's id is encoded on its own.
+ */
+export function consoleArtUrl(gameId: string): string {
+  return `${AGENT_URL}/art/${gameId.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 /** Starts a console game for a running session, with the wall's own sign-in. */
 export async function playConsoleGame(
   sessionId: string,

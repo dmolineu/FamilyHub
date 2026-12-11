@@ -5,6 +5,7 @@ import { server, setupMswServer } from "@/test/mocks/server";
 import {
   AGENT_URL,
   agentStatus,
+  consoleArtUrl,
   listConsoleGames,
   playConsoleGame,
   stopConsoleGame,
@@ -14,6 +15,12 @@ setupMswServer();
 
 describe("games helper client", () => {
   beforeEach(() => localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, "wall-token"));
+
+  it("asks the helper for a game's box art, each part of the name encoded", () => {
+    expect(consoleArtUrl("nes/Chip 'n Dale & Co (USA).nes")).toBe(
+      `${AGENT_URL}/art/nes/Chip%20'n%20Dale%20%26%20Co%20(USA).nes`,
+    );
+  });
 
   it("lists the console games the wall has", async () => {
     server.use(

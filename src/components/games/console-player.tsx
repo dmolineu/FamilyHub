@@ -79,8 +79,10 @@ export function ConsolePlayer({
           {clock(left)}
         </p>
         <p className="max-w-md text-muted-foreground">
-          Press Select and Start together on the controller to quit early. The
-          game closes by itself when the time is up.
+          Press Select and Start together on the controller to quit early, or
+          hold the top-right corner of the screen for 3 seconds. The Home button
+          (or holding Select) opens the game menu to save or load. The game
+          closes by itself when the time is up.
         </p>
         <Button
           variant="destructive"

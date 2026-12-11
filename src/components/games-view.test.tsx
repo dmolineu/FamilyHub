@@ -15,6 +15,7 @@ import { useParentGraceStore } from "@/stores/parent-grace-store";
 import { API_BASE, server, setupMswServer } from "@/test/mocks/server";
 import {
   act,
+  fireEvent,
   getTestQueryClient,
   renderWithUser,
   screen,
@@ -773,11 +774,53 @@ describe("GamesView", () => {
         }),
       ).toBeInTheDocument();
       expect(screen.getByText(/Select and Start together/)).toBeInTheDocument();
+      // User, 2026-12-10: a touch way out, and the locked game menu.
+      expect(
+        screen.getByText(/top-right corner of the screen for 3 seconds/),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Home button/)).toBeInTheDocument();
 
       playing = false;
       expect(
         await screen.findByText(/Pick a game/, {}, { timeout: 5000 }),
       ).toBeInTheDocument();
+    });
+
+    it("shows each console game's box art, and its title alone when there is none", async () => {
+      // User, 2026-12-10: covers make the picker easier for the younger kids.
+      useDisplayStore.setState({ mode: "wall" });
+      active = [session(30, 20 * 60_000)];
+      server.use(
+        http.get(`${AGENT_URL}/games`, () =>
+          HttpResponse.json({
+            systems: [
+              {
+                id: "nes",
+                name: "NES",
+                games: [
+                  { id: "nes/Duck Tales (USA).nes", title: "Duck Tales" },
+                  { id: "nes/Odd.nes", title: "Odd" },
+                ],
+              },
+            ],
+          }),
+        ),
+      );
+      const { user } = renderWithUser(<GamesView />);
+      await user.click(await screen.findByRole("button", { name: /Maya/ }));
+      const duck = await screen.findByRole("button", { name: "Duck Tales" });
+      const odd = screen.getByRole("button", { name: "Odd" });
+      const cover = duck.querySelector("img");
+      expect(cover).toHaveAttribute(
+        "src",
+        `${AGENT_URL}/art/nes/Duck%20Tales%20(USA).nes`,
+      );
+      // The title is the name; the picture is decoration.
+      expect(cover).toHaveAttribute("alt", "");
+      fireEvent.error(odd.querySelector("img") as HTMLImageElement);
+      expect(odd.querySelector("img")).toBeNull();
+      expect(odd).toHaveTextContent("Odd");
+      expect(duck.querySelector("img")).not.toBeNull();
     });
 
     it("never calls the helper away from the wall", async () => {
