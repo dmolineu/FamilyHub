@@ -91,6 +91,9 @@ function currentPhotoId(): string | null {
   );
 }
 
+/** 12:40:30 PM: inside a birthdays minute (the first of every five). */
+const BIRTHDAY_MINUTE = new Date("2026-10-25T19:40:30Z");
+
 describe("Screensaver", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -116,6 +119,7 @@ describe("Screensaver", () => {
   });
 
   it("counts down to everyone's birthday, soonest first", async () => {
+    vi.setSystemTime(BIRTHDAY_MINUTE);
     renderWithUser(<Screensaver onDismiss={vi.fn()} shuffle={false} />);
 
     const birthdays = await screen.findByRole("region", { name: "Birthdays" });
@@ -130,6 +134,7 @@ describe("Screensaver", () => {
   });
 
   it("keeps the birthdays box small: 70% of its first size (user, 2026-12-10)", async () => {
+    vi.setSystemTime(BIRTHDAY_MINUTE);
     renderWithUser(<Screensaver onDismiss={vi.fn()} shuffle={false} />);
 
     const birthdays = await screen.findByRole("region", { name: "Birthdays" });
@@ -142,6 +147,7 @@ describe("Screensaver", () => {
   });
 
   it("counts down to relatives' and friends' birthdays too", async () => {
+    vi.setSystemTime(BIRTHDAY_MINUTE);
     seedMockBirthdayContacts([
       {
         id: "c1",
@@ -168,6 +174,7 @@ describe("Screensaver", () => {
   });
 
   it("shows only the 8 soonest birthdays, so a long list can't cover the photo", async () => {
+    vi.setSystemTime(BIRTHDAY_MINUTE);
     seedMockBirthdayContacts(
       Array.from({ length: 10 }, (_, i) => ({
         id: `c${i}`,
@@ -308,6 +315,31 @@ describe("Screensaver", () => {
     });
   });
 
+  it("shows the birthdays for one minute in every five (user, 2026-12-10)", async () => {
+    vi.setSystemTime(BIRTHDAY_MINUTE);
+    renderWithUser(<Screensaver onDismiss={vi.fn()} shuffle={false} />);
+    expect(
+      await screen.findByRole("region", { name: "Birthdays" }),
+    ).toBeInTheDocument();
+
+    // 12:41:00 onwards: gone, while the clock and weather stay.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(45_000);
+    });
+    expect(
+      screen.queryByRole("region", { name: "Birthdays" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("screensaver-time")).toBeInTheDocument();
+
+    // Back at 12:45.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4 * 60_000);
+    });
+    expect(
+      screen.getByRole("region", { name: "Birthdays" }),
+    ).toBeInTheDocument();
+  });
+
   it("moves the time, weather and birthdays to another corner every 10 minutes", async () => {
     // The start of a 10-minute slot on the clock.
     vi.setSystemTime(new Date("2026-10-25T19:40:00Z"));
@@ -339,6 +371,7 @@ describe("Screensaver", () => {
   });
 
   it("still shows the clock, weather and birthdays with no photos", async () => {
+    vi.setSystemTime(BIRTHDAY_MINUTE);
     seedMockPhotos([]);
     renderWithUser(<Screensaver onDismiss={vi.fn()} shuffle={false} />);
 

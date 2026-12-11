@@ -47,6 +47,14 @@ const SWIPE_PX = 50;
 const TAP_SLOP_PX = 12;
 const CLOCK_TICK_MS = 15_000;
 
+/**
+ * The birthdays show for the first minute of every five on the clock (12:00, 12:05,
+ * ...), not all the time (user, 2026-12-10). The clock ticks every 15 seconds, so
+ * they come and go within 15 seconds of the minute.
+ */
+export const BIRTHDAYS_EVERY_MS = 5 * 60_000;
+export const BIRTHDAYS_FOR_MS = 60_000;
+
 /** At most this many birthdays are listed on the screensaver. */
 const SCREENSAVER_BIRTHDAYS = 8;
 /**
@@ -218,6 +226,7 @@ export function Screensaver({
     night.enabled && isNightTime(now, timeZone, night.from, night.to);
 
   const nowIso = now.toISOString();
+  const birthdaysMinute = now.getTime() % BIRTHDAYS_EVERY_MS < BIRTHDAYS_FOR_MS;
   // From the clock, not a timer: a screensaver opened and closed all day still
   // takes every corner in turn instead of starting in the same one each time.
   const corner =
@@ -350,7 +359,7 @@ export function Screensaver({
             </div>
 
             {/* 70% of the first size, so the photos show more (user, 2026-12-10). */}
-            {birthdays.length > 0 && (
+            {birthdays.length > 0 && birthdaysMinute && (
               <section
                 aria-label="Birthdays"
                 className="min-w-[21vmin] rounded-[1.4vmin] bg-black/35 px-[2.1vmin] py-[1.4vmin] backdrop-blur-sm"
