@@ -24,6 +24,13 @@ const FRICTION = 0.9997;
 const BOUNCE = 0.9;
 /** The pause after a goal before play goes on. */
 export const GOAL_PAUSE_MS = 900;
+/**
+ * A puck that stays within STILL_MOVE units this long is served again from the middle
+ * of its own half, with no point: a puck in a corner can't always be reached (the hub's
+ * mallet pinned one there, 2026-12-10).
+ */
+export const STILL_MS = 3000;
+const STILL_MOVE = 3;
 
 export type Side = "left" | "right";
 
@@ -54,6 +61,9 @@ export interface HockeyState {
   pauseMs: number;
   /** The hub plays the right side. */
   hub: boolean;
+  /** Where the puck was when it last moved more than STILL_MOVE, and how long since. */
+  stillFrom: Point;
+  stillMs: number;
   events: SoundName[];
 }
 
@@ -73,6 +83,8 @@ export function newHockeyState(hub: boolean): HockeyState {
     winner: null,
     pauseMs: 0,
     hub,
+    stillFrom: { x: MID, y: CENTRE_Y },
+    stillMs: 0,
     events: [],
   };
 }
@@ -105,7 +117,13 @@ export function aim(
  */
 function hubTarget(state: HockeyState): Point {
   const { puck } = state;
-  if (puck.x >= MID - 20) {
+  // In a corner of its end there is no "behind" to reach: pressing on would pin the
+  // puck against the walls, so the hub waits in front of its goal (the still-puck rule
+  // serves it again).
+  const inCorner =
+    puck.x > HOCKEY_WORLD.w - 2 * MALLET_R &&
+    (puck.y < 2 * MALLET_R || puck.y > HOCKEY_WORLD.h - 2 * MALLET_R);
+  if (puck.x >= MID - 20 && !inCorner) {
     const dx = puck.x;
     const dy = puck.y - CENTRE_Y;
     const length = Math.hypot(dx, dy) || 1;
@@ -252,11 +270,28 @@ export function tick(state: HockeyState, dtMs: number): HockeyState {
   }
 
   const keep = FRICTION ** dtMs;
+  const moved = Math.hypot(x - s.stillFrom.x, y - s.stillFrom.y) > STILL_MOVE;
+  const stillMs = moved ? 0 : s.stillMs + dtMs;
+  if (stillMs >= STILL_MS) {
+    const serveX = x < MID ? MID - 20 : MID + 20;
+    return {
+      ...s,
+      left,
+      right,
+      puck: { x: serveX, y: CENTRE_Y, vx: 0, vy: 0 },
+      pauseMs: GOAL_PAUSE_MS,
+      stillFrom: { x: serveX, y: CENTRE_Y },
+      stillMs: 0,
+      events: [...events],
+    };
+  }
   return {
     ...s,
     left,
     right,
     puck: { x, y, vx: vx * keep, vy: vy * keep },
+    stillFrom: moved ? { x, y } : s.stillFrom,
+    stillMs,
     events: [...events],
   };
 }

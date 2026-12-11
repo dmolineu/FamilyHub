@@ -6,6 +6,7 @@ import {
   HUB_SPEED,
   MALLET_R,
   newHockeyState,
+  STILL_MS,
   tick,
   WIN_SCORE,
 } from "./air-hockey";
@@ -123,5 +124,39 @@ describe("Air Hockey", () => {
     two = tick(two, 50);
     expect(two.right.x).toBe(still.x);
     expect(two.right.y).toBe(still.y);
+  });
+  describe("a puck stuck in a corner (seen on the wall, 2026-12-10)", () => {
+    const run = (state: HockeyState, ms: number) => {
+      let s = state;
+      for (let t = 0; t < ms; t += 16) s = tick(s, 16);
+      return s;
+    };
+
+    it("the hub doesn't pin it: a puck it can't get behind is served again", () => {
+      // Top-right corner of the hub's half, where it can't get behind the puck.
+      const s = run(
+        withPuck(newHockeyState(true), HOCKEY_WORLD.w - 4.5, 4.5),
+        STILL_MS + 1500,
+      );
+      expect(s.puck.x).toBeLessThan(HOCKEY_WORLD.w - 20);
+      expect(s.puck.y).toBeGreaterThan(15);
+      expect(s.scores).toEqual({ left: 0, right: 0 });
+    });
+
+    it("a still puck is served again from the middle of its own half, with no point", () => {
+      let s = withPuck(newHockeyState(false), 4.5, HOCKEY_WORLD.h - 4.5);
+      s = withMallet(s, "left", 30, 20);
+      s = run(s, STILL_MS + 100);
+      expect(s.puck).toMatchObject({ x: MID - 20, y: HOCKEY_WORLD.h / 2 });
+      expect(s.scores).toEqual({ left: 0, right: 0 });
+    });
+
+    it("a puck that is still moving is left alone", () => {
+      let s = withPuck(newHockeyState(false), 30, 45, 0.02, 0);
+      s = withMallet(s, "left", 10, 10);
+      s = withMallet(s, "right", 150, 80);
+      s = run(s, STILL_MS + 100);
+      expect(s.puck.x).toBeGreaterThan(50);
+    });
   });
 });
