@@ -78,7 +78,8 @@ describe("MemberThemeSwitcher", () => {
 
     const buttons = screen.getAllByRole("button");
     expect(buttons[0]).toHaveAccessibleName("Show the family's theme");
-    expect(buttons[0]).toHaveClass("h-11", "w-11");
+    // As tall as a face's target, and wide enough for the pill inside it.
+    expect(buttons[0]).toHaveClass("h-11", "w-20");
   });
 
   it("draws the family button from the members' own pictures", () => {
@@ -91,20 +92,58 @@ describe("MemberThemeSwitcher", () => {
     expect(family.querySelector('svg[data-avatar-key="fox"]')).not.toBeNull();
   });
 
-  it("shows at most four faces in the family button", () => {
+  it("shows every face in the family button, up to the six in the row", () => {
+    const family = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        id: `m${i}`,
+        name: `M${i}`,
+        color: "green" as const,
+      }));
+    seedFamilyStore({ members: family(5) });
+    const { unmount } = renderWithUser(<MemberThemeSwitcher />);
+    expect(
+      screen
+        .getByRole("button", { name: "Show the family's theme" })
+        .querySelectorAll("[data-family-face]"),
+    ).toHaveLength(5);
+    unmount();
+
+    seedFamilyStore({ members: family(7) });
+    renderWithUser(<MemberThemeSwitcher />);
+    expect(
+      screen
+        .getByRole("button", { name: "Show the family's theme" })
+        .querySelectorAll("[data-family-face]"),
+    ).toHaveLength(6);
+  });
+
+  it("draws the family as an oval twice as wide as one face", () => {
+    renderWithUser(<MemberThemeSwitcher />);
+
+    const oval = screen
+      .getByRole("button", { name: "Show the family's theme" })
+      .querySelector("[data-family-oval]");
+    expect(oval).toHaveClass("h-8", "w-16", "rounded-full");
+  });
+
+  it("keeps every face whole and inside the oval, however many there are", () => {
     seedFamilyStore({
-      members: ["a", "b", "c", "d", "e"].map((id) => ({
-        id,
-        name: id.toUpperCase(),
+      members: Array.from({ length: 6 }, (_, i) => ({
+        id: `m${i}`,
+        name: `M${i}`,
         color: "green" as const,
       })),
     });
     renderWithUser(<MemberThemeSwitcher />);
 
-    const family = screen.getByRole("button", {
-      name: "Show the family's theme",
-    });
-    expect(family.querySelectorAll("[data-family-face]")).toHaveLength(4);
+    const faces = screen
+      .getByRole("button", { name: "Show the family's theme" })
+      .querySelectorAll<HTMLElement>("[data-family-face]");
+    // 6 faces of 20 px in the oval's 60 px inner width: each overlaps the last by 12.
+    expect(faces[0].style.marginLeft).toBe("");
+    for (const face of Array.from(faces).slice(1)) {
+      expect(face.style.marginLeft).toBe("-12px");
+    }
   });
 
   it("marks the family button while the screen's own look shows", () => {

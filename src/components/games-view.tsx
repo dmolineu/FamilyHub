@@ -22,6 +22,7 @@ import {
 import type { GameBestScore, GameSession, GameSettings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useDisplayStore } from "@/stores/display-store";
+import { useThemeStore } from "@/stores/theme-store";
 import { HUB_GAMES, type HubGame } from "./games/catalog";
 import { ConsolePlayer } from "./games/console-player";
 import { GamePlayer } from "./games/game-player";
@@ -157,6 +158,10 @@ export function GamesView() {
     minutes: number | "unlimited";
   } | null>(null);
   const [otherMinutes, setOtherMinutes] = useState(OTHER_START);
+  // Whose profile this screen shows (their face tapped in the header), and whether
+  // "Someone else" asked for the whole list anyway this time.
+  const personId = useThemeStore((s) => s.person?.memberId ?? null);
+  const [listOpen, setListOpen] = useState(false);
   // Console games are only on the wall, where the games helper runs beside the kiosk.
   const isWall = useDisplayStore((s) => s.mode === "wall");
   const consoleSystems =
@@ -172,6 +177,22 @@ export function GamesView() {
     setError(null);
     setBlocked(null);
   }, []);
+  // Another kid at the wall while someone's profile shows: the whole list, this once.
+  const someoneElse = useCallback(() => {
+    setListOpen(true);
+    backToStart();
+  }, [backToStart]);
+
+  // A different face tapped (or the family button) while choosing a length: start
+  // over from that person, or from the whole list. Paying, playing and picking a
+  // game are never interrupted.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs only when the person shown changes
+  useEffect(() => {
+    setListOpen(false);
+    setStep((current) =>
+      current.kind === "length" ? { kind: "who" } : current,
+    );
+  }, [personId]);
 
   // Stopped on another screen: the session left the server's list with time still on
   // it. Back to the start, saying so, instead of a game nobody is paying for.
@@ -326,6 +347,20 @@ export function GamesView() {
     }
   };
 
+  // With someone's profile showing, the hub knows who is playing: their own time
+  // and points, or their games when they still have time, instead of "Who is
+  // playing?" (user, 2026-12-11). Someone no longer in the family gets the list.
+  const shownId =
+    !listOpen && personId && members.some((m) => m.id === personId)
+      ? personId
+      : null;
+  const view: Step =
+    step.kind === "who" && shownId
+      ? sessionOf(shownId)
+        ? { kind: "pick", memberId: shownId }
+        : { kind: "length", memberId: shownId }
+      : step;
+
   const kidsFirst = [
     ...members.filter((m) => m.role === "KID"),
     ...members.filter((m) => m.role !== "KID"),
@@ -342,7 +377,7 @@ export function GamesView() {
           {error}
         </p>
       )}
-      {blocked && step.kind === "length" && (
+      {blocked && view.kind === "length" && (
         <Button
           variant="outline"
           className="min-h-11"
@@ -361,7 +396,7 @@ export function GamesView() {
         </p>
       )}
 
-      {step.kind === "who" && (
+      {view.kind === "who" && (
         <fieldset className="space-y-3">
           <legend className="mb-3 text-lg font-semibold text-foreground">
             Who is playing?
@@ -401,21 +436,21 @@ export function GamesView() {
         </fieldset>
       )}
 
-      {step.kind === "who" && <HighScores scores={scores} />}
+      {view.kind === "who" && <HighScores scores={scores} />}
 
-      {step.kind === "length" && (
+      {view.kind === "length" && (
         <div className="space-y-4">
-          <Button variant="ghost" className="min-h-11" onClick={backToStart}>
+          <Button variant="ghost" className="min-h-11" onClick={someoneElse}>
             ← Someone else
           </Button>
           <p className="text-lg font-semibold text-foreground">
-            {memberName(step.memberId)} has {freePoints(step.memberId)} points
+            {memberName(view.memberId)} has {freePoints(view.memberId)} points
           </p>
           <div className="grid grid-cols-2 gap-3">
-            {(isKid(step.memberId) ? lengthsFor(settings) : PARENT_LENGTHS).map(
+            {(isKid(view.memberId) ? lengthsFor(settings) : PARENT_LENGTHS).map(
               (minutes) => {
                 // Parents play free (user, 2026-11-29).
-                const cost = isKid(step.memberId)
+                const cost = isKid(view.memberId)
                   ? costOf(minutes, settings)
                   : 0;
                 const price = cost === 0 ? "free" : `${cost} points`;
@@ -425,9 +460,9 @@ export function GamesView() {
                     className="min-h-20 flex-col text-lg"
                     aria-label={`${minutes} minutes, ${price}`}
                     disabled={
-                      cost > freePoints(step.memberId) || startSession.isPending
+                      cost > freePoints(view.memberId) || startSession.isPending
                     }
-                    onClick={() => startOrAsk(step.memberId, minutes)}
+                    onClick={() => startOrAsk(view.memberId, minutes)}
                   >
                     <span>{minutes} minutes</span>
                     <span className="text-sm font-normal opacity-80">
@@ -438,13 +473,13 @@ export function GamesView() {
               },
             )}
           </div>
-          {!isKid(step.memberId) && (
+          {!isKid(view.memberId) && (
             <>
               <Button
                 className="min-h-16 w-full text-lg"
                 aria-label="No time limit, free"
                 disabled={startSession.isPending}
-                onClick={() => startOrAsk(step.memberId, "unlimited")}
+                onClick={() => startOrAsk(view.memberId, "unlimited")}
               >
                 No time limit
                 <span className="text-sm font-normal opacity-80">free</span>
@@ -483,7 +518,7 @@ export function GamesView() {
                   className="min-h-12 text-base"
                   aria-label={`Play ${otherMinutes} minutes, free`}
                   disabled={startSession.isPending}
-                  onClick={() => startOrAsk(step.memberId, otherMinutes)}
+                  onClick={() => startOrAsk(view.memberId, otherMinutes)}
                 >
                   Play {otherMinutes} minutes
                 </Button>
@@ -493,56 +528,56 @@ export function GamesView() {
         </div>
       )}
 
-      {step.kind === "pin" && (
+      {view.kind === "pin" && (
         <div className="space-y-4">
           <Button
             variant="ghost"
             className="min-h-11"
-            onClick={() => setStep({ kind: "length", memberId: step.memberId })}
+            onClick={() => setStep({ kind: "length", memberId: view.memberId })}
           >
             ← Back
           </Button>
-          {step.anyway ? (
+          {view.anyway ? (
             // Asked every time: a parent's unlock a minute ago (for chores, say)
             // must not let a kid skip the limits on their own.
             <ParentPinPad
               prompt="A parent's OK to play anyway"
-              submitLabel={startLabel(step.minutes)}
+              submitLabel={startLabel(view.minutes)}
               askEveryTime
               onSubmit={(approverId, pin) =>
-                buy(step.memberId, step.minutes, { id: approverId, pin }, true)
+                buy(view.memberId, view.minutes, { id: approverId, pin }, true)
               }
             />
-          ) : isKid(step.memberId) ? (
+          ) : isKid(view.memberId) ? (
             <ParentPinPad
               prompt="A parent's OK to play"
-              submitLabel={startLabel(step.minutes)}
+              submitLabel={startLabel(view.minutes)}
               onSubmit={(approverId, pin) =>
-                buy(step.memberId, step.minutes, { id: approverId, pin })
+                buy(view.memberId, view.minutes, { id: approverId, pin })
               }
             />
           ) : (
             <ParentPinPad
-              prompt={`${memberName(step.memberId)}'s PIN to play`}
-              submitLabel={startLabel(step.minutes)}
-              memberId={step.memberId}
+              prompt={`${memberName(view.memberId)}'s PIN to play`}
+              submitLabel={startLabel(view.minutes)}
+              memberId={view.memberId}
               askEveryTime
               onSubmit={(approverId, pin) =>
-                buy(step.memberId, step.minutes, { id: approverId, pin })
+                buy(view.memberId, view.minutes, { id: approverId, pin })
               }
             />
           )}
         </div>
       )}
 
-      {step.kind === "pick" && (
+      {view.kind === "pick" && (
         <div className="space-y-4">
-          <Button variant="ghost" className="min-h-11" onClick={backToStart}>
+          <Button variant="ghost" className="min-h-11" onClick={someoneElse}>
             ← Someone else
           </Button>
           <PickHeading
-            session={sessionOf(step.memberId)}
-            name={memberName(step.memberId)}
+            session={sessionOf(view.memberId)}
+            name={memberName(view.memberId)}
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {HUB_GAMES.map((game: HubGame) => (
@@ -551,20 +586,20 @@ export function GamesView() {
                 type="button"
                 onClick={() => {
                   const session =
-                    sessionOf(step.memberId) ??
-                    active.find((s) => s.memberId === step.memberId) ??
-                    step.session;
+                    sessionOf(view.memberId) ??
+                    active.find((s) => s.memberId === view.memberId) ??
+                    view.session;
                   // The time ran out while the list was open: buy more first.
                   setStep(
                     session
                       ? {
                           kind: "play",
-                          memberId: step.memberId,
+                          memberId: view.memberId,
                           gameId: game.id,
                           session,
                           since: Date.now(),
                         }
-                      : { kind: "length", memberId: step.memberId },
+                      : { kind: "length", memberId: view.memberId },
                   );
                 }}
                 className={cn(
@@ -583,7 +618,7 @@ export function GamesView() {
                   </span>
                   <ScoreToBeat
                     scores={rankedFor(scores, game.id)}
-                    memberId={step.memberId}
+                    memberId={view.memberId}
                   />
                 </span>
               </button>
@@ -605,7 +640,7 @@ export function GamesView() {
                         key={game.id}
                         game={game}
                         onPick={() =>
-                          startConsole(step.memberId, game, step.session)
+                          startConsole(view.memberId, game, view.session)
                         }
                       />
                     ))}
