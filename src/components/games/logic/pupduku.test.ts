@@ -7,6 +7,7 @@ import {
   isSolved,
   newEasyPupdukuPuzzle,
   newPupdukuPuzzle,
+  nextHint,
   type Puzzle,
   scoreFor,
   solvesStepByStep,
@@ -162,6 +163,70 @@ describe("Pupduku puzzles", () => {
       regions: HAND.regions.map((row) => row.map((v) => (v === 4 ? 3 : v))),
     };
     expect(countSolutions(merged)).toBe(0);
+  });
+});
+
+describe("Pupduku hints", () => {
+  it("points at the colour, row or column with just one square left", () => {
+    // Empty board: patch 3 is a single square.
+    expect(nextHint(STEPS, emptyMarks(5))).toEqual({
+      kind: "colour",
+      index: 3,
+      squares: [[3, 3]],
+      answer: [3, 3],
+    });
+    // With that puppy in, patch 1 is down to (1,4): the rest of it touches the
+    // puppy or shares its row or column.
+    expect(nextHint(STEPS, withPuppies(5, [[3, 3]]))).toEqual({
+      kind: "colour",
+      index: 1,
+      squares: [
+        [1, 4],
+        [2, 2],
+        [2, 3],
+        [2, 4],
+        [3, 4],
+        [4, 3],
+        [4, 4],
+      ],
+      answer: [1, 4],
+    });
+    // Then column 2 is down to (0,2), which is in the answer.
+    const third = nextHint(
+      STEPS,
+      withPuppies(5, [
+        [3, 3],
+        [1, 4],
+      ]),
+    );
+    expect(third).toMatchObject({ kind: "column", index: 2, answer: [0, 2] });
+    expect(STEPS.solution[0]).toBe(2);
+  });
+
+  it("ignores the player's crosses, even wrong ones", () => {
+    const marks = emptyMarks(5);
+    marks[3][3] = "cross";
+    expect(nextHint(STEPS, marks)?.answer).toEqual([3, 3]);
+  });
+
+  it("points out a puppy that can't be right", () => {
+    expect(nextHint(STEPS, withPuppies(5, [[0, 0]]))).toEqual({
+      kind: "wrong",
+      squares: [[0, 0]],
+    });
+  });
+
+  it("has nothing to say when no square is forced, or when it's solved", () => {
+    expect(nextHint(NEEDS_THINKING, withPuppies(5, [[0, 4]]))).toBeNull();
+    expect(
+      nextHint(
+        STEPS,
+        withPuppies(
+          5,
+          STEPS.solution.map((c, r) => [r, c] as [number, number]),
+        ),
+      ),
+    ).toBeNull();
   });
 });
 

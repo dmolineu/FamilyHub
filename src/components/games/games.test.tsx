@@ -529,6 +529,56 @@ describe("Pupduku", () => {
     expect(onScore.mock.calls[0][0]).toBeGreaterThan(240);
   });
 
+  describe("hints", () => {
+    // Easy mode only (user, 2026-12-10). PUP_PUZZLE's patch 4 is one square, (4,3).
+    it("are only for easy puzzles", async () => {
+      const { user } = renderWithUser(
+        <PupdukuGame makePuzzle={() => PUP_PUZZLE} />,
+      );
+      await user.click(screen.getByRole("button", { name: "5 × 5" }));
+      expect(
+        screen.queryByRole("button", { name: /Hint/ }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("light up the group with one square left, cost 15 seconds, and go on the next tap", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { user } = renderWithUser(
+        <PupdukuGame makePuzzle={() => PUP_PUZZLE} />,
+      );
+      await user.click(screen.getByRole("button", { name: "5 × 5 Easy" }));
+      await user.click(screen.getByRole("button", { name: "Hint (+15 s)" }));
+
+      expect(
+        screen.getByText(/This colour has just one square left\./),
+      ).toBeInTheDocument();
+      expect(square(5, 4)).toHaveAccessibleName("Row 5, column 4, empty, hint");
+      expect(square(1, 1)).toHaveAccessibleName("Row 1, column 1, empty");
+      expect(screen.getByText(/0:1[5-9]/)).toBeInTheDocument();
+
+      await user.click(square(5, 4));
+      expect(
+        screen.queryByText(/This colour has just one square left\./),
+      ).not.toBeInTheDocument();
+      expect(square(5, 4)).toHaveAccessibleName("Row 5, column 4, cross");
+    });
+
+    it("point out a puppy that can't be right", async () => {
+      const { user } = renderWithUser(
+        <PupdukuGame makePuzzle={() => PUP_PUZZLE} />,
+      );
+      await user.click(screen.getByRole("button", { name: "5 × 5 Easy" }));
+      await user.click(square(2, 2));
+      await user.click(square(2, 2));
+      await user.click(screen.getByRole("button", { name: "Hint (+15 s)" }));
+
+      expect(
+        screen.getByText(/That puppy can't be right\./),
+      ).toBeInTheDocument();
+      expect(square(2, 2)).toHaveAccessibleName("Row 2, column 2, puppy, hint");
+    });
+  });
+
   it("reports nothing when closed before it is solved", async () => {
     const onScore = vi.fn();
     const { user, unmount } = renderWithUser(

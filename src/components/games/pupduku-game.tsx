@@ -6,13 +6,16 @@ import {
   clashes,
   cycleCell,
   emptyMarks,
+  type Hint,
   isSolved,
   type Marks,
   newEasyPupdukuPuzzle,
   newPupdukuPuzzle,
+  nextHint,
   type Puzzle,
   scoreFor,
 } from "./logic/pupduku";
+import { CLASH_COLOUR, PATCH_COLOURS } from "./logic/pupduku-colours";
 import { useReportScore } from "./use-report-score";
 
 /**
@@ -21,26 +24,27 @@ import { useReportScore } from "./use-report-score";
  */
 const SIZES = [5, 6, 7, 8];
 
-/**
- * One soft colour per patch. Light on purpose in both themes: the dark patch borders and
- * the puppies need a light square to stand on, and the borders carry the shapes for
- * anyone who can't tell two colours apart.
- */
-const PATCH_COLOURS = [
-  "#fde68a",
-  "#bfdbfe",
-  "#fbcfe8",
-  "#bbf7d0",
-  "#ddd6fe",
-  "#fed7aa",
-  "#a5f3fc",
-  "#e9d5ff",
-  "#d9f99d",
-  "#fecaca",
-];
-
 const THICK = "3px solid rgb(30 30 40 / 0.75)";
 const THIN = "1px solid rgb(30 30 40 / 0.15)";
+/** The ring around a hinted square. */
+const HINT_RING = "inset 0 0 0 5px #1d4ed8";
+/** What a hint costs on the clock, so the leaderboard stays fair. */
+const HINT_SECONDS = 15;
+
+/** What the hint says, beside the lit-up squares. */
+function hintText(hint: Hint | null): string {
+  if (!hint) return "No sure step right now: check your puppies.";
+  switch (hint.kind) {
+    case "wrong":
+      return "That puppy can't be right.";
+    case "colour":
+      return "This colour has just one square left.";
+    case "row":
+      return `Row ${hint.index + 1} has just one square left.`;
+    case "column":
+      return `Column ${hint.index + 1} has just one square left.`;
+  }
+}
 
 interface PupdukuGameProps extends HubGameProps {
   /** Makes the puzzle for a size, easy or not; a test hands in a fixed one. */
@@ -68,6 +72,8 @@ export function PupdukuGame({
   const [marks, setMarks] = useState<Marks>([]);
   const [startedAt, setStartedAt] = useState(0);
   const [now, setNow] = useState(0);
+  // The hint on show, until the next tap (undefined: none asked for).
+  const [hint, setHint] = useState<Hint | null | undefined>(undefined);
 
   const solved = puzzle !== null && isSolved(puzzle, marks);
   const seconds = (now - startedAt) / 1000;
@@ -102,7 +108,16 @@ export function PupdukuGame({
     setStartedAt(at);
     setNow(at);
     setSolvedIn(null);
+    setHint(undefined);
   };
+
+  const showHint = () => {
+    if (!puzzle) return;
+    setHint(nextHint(puzzle, marks));
+    setStartedAt((at) => at - HINT_SECONDS * 1000);
+    setNow(Date.now());
+  };
+  const hinted = new Set((hint?.squares ?? []).map(([r, c]) => `${r},${c}`));
 
   if (!puzzle) {
     return (
@@ -163,6 +178,11 @@ export function PupdukuGame({
             >
               Size
             </Button>
+            {easy && (
+              <Button variant="outline" className="min-h-11" onClick={showHint}>
+                Hint (+{HINT_SECONDS} s)
+              </Button>
+            )}
           </>
         )}
       </div>
@@ -172,6 +192,14 @@ export function PupdukuGame({
         {easy &&
           " Easy: at every step, some row, column or colour has just one square left."}
       </p>
+      {hint !== undefined && (
+        <p
+          aria-live="polite"
+          className="shrink-0 text-center text-base font-semibold text-foreground"
+        >
+          💡 {hintText(hint)}
+        </p>
+      )}
       <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
         <div className="relative aspect-square h-[min(100cqw,100cqh,40rem)] w-[min(100cqw,100cqh,40rem)]">
           {/* biome-ignore lint/a11y/useSemanticElements: a board of buttons, not a form group */}
@@ -188,6 +216,7 @@ export function PupdukuGame({
             {marks.flatMap((line, r) =>
               line.map((mark, c) => {
                 const clash = clashing.has(`${r},${c}`);
+                const lit = hinted.has(`${r},${c}`);
                 const said =
                   mark === "pup"
                     ? "puppy"
@@ -199,8 +228,11 @@ export function PupdukuGame({
                     key={`${r}-${c}`}
                     type="button"
                     disabled={solved}
-                    aria-label={`Row ${r + 1}, column ${c + 1}, ${said}${clash ? ", clashes" : ""}`}
-                    onClick={() => setMarks((m) => cycleCell(m, r, c))}
+                    aria-label={`Row ${r + 1}, column ${c + 1}, ${said}${clash ? ", clashes" : ""}${lit ? ", hint" : ""}`}
+                    onClick={() => {
+                      setHint(undefined);
+                      setMarks((m) => cycleCell(m, r, c));
+                    }}
                     className={cn(
                       "flex h-full w-full min-h-0 min-w-0 select-none items-center justify-center text-[clamp(1rem,calc(60cqmin/var(--pup-size)),3rem)] leading-none text-slate-700 transition-transform active:scale-95 disabled:cursor-default",
                       clash && "animate-pulse",
@@ -209,8 +241,9 @@ export function PupdukuGame({
                       {
                         "--pup-size": size,
                         backgroundColor: clash
-                          ? "#fca5a5"
+                          ? CLASH_COLOUR
                           : PATCH_COLOURS[regions[r][c] % PATCH_COLOURS.length],
+                        boxShadow: lit ? HINT_RING : undefined,
                         borderTop:
                           r > 0 && differs(r, c, r - 1, c) ? THICK : THIN,
                         borderLeft:

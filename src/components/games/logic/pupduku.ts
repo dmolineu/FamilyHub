@@ -144,26 +144,38 @@ export function newPupdukuPuzzle(
   }
 }
 
-/**
- * How far the one-step-at-a-time way gets: put a puppy wherever a row, a column or a
- * colour has just one open square left, then rule out its row, column, colour and the
- * eight squares around it; repeat. Returns the puppies placed, or -1 when a row, column
- * or colour runs out of squares (the patches can't be right).
- */
-function stepByStepPuppies(size: number, regions: number[][]): number {
-  const open = Array.from({ length: size }, () =>
-    Array<boolean>(size).fill(true),
-  );
-  const units: Array<Array<[number, number]>> = [];
+/** A row, column or colour patch: the groups that each need one puppy. */
+interface Unit {
+  kind: "row" | "column" | "colour";
+  index: number;
+  squares: Array<[number, number]>;
+}
+
+function unitsOf(size: number, regions: number[][]): Unit[] {
+  const units: Unit[] = [];
+  const all = [...Array(size).keys()];
   for (let i = 0; i < size; i++) {
-    units.push([...Array(size).keys()].map((c) => [i, c]));
-    units.push([...Array(size).keys()].map((r) => [r, i]));
+    units.push({ kind: "row", index: i, squares: all.map((c) => [i, c]) });
+    units.push({ kind: "column", index: i, squares: all.map((r) => [r, i]) });
+  }
+  for (let i = 0; i < size; i++) {
     const patch: Array<[number, number]> = [];
     for (let r = 0; r < size; r++)
       for (let c = 0; c < size; c++)
         if (regions[r][c] === i) patch.push([r, c]);
-    units.push(patch);
+    units.push({ kind: "colour", index: i, squares: patch });
   }
+  return units;
+}
+
+/**
+ * The step-by-step bookkeeping: which squares are still open once some puppies are in.
+ * A puppy rules out its row, column, colour and the eight squares around it.
+ */
+function stepBoard(size: number, regions: number[][]) {
+  const open = Array.from({ length: size }, () =>
+    Array<boolean>(size).fill(true),
+  );
   const pups = new Set<string>();
   const put = (row: number, col: number) => {
     pups.add(`${row},${col}`);
@@ -175,19 +187,70 @@ function stepByStepPuppies(size: number, regions: number[][]): number {
         if ((near || same) && !(r === row && c === col)) open[r][c] = false;
       }
   };
+  /** The unit's open squares, or null when it already has its puppy. */
+  const openIn = (unit: Unit) =>
+    unit.squares.some(([r, c]) => pups.has(`${r},${c}`))
+      ? null
+      : unit.squares.filter(([r, c]) => open[r][c]);
+  return { pups, put, openIn };
+}
+
+/**
+ * How far the one-step-at-a-time way gets: put a puppy wherever a row, a column or a
+ * colour has just one open square left, then rule out its row, column, colour and the
+ * eight squares around it; repeat. Returns the puppies placed, or -1 when a row, column
+ * or colour runs out of squares (the patches can't be right).
+ */
+function stepByStepPuppies(size: number, regions: number[][]): number {
+  const units = unitsOf(size, regions);
+  const board = stepBoard(size, regions);
   for (;;) {
     let placed = false;
     for (const unit of units) {
-      if (unit.some(([r, c]) => pups.has(`${r},${c}`))) continue;
-      const left = unit.filter(([r, c]) => open[r][c]);
+      const left = board.openIn(unit);
+      if (left === null) continue;
       if (left.length === 0) return -1;
       if (left.length === 1) {
-        put(left[0][0], left[0][1]);
+        board.put(left[0][0], left[0][1]);
         placed = true;
       }
     }
-    if (!placed || pups.size === size) return pups.size;
+    if (!placed || board.pups.size === size) return board.pups.size;
   }
+}
+
+/**
+ * What the Hint button shows (easy mode, user 2026-12-10): the row, column or colour
+ * that has just one square left (`squares` is the whole group; `answer` is the square,
+ * kept for tests, never shown), or a puppy that can't be right.
+ */
+export type Hint =
+  | {
+      kind: Unit["kind"];
+      index: number;
+      squares: Array<[number, number]>;
+      answer: [number, number];
+    }
+  | { kind: "wrong"; squares: Array<[number, number]> };
+
+/**
+ * The next step-by-step hint for the board as the player has it. Their crosses are
+ * ignored (they may be wrong); only their puppies count. Null when no square is forced
+ * (a puzzle that isn't easy) or the board is solved.
+ */
+export function nextHint(puzzle: Puzzle, marks: Marks): Hint | null {
+  const mine = puppiesOf(marks);
+  const wrong = mine.find(([r, c]) => puzzle.solution[r] !== c);
+  if (wrong) return { kind: "wrong", squares: [wrong] };
+  const board = stepBoard(puzzle.size, puzzle.regions);
+  for (const [r, c] of mine) board.put(r, c);
+  for (const unit of unitsOf(puzzle.size, puzzle.regions)) {
+    const left = board.openIn(unit);
+    if (left?.length === 1) {
+      return { ...unit, answer: left[0] };
+    }
+  }
+  return null;
 }
 
 /**
