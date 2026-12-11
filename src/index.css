@@ -320,3 +320,10 @@
   border-radius: 20px;
 }
 
+
+/* A game is open (game-player.tsx): nothing under it needs drawing. Hidden rather than
+   display:none, so the app keeps its layout and sizes for when the game closes. The
+   game itself is portalled to <body>, outside #root. */
+html.game-open #root {
+  visibility: hidden;
+}

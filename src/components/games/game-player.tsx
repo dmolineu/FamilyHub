@@ -66,6 +66,14 @@ export function GamePlayer({
   const left = endsAt - now;
   const timesUp = left <= 0;
 
+  // The game covers the whole screen, but the browser still drew the app under it on
+  // every frame: the header's blur and Home's endless animations held the wall's Pi at
+  // 30 fps (frame meter, 2026-12-11). index.css hides #root while this class is on.
+  useEffect(() => {
+    document.documentElement.classList.add("game-open");
+    return () => document.documentElement.classList.remove("game-open");
+  }, []);
+
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);

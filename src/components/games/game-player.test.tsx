@@ -171,3 +171,15 @@ describe("GamePlayer sound", () => {
     expect(within(dialog).getByRole("main")).toHaveClass("overflow-hidden");
   });
 });
+
+describe("GamePlayer and the page under it", () => {
+  it("hides the app under the game while it plays, and shows it again after", async () => {
+    // The wall drew Brick Breaker at 30 fps: the blurred header and Home's animations
+    // under the full-screen game were still drawn every frame (2026-12-11).
+    const { unmount } = renderPlayer(game());
+    await screen.findByRole("button", { name: "Finish round" });
+    expect(document.documentElement).toHaveClass("game-open");
+    unmount();
+    expect(document.documentElement).not.toHaveClass("game-open");
+  });
+});
