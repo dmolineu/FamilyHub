@@ -25,7 +25,27 @@ const KEY_STEP = 5;
 /** One colour per row, top to bottom. */
 const ROW_COLOURS = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#3b82f6"];
 
-function paint(ctx: CanvasRenderingContext2D, s: BrickState) {
+/**
+ * The board's own colour, and the bright edge on its walls. The space around the board
+ * (the board keeps its shape on any screen) is near-black, so players see where the
+ * walls are (user, 2026-12-10).
+ */
+export const BOARD_COLOUR = "#1e293b";
+const WALL_EDGE = "rgba(125, 211, 252, 0.85)";
+
+/** Draws one frame of the board: its background and walls, bricks, paddle and ball. */
+export function paintBrickBoard(ctx: CanvasRenderingContext2D, s: BrickState) {
+  ctx.fillStyle = BOARD_COLOUR;
+  ctx.fillRect(0, 0, BRICK_WORLD.w, BRICK_WORLD.h);
+  // Left, top and right are walls the ball bounces off; the bottom is open.
+  ctx.strokeStyle = WALL_EDGE;
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(0, BRICK_WORLD.h);
+  ctx.lineTo(0, 0);
+  ctx.lineTo(BRICK_WORLD.w, 0);
+  ctx.lineTo(BRICK_WORLD.w, BRICK_WORLD.h);
+  ctx.stroke();
   for (const b of s.bricks) {
     ctx.fillStyle = ROW_COLOURS[b.row % ROW_COLOURS.length];
     ctx.beginPath();
@@ -79,12 +99,12 @@ export function BrickBreakerGame({
   useGameLoop((dt) => {
     const next = change((s) => (s ? tick(s, dt) : s));
     play(next);
-    if (next) draw((ctx) => paint(ctx, next));
+    if (next) draw((ctx) => paintBrickBoard(ctx, next));
   }, running);
 
   // Draw the board as soon as a game starts, before the first frame, and the last one.
   useEffect(() => {
-    if (state) draw((ctx) => paint(ctx, state));
+    if (state) draw((ctx) => paintBrickBoard(ctx, state));
   }, [state, draw]);
 
   useEffect(() => {
@@ -123,7 +143,7 @@ export function BrickBreakerGame({
         <span>Wall {state?.level ?? 1}</span>
         <span>Balls: {state?.lives ?? 3}</span>
       </div>
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-[linear-gradient(#0f172a,#1e293b)]">
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-black">
         <canvas
           ref={canvasRef}
           aria-label="Brick Breaker play area"
