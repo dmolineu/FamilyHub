@@ -557,13 +557,6 @@ function Forecast({
       </section>
 
       <section
-        aria-label="Coming days"
-        className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
-      >
-        <DayList days={detail.daily} />
-      </section>
-
-      <section
         aria-label="Next 24 hours"
         className="rounded-xl border border-border bg-card p-4 shadow-sm"
       >
@@ -597,6 +590,13 @@ function Forecast({
             );
           })}
         </ul>
+      </section>
+
+      <section
+        aria-label="Coming days"
+        className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+      >
+        <DayList days={detail.daily} />
       </section>
 
       <section
