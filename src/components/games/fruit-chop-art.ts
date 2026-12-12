@@ -200,6 +200,30 @@ function drawTrail(ctx: CanvasRenderingContext2D, trail: Trail, nowMs: number) {
   ctx.restore();
 }
 
+/**
+ * The still part: the board's wood-brown glow, as the CSS gradient behind the canvas
+ * drew it (circle at 50% 40%, out to the farthest corner). Painted once into the cached
+ * still layer and copied each frame: a see-through canvas over a CSS gradient held the
+ * wall at 54 fps (2026-12-12). The fill runs past the board to cover the letterbox bars.
+ */
+export function paintFruitStill(ctx: CanvasRenderingContext2D) {
+  const { w, h } = FRUIT_WORLD;
+  const cx = w * 0.5;
+  const cy = h * 0.4;
+  const glow = ctx.createRadialGradient(
+    cx,
+    cy,
+    0,
+    cx,
+    cy,
+    Math.hypot(cx, h - cy),
+  );
+  glow.addColorStop(0, "#7a4a2a");
+  glow.addColorStop(1, "#4a2a16");
+  ctx.fillStyle = glow;
+  ctx.fillRect(-w, -h, 3 * w, 3 * h);
+}
+
 /** One frame: pieces behind, then fruit and bombs, the blades on top, then a bomb's flash. */
 export function paintFruitChop(
   ctx: CanvasRenderingContext2D,
