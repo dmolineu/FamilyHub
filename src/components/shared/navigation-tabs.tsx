@@ -10,6 +10,7 @@ import {
   Lock,
   type LucideIcon,
   Power,
+  Star,
   UtensilsCrossed,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -17,6 +18,7 @@ import { hasScreenHelper } from "@/lib/games-agent";
 import { cn } from "@/lib/utils";
 import { type ModuleType, useAppStore } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
+import { useProfileRemainingChores } from "./use-profile-remaining-chores";
 
 const ScreenLockSheet = lazy(() =>
   import("@/components/screensaver/screen-lock-sheet").then((m) => ({
@@ -66,10 +68,11 @@ const tabs: DesktopNavItem[] = [
   { id: null, label: "Home", icon: Home },
   { id: "calendar", label: "Calendar", icon: Calendar },
   { id: "weather", label: "Weather", icon: CloudSun },
-  { id: "lists", label: "Lists", icon: ListTodo },
   { id: "chores", label: "Chores", icon: CheckSquare },
+  { id: "rewards", label: "Rewards", icon: Star },
   { id: "meals", label: "Meals", icon: UtensilsCrossed },
   { id: "recipes", label: "Recipes", icon: BookOpenText },
+  { id: "lists", label: "Lists", icon: ListTodo },
   { id: "photos", label: "Photos", icon: ImageIcon },
   { id: "games", label: "Games", icon: Gamepad2 },
 ];
@@ -77,6 +80,7 @@ const tabs: DesktopNavItem[] = [
 export function NavigationTabs() {
   const activeModule = useAppStore((state) => state.activeModule);
   const setActiveModule = useAppStore((state) => state.setActiveModule);
+  const todayRemaining = useProfileRemainingChores();
   const [isLockOpen, setLockOpen] = useState(false);
   const [isPowerOpen, setPowerOpen] = useState(false);
   const canPowerOff = useScreenHelper();
@@ -99,6 +103,7 @@ export function NavigationTabs() {
               key={tab.label}
               type="button"
               onClick={() => setActiveModule(tab.id)}
+              aria-label={tab.label}
               aria-current={isActive ? "page" : undefined}
               className={cn(
                 "flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors",
@@ -107,7 +112,17 @@ export function NavigationTabs() {
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              <Icon className="h-5 w-5" />
+              <span className="relative inline-flex">
+                <Icon className="h-5 w-5" />
+                {tab.id === "rewards" && todayRemaining > 0 && (
+                  <span
+                    data-testid="rewards-chores-badge"
+                    className="absolute -bottom-1 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
+                  >
+                    {todayRemaining}
+                  </span>
+                )}
+              </span>
               <span className="text-[10px] font-medium">{tab.label}</span>
             </button>
           );

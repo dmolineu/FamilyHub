@@ -5,6 +5,8 @@ interface ChoresBoardLargeProps {
   today: ChoreScopeBoard;
   thisWeek: ChoreScopeBoard;
   thisMonth: ChoreScopeBoard;
+  activeMemberId?: string | null;
+  onEdit?: (scope: ChoreScopeBoard, chore: ChoreBoardItem) => void;
   onArchive?: (scope: ChoreScopeBoard, chore: ChoreBoardItem) => void;
   onComplete?: (
     scope: ChoreScopeBoard,
@@ -18,6 +20,8 @@ export function ChoresBoardLarge({
   today,
   thisWeek,
   thisMonth,
+  activeMemberId,
+  onEdit,
   onArchive,
   onComplete,
   onUncomplete,
@@ -25,6 +29,8 @@ export function ChoresBoardLarge({
   const shared = {
     fillHeight: true as const,
     showHeading: true as const,
+    activeMemberId,
+    onEdit,
     onArchive,
     onComplete,
     onUncomplete,

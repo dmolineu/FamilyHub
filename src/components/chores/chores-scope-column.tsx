@@ -11,6 +11,8 @@ interface ChoreScopeColumnProps {
   emphasis?: boolean;
   /** Additional classes for sizing or positioning the section. */
   className?: string;
+  activeMemberId?: string | null;
+  onEdit?: (scope: ChoreScopeBoard, chore: ChoreBoardItem) => void;
   onArchive?: (scope: ChoreScopeBoard, chore: ChoreBoardItem) => void;
   onComplete?: (
     scope: ChoreScopeBoard,
@@ -32,6 +34,8 @@ export function ChoreScopeColumn({
   fillHeight = false,
   emphasis = false,
   className,
+  activeMemberId,
+  onEdit,
   onArchive,
   onComplete,
   onUncomplete,
@@ -39,7 +43,10 @@ export function ChoreScopeColumn({
   const heading = scopeHeading(scope.scope);
   // Both counts come straight from the API summary rather than being derived from
   // `total - remaining`, so this can never disagree with the assignee groups below.
-  const summary = `${scope.summary.completed} of ${scope.summary.total} done`;
+  const summary =
+    scope.summary.remaining > 0
+      ? `${scope.summary.remaining} left · ${scope.summary.completed} of ${scope.summary.total} done`
+      : `${scope.summary.completed} of ${scope.summary.total} done`;
   const isFullyComplete =
     scope.summary.total > 0 && scope.summary.remaining === 0;
 
@@ -79,7 +86,11 @@ export function ChoreScopeColumn({
             key={group.member?.id ?? "anyone"}
             group={group}
             activeScope={scope.scope}
-            onArchive={(chore) => onArchive?.(scope, chore)}
+            activeMemberId={activeMemberId}
+            onEdit={onEdit ? (chore) => onEdit(scope, chore) : undefined}
+            onArchive={
+              onArchive ? (chore) => onArchive(scope, chore) : undefined
+            }
             onComplete={(chore, completedByMemberId) =>
               onComplete?.(scope, chore, completedByMemberId)
             }

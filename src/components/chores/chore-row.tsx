@@ -1,4 +1,4 @@
-import { Archive, Check, Circle } from "lucide-react";
+import { Archive, Check, Circle, Pencil } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { haptics } from "@/lib/haptics";
@@ -20,8 +20,11 @@ interface ChoreRowProps {
   activeScope?: ChoreScope;
   /** Who may claim a chore that is for anyone; completing one asks among these. */
   members?: FamilyMember[];
+  /** Active profile member id: auto-credits "Anyone" chores without asking who did it. */
+  activeMemberId?: string | null;
   /** Shown as "Done by …" when someone other than the assignee got the credit. */
   completedByName?: string | null;
+  onEdit?: () => void;
   onArchive?: () => void;
   /** `completedByMemberId` is set when the chore was for anyone and someone claimed it. */
   onComplete?: (completedByMemberId?: string) => void;
@@ -65,7 +68,9 @@ export function ChoreRow({
   chore,
   activeScope,
   members,
+  activeMemberId,
   completedByName,
+  onEdit,
   onArchive,
   onComplete,
   onUncomplete,
@@ -84,6 +89,9 @@ export function ChoreRow({
   const toggleCompletion = () => {
     if (chore.completed) {
       onUncomplete?.();
+    } else if (isForAnyone && activeMemberId) {
+      haptics.success();
+      onComplete?.(activeMemberId);
     } else if (isForAnyone && members && members.length > 0) {
       // Nobody is assigned, so the credit has to be claimed first.
       setChoosingMember(true);
@@ -198,16 +206,31 @@ export function ChoreRow({
           </span>
         </button>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-lg"
-          aria-label={`Archive ${chore.title}`}
-          onClick={onArchive}
-          className="text-muted-foreground hover:text-foreground"
-        >
-          <Archive className="h-4 w-4" />
-        </Button>
+        {onEdit && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            aria-label={`Edit ${chore.title}`}
+            onClick={onEdit}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+        )}
+
+        {onArchive && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            aria-label={`Archive ${chore.title}`}
+            onClick={onArchive}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <Archive className="h-4 w-4" />
+          </Button>
+        )}
       </div>
 
       {isChoosingMember && members && (

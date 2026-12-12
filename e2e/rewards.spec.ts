@@ -85,9 +85,27 @@ test.describe("Rewards shop", () => {
       page.getByRole("region", { name: "Kids' points" }),
     ).toContainText("30 points");
 
-    // A parent adds a reward behind their own PIN.
-    await press(page.getByRole("button", { name: "Rewards" }), isMobile);
-    const shop = page.getByRole("dialog", { name: "Rewards" });
+    // A parent adds a reward behind their own PIN on the dedicated Rewards screen.
+    if (isMobile) {
+      await press(
+        page.getByRole("navigation", { name: "Primary" }).getByRole("button", {
+          name: "More",
+        }),
+        true,
+      );
+      await press(page.getByRole("button", { name: "Rewards" }), true);
+    } else {
+      await press(
+        page.getByRole("navigation", { name: "Primary" }).getByRole("button", {
+          name: "Rewards",
+        }),
+        false,
+      );
+    }
+    const shop = page.getByRole("main");
+    await expect(
+      shop.getByRole("heading", { name: "Rewards", level: 1 }),
+    ).toBeVisible();
     await press(
       shop.getByRole("button", { name: "Manage rewards & points" }),
       isMobile,
@@ -121,10 +139,8 @@ test.describe("Rewards shop", () => {
     await expect(
       shop.getByText("Maya has 10 points to spend (20 waiting)"),
     ).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(shop).toBeHidden();
 
-    // A parent approves it in Approvals.
+    // A parent approves it in Approvals (accessible right on Rewards).
     await press(page.getByRole("button", { name: "1 to approve" }), isMobile);
     const approvals = page.getByRole("dialog", { name: "Approvals" });
     await press(approvals.getByRole("button", { name: "Mom" }), isMobile);
@@ -138,8 +154,6 @@ test.describe("Rewards shop", () => {
     );
     await page.keyboard.press("Escape");
 
-    await expect(
-      page.getByRole("region", { name: "Kids' points" }),
-    ).toContainText("10 points");
+    await expect(shop.getByText("Maya has 10 points to spend")).toBeVisible();
   });
 });

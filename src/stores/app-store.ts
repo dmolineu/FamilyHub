@@ -4,6 +4,7 @@ export type ModuleType =
   | "calendar"
   | "lists"
   | "chores"
+  | "rewards"
   | "meals"
   | "recipes"
   | "photos"

@@ -42,6 +42,9 @@ const WallMessageBanner = lazy(() =>
 const ChoresView = lazy(() =>
   import("@/components/chores-view").then((m) => ({ default: m.ChoresView })),
 );
+const RewardsView = lazy(() =>
+  import("@/components/rewards-view").then((m) => ({ default: m.RewardsView })),
+);
 const MealsView = lazy(() =>
   import("@/components/meals-view").then((m) => ({ default: m.MealsView })),
 );
@@ -85,6 +88,12 @@ function renderModule(activeModule: ModuleType | null) {
       return (
         <LazyModule label="chores">
           <ChoresView />
+        </LazyModule>
+      );
+    case "rewards":
+      return (
+        <LazyModule label="rewards">
+          <RewardsView />
         </LazyModule>
       );
     case "meals":

@@ -8,6 +8,7 @@ import {
   ListTodo,
   type LucideIcon,
   MoreHorizontal,
+  Star,
   UtensilsCrossed,
 } from "lucide-react";
 import { useState } from "react";
@@ -15,6 +16,7 @@ import { MobileSheet } from "@/components/ui/mobile-sheet";
 import { usePressable } from "@/hooks";
 import { cn } from "@/lib/utils";
 import { type ModuleType, useAppStore } from "@/stores";
+import { useProfileRemainingChores } from "./use-profile-remaining-chores";
 
 type NavModule = { id: ModuleType | null; label: string; icon: LucideIcon };
 
@@ -26,6 +28,7 @@ const MODULES: NavModule[] = [
   { id: "calendar", label: "Calendar", icon: Calendar },
   { id: "lists", label: "Lists", icon: ListTodo },
   { id: "chores", label: "Chores", icon: CheckSquare },
+  { id: "rewards", label: "Rewards", icon: Star },
   { id: "meals", label: "Meals", icon: UtensilsCrossed },
   { id: "recipes", label: "Recipes", icon: BookOpenText },
   { id: "games", label: "Games", icon: Gamepad2 },
@@ -44,6 +47,7 @@ const tabIdle = "text-muted-foreground hover:bg-muted hover:text-foreground";
 export function MobileBottomNav() {
   const activeModule = useAppStore((state) => state.activeModule);
   const setActiveModule = useAppStore((state) => state.setActiveModule);
+  const todayRemaining = useProfileRemainingChores();
   const [moreOpen, setMoreOpen] = useState(false);
   const pressable = usePressable();
 
@@ -124,6 +128,7 @@ export function MobileBottomNav() {
                 type="button"
                 onClick={() => selectOverflow(tab.id)}
                 onPointerDown={pressable.onPointerDown}
+                aria-label={tab.label}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "flex w-full min-h-11 items-center gap-3 rounded-lg px-3 py-3 text-base font-medium transition-colors",
@@ -133,7 +138,17 @@ export function MobileBottomNav() {
                     : "text-foreground hover:bg-muted",
                 )}
               >
-                <Icon className="h-5 w-5" />
+                <span className="relative inline-flex">
+                  <Icon className="h-5 w-5" />
+                  {tab.id === "rewards" && todayRemaining > 0 && (
+                    <span
+                      data-testid="rewards-chores-badge"
+                      className="absolute -bottom-1 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
+                    >
+                      {todayRemaining}
+                    </span>
+                  )}
+                </span>
                 <span>{tab.label}</span>
               </button>
             );

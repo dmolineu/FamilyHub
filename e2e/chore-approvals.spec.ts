@@ -73,6 +73,7 @@ test.describe("Chore approvals", () => {
     await page
       .getByRole("button", { name: /mark feed the cat complete/i })
       .click();
+    await page.getByRole("button", { name: "Done (1)" }).click();
     const row = page
       .locator('[data-testid^="chore-row-"]')
       .filter({ hasText: "Feed the cat" });

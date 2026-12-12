@@ -1,8 +1,9 @@
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AGENT_URL } from "@/lib/games-agent";
-import { useAppStore } from "@/stores";
+import { useAppStore, useThemeStore } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
+import { seedMockChoresBoard } from "@/test/mocks/handlers";
 import { server, setupMswServer } from "@/test/mocks/server";
 import { render, renderWithUser, screen } from "@/test/test-utils";
 import { NavigationTabs } from "./navigation-tabs";
@@ -10,6 +11,7 @@ import { NavigationTabs } from "./navigation-tabs";
 describe("NavigationTabs", () => {
   beforeEach(() => {
     useAppStore.setState({ activeModule: "calendar", isSidebarOpen: false });
+    useThemeStore.getState().showPerson(null);
   });
 
   it("renders the desktop navigation rail", () => {
@@ -198,5 +200,85 @@ describe("NavigationTabs", () => {
 
     await user.click(screen.getByRole("button", { name: /^weather$/i }));
     expect(useAppStore.getState().activeModule).toBe("weather");
+  });
+
+  it("puts Rewards under Chores and Lists below Recipes", () => {
+    render(<NavigationTabs />);
+
+    const labels = screen
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    expect(labels.indexOf("Rewards")).toBe(labels.indexOf("Chores") + 1);
+    expect(labels.indexOf("Lists")).toBe(labels.indexOf("Recipes") + 1);
+  });
+
+  describe("remaining chores badge on Rewards", () => {
+    setupMswServer();
+
+    it("shows the red remaining-chores badge only when an individual profile has chores left today", async () => {
+      seedMockChoresBoard({
+        today: {
+          scope: "TODAY",
+          periodStartDate: "2026-12-12",
+          periodEndDate: "2026-12-12",
+          summary: { total: 2, completed: 0, remaining: 2 },
+          assignees: [
+            {
+              member: { id: "maya", name: "Maya", color: "teal" },
+              summary: { total: 2, completed: 0, remaining: 2 },
+              chores: [
+                {
+                  templateId: "c1",
+                  title: "Brush teeth",
+                  cadence: "DAILY",
+                  assignedToMemberId: "maya",
+                  completed: false,
+                  completedAt: null,
+                },
+                {
+                  templateId: "c2",
+                  title: "Make bed",
+                  cadence: "DAILY",
+                  assignedToMemberId: "maya",
+                  completed: false,
+                  completedAt: null,
+                },
+              ],
+            },
+          ],
+        },
+        thisWeek: {
+          scope: "THIS_WEEK",
+          periodStartDate: "2026-12-07",
+          periodEndDate: "2026-12-13",
+          summary: { total: 0, completed: 0, remaining: 0 },
+          assignees: [],
+        },
+        thisMonth: {
+          scope: "THIS_MONTH",
+          periodStartDate: "2026-12-01",
+          periodEndDate: "2026-12-31",
+          summary: { total: 0, completed: 0, remaining: 0 },
+          assignees: [],
+        },
+      });
+
+      // No profile loaded -> no badge.
+      const { rerender } = render(<NavigationTabs />);
+      expect(
+        screen.queryByTestId("rewards-chores-badge"),
+      ).not.toBeInTheDocument();
+
+      // Load Maya's profile -> badge shows 2.
+      useThemeStore.getState().showPerson({
+        memberId: "maya",
+        selection: { kind: "builtin", id: "midnight" },
+        lastActiveAt: Date.now(),
+      });
+      rerender(<NavigationTabs />);
+      expect(
+        await screen.findByTestId("rewards-chores-badge"),
+      ).toHaveTextContent("2");
+    });
   });
 });

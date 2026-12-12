@@ -7,6 +7,7 @@ import type {
   UpdateChoreTemplateRequest,
   UpdateCurrentPeriodCompletionRequest,
 } from "@/lib/types";
+import { useAppStore, useParentGraceStore, useThemeStore } from "@/stores";
 import {
   API_BASE,
   seedMockChoresBoard,
@@ -151,6 +152,9 @@ describe("ChoresView", () => {
     viewport.isMobile = false;
     viewport.isLargeScreen = false;
     mockToast.mockClear();
+    useAppStore.setState({ activeModule: "chores" });
+    useThemeStore.getState().showPerson(null);
+    useParentGraceStore.getState().end(null);
     seedFamilyStore({
       members: [
         { id: "leo", name: "Leo", color: "coral" },
@@ -159,12 +163,21 @@ describe("ChoresView", () => {
     });
   });
 
-  it("opens the rewards shop", async () => {
+  it("navigates to the dedicated Rewards screen when tapping a kid's points pill", async () => {
+    server.use(
+      http.get(`${API_BASE}/chores/points`, () =>
+        HttpResponse.json({
+          data: [
+            { memberId: "maya", memberName: "Maya", role: "KID", points: 12 },
+          ],
+          message: "",
+        }),
+      ),
+    );
+    seedMockChoresBoard(sampleChoresBoard());
     const { user } = renderWithUser(<ChoresView />);
-    await user.click(await screen.findByRole("button", { name: "Rewards" }));
-    expect(
-      await screen.findByRole("group", { name: "Who is choosing?" }),
-    ).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /maya/i }));
+    expect(useAppStore.getState().activeModule).toBe("rewards");
   });
 
   it("counts asks for rewards in the number waiting for a parent", async () => {
@@ -287,12 +300,14 @@ describe("ChoresView", () => {
     expect(screen.getByText("Brush teeth")).toBeVisible();
   });
 
-  it("shows all caught up while keeping completed routines visible and secondary", async () => {
+  it("shows all caught up while tucking completed routines into a collapsible Done section", async () => {
     seedMockChoresBoard(sampleChoresBoard());
 
-    render(<ChoresView />);
+    const { user } = renderWithUser(<ChoresView />);
 
     expect(await screen.findByText("All caught up")).toBeVisible();
+    expect(screen.queryByText("Deep clean fridge")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Done (1)" }));
     expect(screen.getByText("Deep clean fridge")).toBeVisible();
     expect(screen.getByTestId("chore-row-fridge-id")).toHaveClass(
       "bg-muted/40",
@@ -425,6 +440,7 @@ describe("ChoresView", () => {
         completedByMemberId: "maya",
       });
     });
+    await user.click(await screen.findByRole("button", { name: "Done (1)" }));
     expect(await screen.findByText("Done by Maya")).toBeInTheDocument();
   });
 
@@ -494,6 +510,9 @@ describe("ChoresView", () => {
         periodStartDate: "2026-05-17",
       });
     });
+    await user.click(
+      (await screen.findAllByRole("button", { name: "Done (1)" }))[0],
+    );
     await waitFor(() => {
       expect(screen.getByTestId("chore-row-brush-teeth-id")).toHaveClass(
         "bg-muted/40",
@@ -609,6 +628,7 @@ describe("ChoresView", () => {
       seedMockChoresBoard(boardWithMayasFridge("APPROVED"));
       const { user } = renderWithUser(<ChoresView />);
 
+      await user.click(await screen.findByRole("button", { name: "Done (1)" }));
       await user.click(
         await screen.findByRole("button", {
           name: /mark deep clean fridge incomplete/i,
@@ -660,6 +680,7 @@ describe("ChoresView", () => {
       seedMockChoresBoard(boardWithMayasFridge("PENDING"));
       const { user } = renderWithUser(<ChoresView />);
 
+      await user.click(await screen.findByRole("button", { name: "Done (1)" }));
       await user.click(
         await screen.findByRole("button", {
           name: /mark deep clean fridge incomplete/i,
@@ -835,6 +856,83 @@ describe("ChoresView", () => {
           periodStartDate: "2026-05-17",
         });
       });
+    });
+  });
+
+  describe("profile filtering and parent-only chore management", () => {
+    beforeEach(() => {
+      seedFamilyStore({
+        members: [
+          {
+            id: "mom",
+            name: "Mom",
+            color: "coral",
+            role: "PARENT",
+            hasPin: true,
+          },
+          { id: "leo", name: "Leo", color: "blue", role: "KID", hasPin: false },
+          {
+            id: "maya",
+            name: "Maya",
+            color: "teal",
+            role: "KID",
+            hasPin: false,
+          },
+        ],
+      });
+    });
+
+    it("filters chores to the loaded individual profile and hides chore management for kids", async () => {
+      useThemeStore.getState().showPerson({
+        memberId: "leo",
+        selection: { kind: "builtin", id: "midnight" },
+        lastActiveAt: Date.now(),
+      });
+      seedMockChoresBoard(sampleChoresBoard());
+
+      renderWithUser(<ChoresView />);
+
+      expect(await screen.findByText("Showing Leo's chores")).toBeVisible();
+      expect(await screen.findByText("Brush teeth")).toBeVisible();
+      // Maya's chores are hidden while Leo's profile is loaded.
+      expect(screen.queryByText("Sweep kitchen")).not.toBeInTheDocument();
+      // Kids cannot manage, add, edit, or archive chores.
+      expect(
+        screen.queryByRole("button", { name: /manage chores/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /add recurring chore/i }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /archive brush teeth/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("lets parents unlock Manage chores with their PIN to add, edit, and remove chores", async () => {
+      seedMockChoresBoard(sampleChoresBoard());
+      const { user } = renderWithUser(<ChoresView />);
+
+      // Locked until parent enters PIN.
+      expect(
+        await screen.findByRole("button", { name: /manage chores/i }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: /edit brush teeth/i }),
+      ).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: /manage chores/i }));
+      await user.click(await screen.findByRole("button", { name: "Mom" }));
+      await user.type(screen.getByLabelText("Mom's PIN"), "2468");
+
+      expect(
+        await screen.findByRole("button", { name: /add recurring chore/i }),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: /edit brush teeth/i }),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: /archive brush teeth/i }),
+      ).toBeVisible();
     });
   });
 });

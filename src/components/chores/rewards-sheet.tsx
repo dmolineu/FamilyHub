@@ -43,6 +43,18 @@ interface RewardsSheetProps {
   initialMemberId?: string | null;
 }
 
+export interface RewardsContentProps {
+  /** Whether the surface is mounted/active (resets transient state when false). */
+  isOpen?: boolean;
+  /** Opens straight to this member's shop instead of the "Who is choosing?" screen. */
+  initialMemberId?: string | null;
+  /**
+   * When an individual profile is loaded on the wall/phone, locks the shop to that
+   * member (hides other family members and "Someone else"). Parents still see Manage.
+   */
+  lockedMemberId?: string | null;
+}
+
 interface Session {
   approverMemberId: string;
   approverName: string;
@@ -137,11 +149,11 @@ function messageOf(error: unknown): string {
  * and that lock comes back on closing, after two minutes without a tap, or when the
  * screensaver starts, like the approvals sheet.
  */
-export function RewardsSheet({
-  isOpen,
-  onClose,
+export function RewardsContent({
+  isOpen = true,
   initialMemberId,
-}: RewardsSheetProps) {
+  lockedMemberId,
+}: RewardsContentProps) {
   const members = useFamilyMembers();
   const shop = useRewardShop();
   const points = useChorePoints();
@@ -160,9 +172,14 @@ export function RewardsSheet({
   const graceEndedBecause = useParentGraceStore((state) => state.endedBecause);
   const endGrace = useParentGraceStore((state) => state.end);
 
+  const lockedMember = lockedMemberId
+    ? members.find((m) => m.id === lockedMemberId)
+    : undefined;
+  const startingMemberId = lockedMemberId ?? initialMemberId ?? null;
+
   const [view, setView] = useState<View>(() =>
-    initialMemberId
-      ? { kind: "shop", memberId: initialMemberId }
+    startingMemberId
+      ? { kind: "shop", memberId: startingMemberId }
       : { kind: "who" },
   );
   const [manageTab, setManageTab] = useState<ManageTab>("shop");
@@ -206,10 +223,14 @@ export function RewardsSheet({
     if (!isOpen) {
       reset({ kind: "who" });
       setManageTab("shop");
+    } else if (lockedMemberId) {
+      reset({ kind: "shop", memberId: lockedMemberId });
     } else if (initialMemberId) {
       reset({ kind: "shop", memberId: initialMemberId });
+    } else {
+      reset({ kind: "who" });
     }
-  }, [isOpen, initialMemberId, reset]);
+  }, [isOpen, initialMemberId, lockedMemberId, reset]);
 
   const managing = view.kind === "manage";
   useEffect(() => {
@@ -458,27 +479,44 @@ export function RewardsSheet({
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-11 gap-1 px-3"
-            onClick={() => reset({ kind: "who" })}
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Someone else
-          </Button>
-          <Button
-            type="button"
-            variant={askingPoints ? "secondary" : "outline"}
-            className="min-h-11 gap-1.5"
-            onClick={() => {
-              setAskingPoints((open) => !open);
-              setError(null);
-            }}
-          >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            Ask for points
-          </Button>
+          {!lockedMemberId ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11 gap-1 px-3"
+              onClick={() => reset({ kind: "who" })}
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Someone else
+            </Button>
+          ) : (
+            <div />
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {lockedMember?.role === "PARENT" && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 gap-1.5"
+                onClick={() => lock(null)}
+              >
+                <Settings2 className="h-4 w-4" aria-hidden="true" />
+                Manage rewards &amp; points
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant={askingPoints ? "secondary" : "outline"}
+              className="min-h-11 gap-1.5"
+              onClick={() => {
+                setAskingPoints((open) => !open);
+                setError(null);
+              }}
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Ask for points
+            </Button>
+          </div>
         </div>
 
         <div className="flex items-center gap-3">
@@ -740,7 +778,13 @@ export function RewardsSheet({
         type="button"
         variant="ghost"
         className="h-11 gap-1 px-3"
-        onClick={() => reset({ kind: "who" })}
+        onClick={() =>
+          reset(
+            lockedMemberId
+              ? { kind: "shop", memberId: lockedMemberId }
+              : { kind: "who" },
+          )
+        }
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Back to the shop
@@ -1278,22 +1322,28 @@ export function RewardsSheet({
   };
 
   return (
+    <div className="space-y-4 py-2" onPointerDown={touched} onKeyDown={touched}>
+      {view.kind === "who" && renderWho()}
+      {view.kind === "shop" && renderShop(view.memberId)}
+      {view.kind === "locked" && renderLocked(view.notice)}
+      {view.kind === "manage" && renderManage(view.session)}
+    </div>
+  );
+}
+
+export function RewardsSheet({
+  isOpen,
+  onClose,
+  initialMemberId,
+}: RewardsSheetProps) {
+  return (
     <MobileSheet
       isOpen={isOpen}
       onClose={onClose}
       title="Rewards"
       initialHeight="full"
     >
-      <div
-        className="space-y-4 py-2"
-        onPointerDown={touched}
-        onKeyDown={touched}
-      >
-        {view.kind === "who" && renderWho()}
-        {view.kind === "shop" && renderShop(view.memberId)}
-        {view.kind === "locked" && renderLocked(view.notice)}
-        {view.kind === "manage" && renderManage(view.session)}
-      </div>
+      <RewardsContent isOpen={isOpen} initialMemberId={initialMemberId} />
     </MobileSheet>
   );
 }

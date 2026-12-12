@@ -1,3 +1,5 @@
+import { Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
 import type { ChoreFormData, ChoreFormInput } from "@/lib/validations";
 import { ChoreForm } from "./chore-form";
@@ -8,6 +10,8 @@ interface ChoreFormSheetProps {
   onSubmit: (data: ChoreFormData) => void;
   isPending?: boolean;
   defaultValues?: Partial<ChoreFormInput>;
+  title?: string;
+  onRemove?: () => void;
 }
 
 export function ChoreFormSheet({
@@ -16,12 +20,14 @@ export function ChoreFormSheet({
   onSubmit,
   isPending = false,
   defaultValues,
+  title = "New Chore",
+  onRemove,
 }: ChoreFormSheetProps) {
   return (
     <MobileSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="New Chore"
+      title={title}
       initialHeight="half"
     >
       <ChoreForm
@@ -30,6 +36,20 @@ export function ChoreFormSheet({
         onCancel={onClose}
         isPending={isPending}
       />
+      {onRemove && (
+        <div className="mt-4 border-t border-border pt-4">
+          <Button
+            type="button"
+            variant="destructive"
+            className="min-h-11 w-full gap-2"
+            disabled={isPending}
+            onClick={onRemove}
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            Remove chore
+          </Button>
+        </div>
+      )}
     </MobileSheet>
   );
 }

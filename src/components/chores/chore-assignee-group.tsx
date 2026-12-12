@@ -1,4 +1,5 @@
-import { Users } from "lucide-react";
+import { ChevronDown, ChevronRight, Users } from "lucide-react";
+import { useState } from "react";
 import { useFamilyMemberMap, useFamilyMembers } from "@/api";
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
 import { type PartOfDay, partOfDay } from "@/lib/chore-times";
@@ -15,6 +16,9 @@ interface ChoreAssigneeGroupProps {
   group: ChoreAssigneeGroupData;
   /** Forwarded to each row so a cadence the scope already implies is suppressed. */
   activeScope?: ChoreScope;
+  /** Active profile member id for auto-crediting "Anyone" chores. */
+  activeMemberId?: string | null;
+  onEdit?: (chore: ChoreBoardItem) => void;
   onArchive?: (chore: ChoreBoardItem) => void;
   /** `completedByMemberId` is set when a chore for anyone was claimed by someone. */
   onComplete?: (chore: ChoreBoardItem, completedByMemberId?: string) => void;
@@ -51,12 +55,15 @@ function byPartOfDay(
 export function ChoreAssigneeGroup({
   group,
   activeScope,
+  activeMemberId,
+  onEdit,
   onArchive,
   onComplete,
   onUncomplete,
 }: ChoreAssigneeGroupProps) {
   const familyMembers = useFamilyMembers();
   const memberMap = useFamilyMemberMap();
+  const [showDone, setShowDone] = useState(false);
   const member = group.member;
   const headingId = member ? `assignee-${member.id}` : ANYONE_HEADING_ID;
   const name = member ? member.name : "Anyone";
@@ -79,15 +86,20 @@ export function ChoreAssigneeGroup({
       chore={chore}
       activeScope={activeScope}
       members={member ? undefined : familyMembers}
+      activeMemberId={activeMemberId}
       completedByName={completedByName(chore)}
-      onArchive={() => onArchive?.(chore)}
+      onEdit={onEdit ? () => onEdit(chore) : undefined}
+      onArchive={onArchive ? () => onArchive(chore) : undefined}
       onComplete={(completedByMemberId) =>
         onComplete?.(chore, completedByMemberId)
       }
       onUncomplete={() => onUncomplete?.(chore)}
     />
   );
-  const sections = byPartOfDay(group.chores);
+
+  const remainingChores = group.chores.filter((c) => !c.completed);
+  const doneChores = group.chores.filter((c) => c.completed);
+  const sections = byPartOfDay(remainingChores);
 
   return (
     <section aria-labelledby={headingId}>
@@ -107,12 +119,28 @@ export function ChoreAssigneeGroup({
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <h3
-              id={headingId}
-              className="truncate text-base font-semibold text-foreground"
-            >
-              {name}
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3
+                id={headingId}
+                className="truncate text-base font-semibold text-foreground"
+              >
+                {name}
+              </h3>
+              {group.summary.total > 0 && (
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                    remainingChores.length > 0
+                      ? "bg-primary/15 text-primary"
+                      : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                  )}
+                >
+                  {remainingChores.length > 0
+                    ? `${remainingChores.length} left`
+                    : "All done!"}
+                </span>
+              )}
+            </div>
             <p className="text-xs font-medium text-muted-foreground">
               {group.summary.completed} of {group.summary.total} done
             </p>
@@ -133,25 +161,47 @@ export function ChoreAssigneeGroup({
         </div>
       </header>
 
-      {sections ? (
-        <div className="space-y-4">
-          {sections.map((section) => (
-            // biome-ignore lint/a11y/useSemanticElements: a fieldset would read as a form
-            <div
-              key={section.part}
-              role="group"
-              aria-label={section.part}
-              className="space-y-2"
-            >
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {section.part}
-              </h4>
-              {section.chores.map(renderRow)}
-            </div>
-          ))}
+      {remainingChores.length > 0 &&
+        (sections ? (
+          <div className="space-y-4">
+            {sections.map((section) => (
+              // biome-ignore lint/a11y/useSemanticElements: a fieldset would read as a form
+              <div
+                key={section.part}
+                role="group"
+                aria-label={section.part}
+                className="space-y-2"
+              >
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {section.part}
+                </h4>
+                {section.chores.map(renderRow)}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-2">{remainingChores.map(renderRow)}</div>
+        ))}
+
+      {doneChores.length > 0 && (
+        <div className={cn(remainingChores.length > 0 && "mt-3")}>
+          <button
+            type="button"
+            aria-expanded={showDone}
+            onClick={() => setShowDone((open) => !open)}
+            className="flex min-h-10 w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+          >
+            {showDone ? (
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>Done ({doneChores.length})</span>
+          </button>
+          {showDone && (
+            <div className="mt-2 space-y-2">{doneChores.map(renderRow)}</div>
+          )}
         </div>
-      ) : (
-        <div className="space-y-2">{group.chores.map(renderRow)}</div>
       )}
     </section>
   );

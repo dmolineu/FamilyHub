@@ -17,6 +17,7 @@ import { MemberThemeSwitcher } from "./member-theme-switcher";
 const MODULE_TITLES: Record<Exclude<ModuleType, "calendar">, string> = {
   lists: "Lists",
   chores: "Chores",
+  rewards: "Rewards",
   meals: "Meals",
   recipes: "Recipes",
   photos: "Photos",
