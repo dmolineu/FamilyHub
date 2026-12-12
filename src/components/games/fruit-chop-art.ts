@@ -165,21 +165,36 @@ export type Trail = Array<Point & { t: number }>;
 /** How long a blade's trail lingers. */
 export const TRAIL_MS = 160;
 
+/** How many brightness steps a trail fades in; each is one stroke. */
+const TRAIL_BANDS = 3;
+
+/**
+ * A blade's trail, fading and thinning with age. Drawn in at most TRAIL_BANDS strokes
+ * (oldest first, newest on top): a stroke per segment, each in its own style, made the
+ * wall's Pi stutter while slicing (2026-12-12).
+ */
 function drawTrail(ctx: CanvasRenderingContext2D, trail: Trail, nowMs: number) {
   if (trail.length < 2) return;
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  for (let i = 1; i < trail.length; i++) {
-    const a = trail[i - 1];
-    const b = trail[i];
-    const life = Math.max(0, 1 - (nowMs - b.t) / TRAIL_MS);
-    if (life <= 0) continue;
+  for (let band = 0; band < TRAIL_BANDS; band++) {
+    // Band 0 holds the oldest segments (life up to 1/3), band 2 the newest.
+    let drawn = false;
+    ctx.beginPath();
+    for (let i = 1; i < trail.length; i++) {
+      const life = Math.max(0, 1 - (nowMs - trail[i].t) / TRAIL_MS);
+      if (life <= 0) continue;
+      const inBand = Math.min(TRAIL_BANDS - 1, Math.floor(life * TRAIL_BANDS));
+      if (inBand !== band) continue;
+      ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+      ctx.lineTo(trail[i].x, trail[i].y);
+      drawn = true;
+    }
+    if (!drawn) continue;
+    const life = (band + 0.5) / TRAIL_BANDS;
     ctx.strokeStyle = `rgba(255,255,255,${0.9 * life})`;
     ctx.lineWidth = 0.4 + 1.6 * life;
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
     ctx.stroke();
   }
   ctx.restore();
