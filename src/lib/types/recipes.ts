@@ -7,6 +7,7 @@ export interface RecipeSummary {
   favorite: boolean;
   tags: string[];
   updatedAt: string;
+  mealieSlug?: string | null;
 }
 
 export interface RecipeDetail extends RecipeSummary {

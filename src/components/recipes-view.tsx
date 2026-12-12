@@ -85,6 +85,10 @@ export function RecipesView() {
   const mealieWebUrl = mealieConfig.data?.data.enabled
     ? mealieConfig.data.data.webUrl
     : null;
+  const mealieRecipePrefix = mealieConfig.data?.data.enabled
+    ? mealieConfig.data.data.recipeUrlPrefix
+    : null;
+  const mealieEnabled = Boolean(mealieWebUrl);
   const openMealie = useMealieStore((state) => state.open);
   const isMobile = useIsMobile();
   const { data, error, isLoading, isError, refetch, isRefetching } =
@@ -232,14 +236,15 @@ export function RecipesView() {
                   >
                     Open Mealie
                   </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  className="min-h-11"
-                  onClick={() => setIsCreateSheetOpen(true)}
-                >
-                  Add recipe
-                </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    className="min-h-11"
+                    onClick={() => setIsCreateSheetOpen(true)}
+                  >
+                    Add recipe
+                  </Button>
+                )}
               </div>
             ) : null}
           </div>
@@ -270,12 +275,29 @@ export function RecipesView() {
                   setIsAddToListOpen(false);
                   setSelectedRecipeId(null);
                 }}
-                onEdit={() => setIsEditSheetOpen(true)}
-                onToggleFavorite={() => {
-                  updateSelectedRecipe.mutate({
-                    favorite: !selectedRecipeData.favorite,
-                  });
-                }}
+                onEdit={
+                  mealieEnabled ? undefined : () => setIsEditSheetOpen(true)
+                }
+                onOpenInMealie={
+                  mealieWebUrl
+                    ? () => {
+                        const targetUrl =
+                          mealieRecipePrefix && selectedRecipeData.mealieSlug
+                            ? mealieRecipePrefix + selectedRecipeData.mealieSlug
+                            : mealieWebUrl;
+                        openMealie(targetUrl, { needsPin: true });
+                      }
+                    : undefined
+                }
+                onToggleFavorite={
+                  mealieEnabled
+                    ? undefined
+                    : () => {
+                        updateSelectedRecipe.mutate({
+                          favorite: !selectedRecipeData.favorite,
+                        });
+                      }
+                }
               />
             ) : selectedRecipe.isLoading ? (
               <p className="text-sm font-medium text-muted-foreground">
@@ -380,19 +402,32 @@ export function RecipesView() {
                     Add your first recipe to get started.
                   </p>
                   <div className="mt-4 flex flex-wrap justify-center gap-3">
-                    <Button
-                      type="button"
-                      onClick={() => setIsCreateSheetOpen(true)}
-                    >
-                      Add your first recipe
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setIsPacksSheetOpen(true)}
-                    >
-                      Browse recipe packs
-                    </Button>
+                    {mealieWebUrl ? (
+                      <Button
+                        type="button"
+                        onClick={() =>
+                          openMealie(mealieWebUrl, { needsPin: true })
+                        }
+                      >
+                        Open Mealie
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          type="button"
+                          onClick={() => setIsCreateSheetOpen(true)}
+                        >
+                          Add your first recipe
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setIsPacksSheetOpen(true)}
+                        >
+                          Browse recipe packs
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
               ) : filteredRecipes.length === 0 ? (
@@ -486,8 +521,14 @@ export function RecipesView() {
       </div>
       {isMobile && selectedRecipeId === null && (
         <FloatingActionButton
-          label="Add recipe"
-          onClick={() => setIsCreateSheetOpen(true)}
+          label={mealieWebUrl ? "Open Mealie" : "Add recipe"}
+          onClick={() => {
+            if (mealieWebUrl) {
+              openMealie(mealieWebUrl, { needsPin: true });
+            } else {
+              setIsCreateSheetOpen(true);
+            }
+          }}
         />
       )}
     </section>

@@ -1,4 +1,4 @@
-import { ArrowLeft, Heart, Pencil, ShoppingCart } from "lucide-react";
+import { ArrowLeft, BookOpen, Heart, Pencil, ShoppingCart } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,8 @@ interface RecipeDetailViewProps {
   /** Opens the grocery-list review for this recipe's ingredients. */
   onAddToList?: () => void;
   onEdit?: () => void;
+  /** Opens this recipe in Mealie (for editing, scaling, or cook mode). */
+  onOpenInMealie?: () => void;
   onToggleFavorite?: () => void;
 }
 
@@ -39,6 +41,7 @@ export function RecipeDetailView({
   onAddToMeals,
   onAddToList,
   onEdit,
+  onOpenInMealie,
   onToggleFavorite,
 }: RecipeDetailViewProps) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -133,6 +136,12 @@ export function RecipeDetailView({
             <Button type="button" variant="outline" onClick={onEdit}>
               <Pencil className="h-4 w-4" />
               Edit recipe
+            </Button>
+          ) : null}
+          {onOpenInMealie ? (
+            <Button type="button" variant="outline" onClick={onOpenInMealie}>
+              <BookOpen className="h-4 w-4" />
+              Open in Mealie
             </Button>
           ) : null}
           {onAddToMeals ? (
