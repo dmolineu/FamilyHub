@@ -16,7 +16,7 @@ import { MobileSheet } from "@/components/ui/mobile-sheet";
 import { usePressable } from "@/hooks";
 import { cn } from "@/lib/utils";
 import { type ModuleType, useAppStore } from "@/stores";
-import { useProfileRemainingChores } from "./use-profile-remaining-chores";
+import { useProfileNavBadges } from "./use-profile-remaining-chores";
 
 type NavModule = { id: ModuleType | null; label: string; icon: LucideIcon };
 
@@ -47,7 +47,7 @@ const tabIdle = "text-muted-foreground hover:bg-muted hover:text-foreground";
 export function MobileBottomNav() {
   const activeModule = useAppStore((state) => state.activeModule);
   const setActiveModule = useAppStore((state) => state.setActiveModule);
-  const todayRemaining = useProfileRemainingChores();
+  const { choresLeft, stars } = useProfileNavBadges();
   const [moreOpen, setMoreOpen] = useState(false);
   const pressable = usePressable();
 
@@ -86,7 +86,17 @@ export function MobileBottomNav() {
                   isActive ? tabActive : tabIdle,
                 )}
               >
-                <Icon className="h-4 w-4" />
+                <span className="relative inline-flex">
+                  <Icon className="h-4 w-4" />
+                  {tab.id === "chores" && choresLeft > 0 && (
+                    <span
+                      data-testid="chores-remaining-badge"
+                      className="absolute -bottom-1 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
+                    >
+                      {choresLeft}
+                    </span>
+                  )}
+                </span>
                 <span className="whitespace-nowrap leading-3">{tab.label}</span>
               </button>
             );
@@ -140,12 +150,12 @@ export function MobileBottomNav() {
               >
                 <span className="relative inline-flex">
                   <Icon className="h-5 w-5" />
-                  {tab.id === "rewards" && todayRemaining > 0 && (
+                  {tab.id === "rewards" && stars > 0 && (
                     <span
-                      data-testid="rewards-chores-badge"
+                      data-testid="rewards-stars-badge"
                       className="absolute -bottom-1 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
                     >
-                      {todayRemaining}
+                      {stars}
                     </span>
                   )}
                 </span>

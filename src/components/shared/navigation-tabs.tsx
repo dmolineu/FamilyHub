@@ -18,7 +18,7 @@ import { hasScreenHelper } from "@/lib/games-agent";
 import { cn } from "@/lib/utils";
 import { type ModuleType, useAppStore } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
-import { useProfileRemainingChores } from "./use-profile-remaining-chores";
+import { useProfileNavBadges } from "./use-profile-remaining-chores";
 
 const ScreenLockSheet = lazy(() =>
   import("@/components/screensaver/screen-lock-sheet").then((m) => ({
@@ -80,7 +80,7 @@ const tabs: DesktopNavItem[] = [
 export function NavigationTabs() {
   const activeModule = useAppStore((state) => state.activeModule);
   const setActiveModule = useAppStore((state) => state.setActiveModule);
-  const todayRemaining = useProfileRemainingChores();
+  const { choresLeft, stars } = useProfileNavBadges();
   const [isLockOpen, setLockOpen] = useState(false);
   const [isPowerOpen, setPowerOpen] = useState(false);
   const canPowerOff = useScreenHelper();
@@ -114,12 +114,20 @@ export function NavigationTabs() {
             >
               <span className="relative inline-flex">
                 <Icon className="h-5 w-5" />
-                {tab.id === "rewards" && todayRemaining > 0 && (
+                {tab.id === "chores" && choresLeft > 0 && (
                   <span
-                    data-testid="rewards-chores-badge"
+                    data-testid="chores-remaining-badge"
                     className="absolute -bottom-1 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
                   >
-                    {todayRemaining}
+                    {choresLeft}
+                  </span>
+                )}
+                {tab.id === "rewards" && stars > 0 && (
+                  <span
+                    data-testid="rewards-stars-badge"
+                    className="absolute -bottom-1 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
+                  >
+                    {stars}
                   </span>
                 )}
               </span>

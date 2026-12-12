@@ -212,10 +212,10 @@ describe("NavigationTabs", () => {
     expect(labels.indexOf("Lists")).toBe(labels.indexOf("Recipes") + 1);
   });
 
-  describe("remaining chores badge on Rewards", () => {
+  describe("profile badges on Chores and Rewards", () => {
     setupMswServer();
 
-    it("shows the red remaining-chores badge only when an individual profile has chores left today", async () => {
+    it("shows remaining chores on Chores and stars on Rewards only when an individual profile is loaded", async () => {
       seedMockChoresBoard({
         today: {
           scope: "TODAY",
@@ -262,14 +262,33 @@ describe("NavigationTabs", () => {
           assignees: [],
         },
       });
+      server.use(
+        http.get("*/api/chores/points", () =>
+          HttpResponse.json({
+            data: [
+              { memberId: "maya", memberName: "Maya", role: "KID", points: 17 },
+            ],
+            message: "",
+          }),
+        ),
+        http.get("*/api/rewards", () =>
+          HttpResponse.json({
+            data: { rewards: [], waiting: [] },
+            message: "",
+          }),
+        ),
+      );
 
-      // No profile loaded -> no badge.
+      // No profile loaded -> no badges.
       const { rerender } = render(<NavigationTabs />);
       expect(
-        screen.queryByTestId("rewards-chores-badge"),
+        screen.queryByTestId("chores-remaining-badge"),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId("rewards-stars-badge"),
       ).not.toBeInTheDocument();
 
-      // Load Maya's profile -> badge shows 2.
+      // Load Maya's profile -> Chores shows 2 left, Rewards shows 17 stars.
       useThemeStore.getState().showPerson({
         memberId: "maya",
         selection: { kind: "builtin", id: "midnight" },
@@ -277,8 +296,11 @@ describe("NavigationTabs", () => {
       });
       rerender(<NavigationTabs />);
       expect(
-        await screen.findByTestId("rewards-chores-badge"),
+        await screen.findByTestId("chores-remaining-badge"),
       ).toHaveTextContent("2");
+      expect(
+        await screen.findByTestId("rewards-stars-badge"),
+      ).toHaveTextContent("17");
     });
   });
 });
