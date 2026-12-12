@@ -177,7 +177,7 @@ describe("WeatherView", () => {
     expect(tempColour(10)).toBe(tempColour(20));
   });
 
-  it("places the next 24 hours above the coming days and keeps details below", async () => {
+  it("places Details second and Next 24 hours above Coming days", async () => {
     renderWithUser(<WeatherView />);
     await screen.findByRole("heading", { name: "San Diego, California" });
 
@@ -187,8 +187,12 @@ describe("WeatherView", () => {
     expect(details).toHaveTextContent("Rain today55%");
     expect(details).toHaveTextContent("0.13 in");
 
+    const wind = screen.getByRole("region", { name: "Wind, sun and humidity" });
     const hourly = screen.getByRole("region", { name: "Next 24 hours" });
     const days = screen.getByRole("region", { name: "Coming days" });
+    expect(
+      details.compareDocumentPosition(wind) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
       hourly.compareDocumentPosition(days) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();

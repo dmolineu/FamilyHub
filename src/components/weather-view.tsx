@@ -538,6 +538,27 @@ function Forecast({
       </section>
 
       <section
+        aria-label="Details"
+        className="rounded-xl border border-border bg-card p-4 shadow-sm"
+      >
+        <dl className="grid grid-cols-3 gap-x-4 gap-y-3">
+          <Detail icon={Sun} label="UV index">
+            {current.uvIndex} {uvLabel(current.uvIndex)}
+          </Detail>
+          <Detail icon={Wind} label="Gusts">
+            {current.windGusts} mph
+          </Detail>
+          <Detail
+            icon={Droplets}
+            label="Rain today"
+            note={today ? `${today.precipitationSum} in` : undefined}
+          >
+            {today?.precipitationChance ?? 0}%
+          </Detail>
+        </dl>
+      </section>
+
+      <section
         aria-label="Wind, sun and humidity"
         className="grid grid-cols-[1fr_1.6fr_1fr] items-end gap-3 rounded-xl border border-border bg-card px-4 py-5 shadow-sm"
       >
@@ -597,27 +618,6 @@ function Forecast({
         className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
       >
         <DayList days={detail.daily} />
-      </section>
-
-      <section
-        aria-label="Details"
-        className="rounded-xl border border-border bg-card p-4 shadow-sm"
-      >
-        <dl className="grid grid-cols-3 gap-x-4 gap-y-3">
-          <Detail icon={Sun} label="UV index">
-            {current.uvIndex} {uvLabel(current.uvIndex)}
-          </Detail>
-          <Detail icon={Wind} label="Gusts">
-            {current.windGusts} mph
-          </Detail>
-          <Detail
-            icon={Droplets}
-            label="Rain today"
-            note={today ? `${today.precipitationSum} in` : undefined}
-          >
-            {today?.precipitationChance ?? 0}%
-          </Detail>
-        </dl>
       </section>
     </div>
   );
