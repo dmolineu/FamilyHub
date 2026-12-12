@@ -18,6 +18,16 @@ describe("NavigationTabs", () => {
     expect(screen.getByRole("navigation")).toHaveClass("flex", "w-20");
   });
 
+  it("fits every item on the wall without a scrollbar (user, 2026-12-12)", () => {
+    render(<NavigationTabs />);
+    const rail = screen.getByRole("navigation");
+    // No scrollbar on the rail, and tighter spacing so all items fit the wall's height.
+    expect(rail).toHaveClass("[scrollbar-width:none]", "gap-1", "py-3");
+    const home = screen.getByRole("button", { name: "Home" });
+    expect(home).toHaveClass("py-2");
+    expect(home).not.toHaveClass("py-3");
+  });
+
   it('names the rail "Primary" so the e2e waitForCalendarReady helper can find it', () => {
     // e2e/helpers/test-helpers.ts waitForCalendarReady() looks up
     // getByRole("navigation", { name: /primary/i }) to land on Calendar on

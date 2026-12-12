@@ -83,9 +83,12 @@ export function NavigationTabs() {
 
   return (
     <>
+      {/* Tight spacing and no scrollbar: every item fits the wall's 1440 px height, which
+          scrolled with the roomier spacing (user, 2026-12-12). Still scrolls on a short
+          window, just without a bar. */}
       <nav
         aria-label="Primary"
-        className="flex w-20 flex-col items-center gap-2 overflow-y-auto py-6 bg-card border-r border-border shrink-0"
+        className="flex w-20 flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none] py-3 bg-card border-r border-border shrink-0"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -98,7 +101,7 @@ export function NavigationTabs() {
               onClick={() => setActiveModule(tab.id)}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center gap-1 px-2 py-3 rounded-xl w-16 transition-colors",
+                "flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors",
                 isActive
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -114,7 +117,7 @@ export function NavigationTabs() {
           <button
             type="button"
             onClick={() => setPowerOpen(true)}
-            className="mt-auto flex flex-col items-center gap-1 px-2 py-3 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="mt-auto flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <Power className="h-5 w-5" />
             <span className="text-[10px] font-medium">Power</span>
@@ -126,7 +129,7 @@ export function NavigationTabs() {
           onClick={() => setLockOpen(true)}
           className={cn(
             !canPowerOff && "mt-auto",
-            "flex flex-col items-center gap-1 px-2 py-3 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground",
+            "flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
           <Lock className="h-5 w-5" />
