@@ -153,7 +153,7 @@ export function MobileBottomNav() {
                   {tab.id === "rewards" && stars > 0 && (
                     <span
                       data-testid="rewards-stars-badge"
-                      className="absolute -bottom-1 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
+                      className="absolute -bottom-1 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold leading-none text-white"
                     >
                       {stars}
                     </span>

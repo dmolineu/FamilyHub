@@ -295,12 +295,13 @@ describe("NavigationTabs", () => {
         lastActiveAt: Date.now(),
       });
       rerender(<NavigationTabs />);
-      expect(
-        await screen.findByTestId("chores-remaining-badge"),
-      ).toHaveTextContent("2");
-      expect(
-        await screen.findByTestId("rewards-stars-badge"),
-      ).toHaveTextContent("17");
+      const choresBadge = await screen.findByTestId("chores-remaining-badge");
+      expect(choresBadge).toHaveTextContent("2");
+      expect(choresBadge).toHaveClass("bg-red-600");
+
+      const rewardsBadge = await screen.findByTestId("rewards-stars-badge");
+      expect(rewardsBadge).toHaveTextContent("17");
+      expect(rewardsBadge).toHaveClass("bg-blue-600");
     });
   });
 });
