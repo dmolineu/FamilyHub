@@ -58,7 +58,15 @@ function drawMallet(
   ctx.fill();
 }
 
-function paint(ctx: CanvasRenderingContext2D, s: HockeyState) {
+/**
+ * The rink never changes, so it is drawn once into a cached picture and copied each
+ * frame (StillLayer in the playfield); only the puck and mallets are drawn every frame.
+ * Drawing everything each frame held Brick Breaker at 30 fps on the wall (2026-12-11).
+ */
+const RINK_KEY = "rink";
+
+/** The still part: the rink, its lines and the goal mouths. */
+export function paintHockeyStill(ctx: CanvasRenderingContext2D) {
   const { w, h } = HOCKEY_WORLD;
   ctx.fillStyle = "#e8f4fb";
   ctx.fillRect(0, 0, w, h);
@@ -83,6 +91,13 @@ function paint(ctx: CanvasRenderingContext2D, s: HockeyState) {
   ctx.beginPath();
   ctx.arc(w, CENTRE_Y, GOAL_HALF + 4, Math.PI / 2, (3 * Math.PI) / 2);
   ctx.stroke();
+}
+
+/** The moving part: the puck and both mallets. */
+export function paintHockeyMoving(
+  ctx: CanvasRenderingContext2D,
+  s: HockeyState,
+) {
   ctx.fillStyle = "#111827";
   ctx.beginPath();
   ctx.arc(s.puck.x, s.puck.y, PUCK_R, 0, Math.PI * 2);
@@ -111,7 +126,7 @@ export function AirHockeyGame(_props: HubGameProps) {
     () => null,
     hockeyViewKey,
   );
-  const { canvasRef, draw, pointFrom } = usePlayfield(HOCKEY_WORLD);
+  const { canvasRef, drawLayers, pointFrom } = usePlayfield(HOCKEY_WORLD);
   /** Which side each finger that is down is moving. */
   const fingers = useRef(new Map<number, Side>());
   const held = useRef(new Set<string>());
@@ -137,12 +152,17 @@ export function AirHockeyGame(_props: HubGameProps) {
     if (!next) return;
     for (const sound of next.events) playSound(sound);
     if (next.winner) playSound("bonus");
-    draw((ctx) => paint(ctx, next));
+    drawLayers(RINK_KEY, paintHockeyStill, (ctx) =>
+      paintHockeyMoving(ctx, next),
+    );
   }, running);
 
   useEffect(() => {
-    if (state) draw((ctx) => paint(ctx, state));
-  }, [state, draw]);
+    if (state)
+      drawLayers(RINK_KEY, paintHockeyStill, (ctx) =>
+        paintHockeyMoving(ctx, state),
+      );
+  }, [state, drawLayers]);
 
   useEffect(() => {
     if (!running) return;
