@@ -1,6 +1,5 @@
 import { lazy, Suspense, useState } from "react";
 import { useSetupComplete } from "@/api";
-import { CalendarModule } from "@/components/calendar";
 import { HomeDashboard } from "@/components/home";
 import { MealieOverlayHost } from "@/components/mealie/mealie-overlay-host";
 import { ScreensaverHost } from "@/components/screensaver/screensaver-host";
@@ -34,6 +33,11 @@ import { useDisplayStore } from "@/stores/display-store";
 
 // Lazy load non-primary modules for code splitting
 // Only a wall-mode screen shows messages, so phones never load this chunk.
+const CalendarModule = lazy(() =>
+  import("@/components/calendar").then((m) => ({
+    default: m.CalendarModule,
+  })),
+);
 const WallMessageBanner = lazy(() =>
   import("@/components/messages/wall-message-banner").then((m) => ({
     default: m.WallMessageBanner,
@@ -83,7 +87,11 @@ function renderModule(activeModule: ModuleType | null) {
 
   switch (activeModule) {
     case "calendar":
-      return <CalendarModule />;
+      return (
+        <LazyModule label="calendar">
+          <CalendarModule />
+        </LazyModule>
+      );
     case "chores":
       return (
         <LazyModule label="chores">

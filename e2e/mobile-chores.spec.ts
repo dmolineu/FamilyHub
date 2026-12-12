@@ -54,7 +54,7 @@ test.describe("Mobile Chores", () => {
     );
     // The column's own summary is a direct child <p>; the assignee group inside
     // now states progress the same way, so an unscoped match is ambiguous.
-    await expect(weekRegion.locator("> p")).toHaveText("0 of 1 done");
+    await expect(weekRegion.locator("> p")).toHaveText("1 left · 0 of 1 done");
 
     const row = page
       .locator('[data-testid^="chore-row-"]')
@@ -65,6 +65,7 @@ test.describe("Mobile Chores", () => {
     await page
       .getByRole("button", { name: /mark take out trash complete/i })
       .click();
+    await page.getByRole("button", { name: "Done (1)" }).click();
     await expect(row.getByTestId("chore-title")).toHaveClass(/line-through/);
 
     await page
@@ -140,11 +141,13 @@ test.describe("Mobile Chores", () => {
       .getByRole("button", { name: /mark feed the cat complete/i })
       .click();
 
-    // Immediate acknowledgment: the strikethrough shows well before the delayed
+    // Immediate acknowledgment: the chore moves into Done (1) well before the delayed
     // response. Without the optimistic update this assertion would time out.
-    await expect(row.getByTestId("chore-title")).toHaveClass(/line-through/, {
+    await expect(page.getByRole("button", { name: "Done (1)" })).toBeVisible({
       timeout: 1200,
     });
+    await page.getByRole("button", { name: "Done (1)" }).click();
+    await expect(row.getByTestId("chore-title")).toHaveClass(/line-through/);
 
     // Let the real request settle so the completion is persisted server-side.
     await completionPersisted;
@@ -162,6 +165,7 @@ test.describe("Mobile Chores", () => {
       page.getByRole("heading", { name: "Chores", level: 1 }),
     ).toBeVisible();
 
+    await page.getByRole("button", { name: "Done (1)" }).click();
     const reloadedRow = page
       .locator('[data-testid^="chore-row-"]')
       .filter({ hasText: "Feed the cat" })
