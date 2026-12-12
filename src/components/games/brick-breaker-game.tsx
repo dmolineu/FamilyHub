@@ -1,5 +1,5 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { playSound } from "@/lib/game-sound";
 import type { HubGameProps } from "./catalog";
@@ -35,6 +35,21 @@ const WALL_EDGE = "rgba(125, 211, 252, 0.85)";
 
 /** Draws one frame of the board: its background and walls, bricks, paddle and ball. */
 export function paintBrickBoard(ctx: CanvasRenderingContext2D, s: BrickState) {
+  paintBrickStill(ctx, s);
+  paintBrickMoving(ctx, s);
+}
+
+/**
+ * What changes only when a brick breaks or a new wall starts. The still part is drawn once
+ * per key and copied each frame: the wall's Pi drew the whole board every frame and
+ * managed 30 fps; copied, with the paddle and ball on top, it holds 60 (2026-12-11).
+ */
+export function brickStillKey(s: BrickState): string {
+  return `${s.level}:${s.bricks.map((b) => b.id).join(",")}`;
+}
+
+/** The still part: the board's background and walls, and the bricks. */
+export function paintBrickStill(ctx: CanvasRenderingContext2D, s: BrickState) {
   ctx.fillStyle = BOARD_COLOUR;
   ctx.fillRect(0, 0, BRICK_WORLD.w, BRICK_WORLD.h);
   // Left, top and right are walls the ball bounces off; the bottom is open.
@@ -54,6 +69,10 @@ export function paintBrickBoard(ctx: CanvasRenderingContext2D, s: BrickState) {
     ctx.fillStyle = "rgba(255,255,255,0.3)";
     ctx.fillRect(b.x + 0.4, b.y + 0.3, b.w - 0.8, 0.6);
   }
+}
+
+/** The moving part: the paddle and the ball. */
+export function paintBrickMoving(ctx: CanvasRenderingContext2D, s: BrickState) {
   ctx.fillStyle = "#e5e7eb";
   ctx.beginPath();
   ctx.roundRect(s.paddleX - PADDLE_W / 2, PADDLE_Y, PADDLE_W, PADDLE_H, 1);
@@ -87,7 +106,16 @@ export function BrickBreakerGame({
     () => null,
     brickViewKey,
   );
-  const { canvasRef, draw, pointFrom } = usePlayfield(BRICK_WORLD);
+  const { canvasRef, drawLayers, pointFrom } = usePlayfield(BRICK_WORLD);
+  const paint = useCallback(
+    (s: BrickState) =>
+      drawLayers(
+        brickStillKey(s),
+        (ctx) => paintBrickStill(ctx, s),
+        (ctx) => paintBrickMoving(ctx, s),
+      ),
+    [drawLayers],
+  );
   const over = state?.over ?? false;
   const running = state !== null && !over;
   useReportScore(onScore, state?.score ?? 0, state === null || over);
@@ -99,13 +127,13 @@ export function BrickBreakerGame({
   useGameLoop((dt) => {
     const next = change((s) => (s ? tick(s, dt) : s));
     play(next);
-    if (next) draw((ctx) => paintBrickBoard(ctx, next));
+    if (next) paint(next);
   }, running);
 
   // Draw the board as soon as a game starts, before the first frame, and the last one.
   useEffect(() => {
-    if (state) draw((ctx) => paintBrickBoard(ctx, state));
-  }, [state, draw]);
+    if (state) paint(state);
+  }, [state, paint]);
 
   useEffect(() => {
     if (!running) return;
