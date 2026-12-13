@@ -8,10 +8,13 @@ import { formatLocalDate, getEventKey } from "@/lib/time-utils";
 import type { CalendarEvent } from "@/lib/types";
 import { useAppStore, useThemeStore } from "@/stores";
 import { BirthdaysCard } from "./components/birthdays-card";
+import { CountdownChips } from "./components/countdown-chips";
+import { FamilyPollCard } from "./components/family-poll-card";
 import { FamilyProgressRings } from "./components/family-progress-rings";
 import { LargeNowHero } from "./components/large-now-hero";
 import { LargeStateStrip } from "./components/large-state-strip";
 import { LargeTodayRail } from "./components/large-today-rail";
+import { OnThisDayCard } from "./components/on-this-day-card";
 import { WeatherCard } from "./components/weather-card";
 import { useLargeHomeSummaries } from "./hooks/use-large-home-summaries";
 import { deriveHeroState } from "./lib/hero-state";
@@ -120,7 +123,10 @@ export function LargeHomeDashboard({
             </h1>
           </div>
           <BirthdaysCard />
+          <CountdownChips />
           <FamilyProgressRings />
+          <FamilyPollCard />
+          <OnThisDayCard />
           <WeatherCard
             variant="large"
             weather={weather.data?.data}

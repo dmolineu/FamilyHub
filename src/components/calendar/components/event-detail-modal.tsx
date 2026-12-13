@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFamilyMembers } from "@/api";
+import { useCountdowns, useToggleCountdown } from "@/api/hooks/use-phase4";
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +27,7 @@ import { useBackHandler, useIsMobile } from "@/hooks";
 import { eventMemberNames } from "@/lib/calendar-members";
 import { readOnlyNotice } from "@/lib/calendar-sources";
 import { formatRecurrenceLabel } from "@/lib/recurrence-utils";
+import { formatLocalDate, getEventKey } from "@/lib/time-utils";
 import type { CalendarEvent } from "@/lib/types";
 import { getFamilyMember } from "@/lib/types";
 import { MobileEventDetail } from "./mobile-event-detail";
@@ -60,6 +62,11 @@ function EventDetailModal({
       setShowDeleteConfirm(false);
     }
   }, [isOpen]);
+
+  const { data: countdowns = [] } = useCountdowns(isOpen && Boolean(event));
+  const toggleCountdown = useToggleCountdown();
+  const eventKey = event ? getEventKey(event) : "";
+  const isCountdownEnabled = countdowns.some((c) => c.eventKey === eventKey);
 
   if (!event) return null;
 
@@ -196,6 +203,25 @@ function EventDetailModal({
                 </p>
               </div>
             )}
+
+            {/* Event countdown toggle */}
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={isCountdownEnabled}
+                disabled={toggleCountdown.isPending}
+                onChange={(e) =>
+                  toggleCountdown.mutate({
+                    eventKey,
+                    title: event.title,
+                    targetDate: formatLocalDate(event.date),
+                    enabled: e.target.checked,
+                  })
+                }
+                className="h-4 w-4 rounded border-input accent-primary"
+              />
+              <span>Show countdown on Home</span>
+            </label>
 
             {/* Open in Google Calendar (conditional) */}
             {isGoogleEvent && event.htmlLink && (

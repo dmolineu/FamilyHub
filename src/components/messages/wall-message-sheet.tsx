@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
+import { type PointerEvent, useRef, useState } from "react";
 import {
   useDismissWallMessage,
   useFamilyData,
@@ -13,6 +14,7 @@ import { formatTimeInZone } from "@/lib/chore-times";
 import { cn } from "@/lib/utils";
 
 const MAX_LENGTH = 280;
+const INK_COLORS = ["#1e293b", "#dc2626", "#2563eb", "#16a34a"] as const;
 
 interface WallMessageSheetProps {
   isOpen: boolean;
@@ -34,15 +36,79 @@ export function WallMessageSheet({ isOpen, onClose }: WallMessageSheetProps) {
   const [fromId, setFromId] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [drawOpen, setDrawOpen] = useState(false);
+  const [inkColor, setInkColor] = useState<string>(INK_COLORS[0]);
+  const [hasDrawing, setHasDrawing] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = useRef(false);
+
+  const canvasPoint = (e: PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  };
+
+  const onCanvasDown = (e: PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    canvas.setPointerCapture(e.pointerId);
+    drawingRef.current = true;
+    const { x, y } = canvasPoint(e);
+    ctx.strokeStyle = inkColor;
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 0.1, y + 0.1);
+    ctx.stroke();
+    setHasDrawing(true);
+  };
+
+  const onCanvasMove = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (!drawingRef.current) return;
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
+    const { x, y } = canvasPoint(e);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  };
+
+  const onCanvasUp = () => {
+    drawingRef.current = false;
+  };
+
+  const clearCanvas = () => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (canvas && ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    setHasDrawing(false);
+  };
 
   const submit = async () => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    const drawingDataUrl =
+      hasDrawing && canvasRef.current
+        ? canvasRef.current.toDataURL("image/png")
+        : null;
+    if (!trimmed && !drawingDataUrl) return;
     setStatus(null);
     setError(null);
     try {
-      await send.mutateAsync({ text: trimmed, fromMemberId: fromId });
+      await send.mutateAsync({
+        text: trimmed,
+        fromMemberId: fromId,
+        ...(drawingDataUrl ? { drawingDataUrl } : {}),
+      });
       setText("");
+      clearCanvas();
       setStatus("Sent. The wall will show it and read it out.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "That didn't go through.");
@@ -63,9 +129,64 @@ export function WallMessageSheet({ isOpen, onClose }: WallMessageSheetProps) {
             onChange={(e) => setText(e.target.value)}
             className="w-full rounded-md border border-input bg-input p-3 text-base"
           />
-          <p className="text-right text-xs text-muted-foreground">
-            {text.length} / {MAX_LENGTH}
-          </p>
+          <div className="flex items-center justify-between">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 text-xs"
+              onClick={() => setDrawOpen((v) => !v)}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              {drawOpen ? "Hide sketch pad" : "Add finger drawing"}
+            </Button>
+            <p className="text-right text-xs text-muted-foreground">
+              {text.length} / {MAX_LENGTH}
+            </p>
+          </div>
+          {drawOpen && (
+            <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  {INK_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-label={`Ink ${c}`}
+                      onClick={() => setInkColor(c)}
+                      className={cn(
+                        "h-6 w-6 rounded-full border-2",
+                        inkColor === c
+                          ? "border-primary scale-110"
+                          : "border-transparent",
+                      )}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 gap-1 text-xs"
+                  onClick={clearCanvas}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Clear
+                </Button>
+              </div>
+              <canvas
+                ref={canvasRef}
+                width={520}
+                height={200}
+                onPointerDown={onCanvasDown}
+                onPointerMove={onCanvasMove}
+                onPointerUp={onCanvasUp}
+                onPointerCancel={onCanvasUp}
+                className="h-36 w-full touch-none rounded-lg border border-border bg-white"
+              />
+            </div>
+          )}
         </div>
 
         {/* biome-ignore lint/a11y/useSemanticElements: a row of toggle buttons */}
@@ -97,7 +218,7 @@ export function WallMessageSheet({ isOpen, onClose }: WallMessageSheetProps) {
         <Button
           type="button"
           className="h-11 w-full"
-          disabled={!text.trim() || send.isPending}
+          disabled={(!text.trim() && !hasDrawing) || send.isPending}
           onClick={submit}
         >
           Send to the wall

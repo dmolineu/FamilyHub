@@ -8,10 +8,13 @@ export interface WallMessage {
   fromName: string | null;
   /** An instant (ISO 8601). */
   createdAt: string;
+  /** Optional PNG data URL from the finger-drawn note board. */
+  drawingDataUrl?: string | null;
 }
 
 /** Sending a message to the wall. */
 export interface SendWallMessageRequest {
   text: string;
   fromMemberId?: string | null;
+  drawingDataUrl?: string | null;
 }

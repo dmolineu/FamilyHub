@@ -86,9 +86,18 @@ export function WallMessageBanner({ enabled }: { enabled: boolean }) {
             aria-hidden="true"
           />
           <div className="min-w-0 flex-1">
-            <p className="break-words text-2xl font-semibold text-foreground">
-              {message.text}
-            </p>
+            {message.text && (
+              <p className="break-words text-2xl font-semibold text-foreground">
+                {message.text}
+              </p>
+            )}
+            {message.drawingDataUrl && (
+              <img
+                src={message.drawingDataUrl}
+                alt="Hand-drawn wall note"
+                className="mt-2 max-h-40 rounded-lg border border-border bg-white object-contain"
+              />
+            )}
             <p className="text-sm text-muted-foreground">
               {message.fromName ? `From ${message.fromName} · ` : ""}
               {formatTimeInZone(message.createdAt, timeZone)}

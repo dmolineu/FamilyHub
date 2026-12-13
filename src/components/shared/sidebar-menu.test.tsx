@@ -59,6 +59,8 @@ describe("SidebarMenu", () => {
       .map((button) => button.textContent?.trim());
     expect(labels).toEqual([
       "Message the wall",
+      "Start a family poll",
+      "Guest Wi-Fi & Caregiver",
       "Settings",
       "Install app",
       "Sign Out",

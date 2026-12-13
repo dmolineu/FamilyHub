@@ -3809,6 +3809,20 @@ export const handlers = [
   // Alerts & Push API Handlers (Phase 2; default: empty)
   // ============================================================================
 
+  http.get(`${API_BASE}/countdowns`, () =>
+    HttpResponse.json(createApiResponse([])),
+  ),
+
+  http.put(`${API_BASE}/countdowns`, () =>
+    HttpResponse.json(createApiResponse(null)),
+  ),
+
+  http.get(`${API_BASE}/polls`, () => HttpResponse.json(createApiResponse([]))),
+
+  http.get(`${API_BASE}/photos/on-this-day`, () =>
+    HttpResponse.json(createApiResponse([])),
+  ),
+
   http.get(`${API_BASE}/observatory/config`, () =>
     HttpResponse.json(
       createApiResponse({

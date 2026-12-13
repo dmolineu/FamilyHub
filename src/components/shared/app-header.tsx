@@ -3,6 +3,7 @@ import { useFamilyName } from "@/api";
 import { AlertsBell } from "@/components/alerts/alerts-bell";
 import { getContextLabel } from "@/components/calendar/utils/context-label";
 import { ThemeHeaderLogo, ThemeMascots } from "@/components/theme/theme-decor";
+import { HeaderTimerPill } from "@/components/timers/header-timer-pill";
 import { Button } from "@/components/ui/button";
 import { useIsMobile, useNow } from "@/hooks";
 import { cn } from "@/lib/utils";
@@ -84,6 +85,7 @@ export function AppHeader() {
         </h1>
         <div className="flex shrink-0 items-center gap-2">
           <LiveScoresSlot />
+          <HeaderTimerPill className="-my-1" />
           <AlertsBell className="-my-1" />
           {activeModule === "calendar" && (
             <button
@@ -152,6 +154,7 @@ export function AppHeader() {
       <LiveScoresSlot />
 
       <div className="flex shrink-0 items-center gap-1">
+        <HeaderTimerPill />
         <AlertsBell />
         {/* The family's faces: tapping one shows that person's theme here */}
         <MemberThemeSwitcher />

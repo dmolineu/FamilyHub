@@ -57,10 +57,13 @@ const ParentPinPad = lazy(() =>
 import { ActivityFeed } from "./components/activity-feed";
 import { BirthdaysCard } from "./components/birthdays-card";
 import { ComingUp } from "./components/coming-up";
+import { CountdownChips } from "./components/countdown-chips";
 import { DashboardHeader } from "./components/dashboard-header";
+import { FamilyPollCard } from "./components/family-poll-card";
 import { FamilyProgressRings } from "./components/family-progress-rings";
 import { HeroCard } from "./components/hero-card";
 import { MemberChipRow } from "./components/member-chip-row";
+import { OnThisDayCard } from "./components/on-this-day-card";
 import { StateLine } from "./components/state-line";
 import { TodayList } from "./components/today-list";
 import { WeatherCard } from "./components/weather-card";
@@ -390,7 +393,10 @@ export function MobileHomeDashboard({
         onOpen={() => useAppStore.getState().setActiveModule("weather")}
       />
       <BirthdaysCard className="mx-4" />
+      <CountdownChips className="mx-4" />
       <FamilyProgressRings className="mx-4" />
+      <FamilyPollCard className="mx-4" />
+      <OnThisDayCard className="mx-4" />
       <MemberChipRow
         members={members}
         focusedId={focusedMemberId}

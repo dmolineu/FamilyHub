@@ -1,4 +1,12 @@
-import { LogOut, MessageSquare, Radar, Settings, X } from "lucide-react";
+import {
+  BarChart3,
+  LogOut,
+  MessageSquare,
+  Radar,
+  Settings,
+  Wifi,
+  X,
+} from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import { useFamilyMembers, useFamilyName, useLogout } from "@/api";
 import { useObservatoryConfig } from "@/api/hooks/use-devices";
@@ -52,6 +60,16 @@ const ObservatoryOverlay = lazy(() =>
     default: m.ObservatoryOverlay,
   })),
 );
+const GuestWifiSheet = lazy(() =>
+  import("@/components/guest/guest-wifi-sheet").then((m) => ({
+    default: m.GuestWifiSheet,
+  })),
+);
+const CreatePollSheet = lazy(() =>
+  import("@/components/home/components/create-poll-sheet").then((m) => ({
+    default: m.CreatePollSheet,
+  })),
+);
 
 import { useAppStore, useParentGraceStore } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
@@ -79,6 +97,8 @@ export function SidebarMenu() {
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [showObservatoryPin, setShowObservatoryPin] = useState(false);
   const [showObservatory, setShowObservatory] = useState(false);
+  const [showGuestWifi, setShowGuestWifi] = useState(false);
+  const [showCreatePoll, setShowCreatePoll] = useState(false);
   useBackHandler(showSignOutConfirm, () => setShowSignOutConfirm(false));
   useBackHandler(showObservatory, () => setShowObservatory(false));
 
@@ -99,6 +119,22 @@ export function SidebarMenu() {
       icon: MessageSquare,
       label: "Message the wall",
       action: () => setIsMessageOpen(true),
+    },
+    {
+      icon: BarChart3,
+      label: "Start a family poll",
+      action: () => {
+        closeSidebar();
+        setShowCreatePoll(true);
+      },
+    },
+    {
+      icon: Wifi,
+      label: "Guest Wi-Fi & Caregiver",
+      action: () => {
+        closeSidebar();
+        setShowGuestWifi(true);
+      },
     },
     ...(observatory?.enabled
       ? [
@@ -341,6 +377,24 @@ export function SidebarMenu() {
           <ObservatoryOverlay
             webUrl={observatory.webUrl}
             onClose={() => setShowObservatory(false)}
+          />
+        </Suspense>
+      )}
+
+      {showGuestWifi && (
+        <Suspense fallback={null}>
+          <GuestWifiSheet
+            isOpen={showGuestWifi}
+            onClose={() => setShowGuestWifi(false)}
+          />
+        </Suspense>
+      )}
+
+      {showCreatePoll && (
+        <Suspense fallback={null}>
+          <CreatePollSheet
+            isOpen={showCreatePoll}
+            onClose={() => setShowCreatePoll(false)}
           />
         </Suspense>
       )}
