@@ -66,6 +66,28 @@ export async function playConsoleGame(
   return (await response.json()) as { title: string; endsAt?: string | null };
 }
 
+/**
+ * Opens a Learn site for a running Learn session in its own window over the kiosk (plan
+ * PLAN-2026-12-13-learn-sites.md, phase 2), with the wall's own sign-in. The helper
+ * checks the session with FamilyHub and closes the window when it ends or when someone
+ * holds the top-right corner for 3 seconds.
+ */
+export async function openLearnSite(
+  sessionId: string,
+): Promise<{ title: string; endsAt?: string | null }> {
+  const token = localStorage.getItem(AUTH_TOKEN_STORAGE_KEY) ?? "";
+  const response = await fetch(`${AGENT_URL}/learn/open`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ sessionId }),
+  });
+  if (!response.ok) throw new Error(await messageOf(response));
+  return (await response.json()) as { title: string; endsAt?: string | null };
+}
+
 /** Closes the console game now. */
 export async function stopConsoleGame(): Promise<void> {
   await fetch(`${AGENT_URL}/stop`, { method: "POST" });

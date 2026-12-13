@@ -54,3 +54,37 @@ export interface LearnSettings {
 
 /** A parent changing settings; fields left out keep their value. */
 export type LearnSettingsUpdate = Partial<LearnSettings>;
+
+/** Time on a Learn site, counted apart from game time; it ends at `endsAt`. */
+export interface LearnSession {
+  id: string;
+  memberId: string;
+  memberName: string;
+  siteId: string | null;
+  siteTitle: string;
+  /** The site's address for the wall's helper; null once the site was removed. */
+  siteUrl: string | null;
+  minutes: number;
+  points: number;
+  startedAt: string;
+  endsAt: string;
+}
+
+/** Starting Learn time; a parent's own session carries their PIN (or unlock pass). */
+export interface StartLearnSessionRequest {
+  memberId: string;
+  siteId: string;
+  minutes: number;
+  pin?: string;
+}
+
+/**
+ * A member's Learn minutes today (a session stopped early counts the minutes it ran)
+ * and their daily limit, or null when they have none (parents, or the limit is off).
+ */
+export interface LearnToday {
+  memberId: string;
+  memberName: string;
+  usedMinutes: number;
+  limitMinutes: number | null;
+}

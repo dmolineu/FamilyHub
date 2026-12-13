@@ -1,10 +1,13 @@
+import { useQuery } from "@tanstack/react-query";
 import { Settings2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useFamilyMembers, useLearnSettings, useLearnSites } from "@/api";
 import { LearnManage } from "@/components/learn/learn-manage";
+import { LearnStart } from "@/components/learn/learn-start";
 import { ParentLock } from "@/components/settings/parent-lock";
 import { Button } from "@/components/ui/button";
 import { ResponsiveFormDialog } from "@/components/ui/responsive-form-dialog";
+import { hasScreenHelper } from "@/lib/games-agent";
 import { groupByCategory, sitesForMember } from "@/lib/learn-sites";
 import type { LearnSettings, LearnSite } from "@/lib/types";
 import { useDisplayStore } from "@/stores/display-store";
@@ -39,9 +42,11 @@ function TileFace({ site }: { site: LearnSite }) {
  * Learn (plan PLAN-2026-12-13-learn-sites.md): big tiles for the fun and educational
  * sites a parent picked, filtered to the person showing in the header. On a phone or
  * laptop a tile opens the site in a new tab. The wall screen's kiosk window has no tabs
- * and no way back from another site, so there the tiles only say where to open them
- * until the wall helper can open and close a site window (phase 2). The list and
- * settings are managed here behind the parent lock, like Sports' teams.
+ * and no way back from another site, so there a tile asks who is learning and the
+ * wall's screen helper opens the site in its own window, kept to that site, timed, and
+ * closed by holding the top-right corner (phase 2). Without the helper the tiles only
+ * say where to open them. The list and settings are managed here behind the parent
+ * lock, like Sports' teams.
  */
 export function LearnView() {
   const sitesQuery = useLearnSites();
@@ -51,6 +56,13 @@ export function LearnView() {
   const isWall = useDisplayStore((s) => s.mode === "wall");
   const [managing, setManaging] = useState(false);
   const [wallNote, setWallNote] = useState(false);
+  const [starting, setStarting] = useState<LearnSite | null>(null);
+  const helper = useQuery({
+    queryKey: ["games-agent", "present"],
+    queryFn: hasScreenHelper,
+    enabled: isWall,
+    staleTime: 60_000,
+  });
 
   const settings = settingsQuery.data;
   const allSites = sitesQuery.data ?? [];
@@ -91,7 +103,9 @@ export function LearnView() {
                 key={site.id}
                 type="button"
                 className={TILE_CLASS}
-                onClick={() => setWallNote(true)}
+                onClick={() =>
+                  helper.data ? setStarting(site) : setWallNote(true)
+                }
               >
                 <TileFace site={site} />
               </button>
@@ -142,6 +156,18 @@ export function LearnView() {
 
         {body}
       </div>
+
+      <ResponsiveFormDialog
+        open={starting !== null}
+        onOpenChange={(open) => !open && setStarting(null)}
+        title={starting?.title ?? "Learn"}
+        dialogClassName="max-w-lg"
+        titleClassName="text-xl"
+      >
+        {starting && (
+          <LearnStart key={starting.id} site={starting} personId={personId} />
+        )}
+      </ResponsiveFormDialog>
 
       <ResponsiveFormDialog
         open={managing}

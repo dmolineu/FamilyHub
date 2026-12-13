@@ -1,10 +1,13 @@
 import { httpClient } from "@/api/client";
 import type {
   ApiResponse,
+  LearnSession,
   LearnSettings,
   LearnSettingsUpdate,
   LearnSite,
   LearnSiteInput,
+  LearnToday,
+  StartLearnSessionRequest,
 } from "@/lib/types";
 
 /**
@@ -42,5 +45,27 @@ export const learnService = {
 
   async deleteSite(id: string): Promise<void> {
     await httpClient.delete<void>(`/learn/sites/${id}`);
+  },
+
+  /** Each member's minutes today and their limit. */
+  async getToday(): Promise<ApiResponse<LearnToday[]>> {
+    return httpClient.get<ApiResponse<LearnToday[]>>("/learn/today");
+  },
+
+  async startSession(
+    request: StartLearnSessionRequest,
+  ): Promise<ApiResponse<LearnSession>> {
+    return httpClient.post<ApiResponse<LearnSession>>(
+      "/learn/sessions",
+      request,
+    );
+  },
+
+  /** Ends a session early as its own member, so only the minutes used count. */
+  async endSession(id: string, memberId: string): Promise<void> {
+    const params = new URLSearchParams({ memberId });
+    await httpClient.post<void>(
+      `/learn/sessions/${id}/end?${params.toString()}`,
+    );
   },
 };

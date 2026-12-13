@@ -4,16 +4,20 @@ import { learnService } from "@/api/services/learn.service";
 import { assertOnlineForWrite } from "@/lib/offline/read-only-guard";
 import type {
   ApiResponse,
+  LearnSession,
   LearnSettings,
   LearnSettingsUpdate,
   LearnSite,
   LearnSiteInput,
+  LearnToday,
+  StartLearnSessionRequest,
 } from "@/lib/types";
 
 export const learnKeys = {
   all: ["learn"] as const,
   settings: () => [...learnKeys.all, "settings"] as const,
   sites: () => [...learnKeys.all, "sites"] as const,
+  today: () => [...learnKeys.all, "today"] as const,
 };
 
 /** Free or paid, and the kids' daily limit. */
@@ -95,5 +99,43 @@ export function useDeleteLearnSite() {
       return learnService.deleteSite(id);
     },
     onSuccess: () => invalidateSites(queryClient),
+  });
+}
+
+/** Each member's Learn minutes today and their limit. */
+export function useLearnToday(enabled = true) {
+  return useQuery({
+    queryKey: learnKeys.today(),
+    queryFn: () => learnService.getToday(),
+    select: (response: ApiResponse<LearnToday[]>) => response.data,
+    enabled,
+    staleTime: 15 * 1000,
+  });
+}
+
+/** Starts Learn time; today's minutes refresh. */
+export function useStartLearnSession() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    ApiResponse<LearnSession>,
+    ApiException,
+    StartLearnSessionRequest
+  >({
+    mutationFn: (request) => {
+      assertOnlineForWrite();
+      return learnService.startSession(request);
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: learnKeys.today() }),
+  });
+}
+
+/** Ends Learn time early as its own member; today's minutes refresh. */
+export function useEndLearnSession() {
+  const queryClient = useQueryClient();
+  return useMutation<void, ApiException, { id: string; memberId: string }>({
+    mutationFn: ({ id, memberId }) => learnService.endSession(id, memberId),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: learnKeys.today() }),
   });
 }

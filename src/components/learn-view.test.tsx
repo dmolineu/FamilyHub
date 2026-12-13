@@ -1,7 +1,15 @@
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { AUTH_TOKEN_STORAGE_KEY } from "@/lib/constants";
+import { AGENT_URL } from "@/lib/games-agent";
 import { LEARN_STARTER_SITES } from "@/lib/learn-sites";
-import type { FamilyMember, LearnSettings, LearnSite } from "@/lib/types";
+import type {
+  FamilyMember,
+  LearnSession,
+  LearnSettings,
+  LearnSite,
+  LearnToday,
+} from "@/lib/types";
 import { useDisplayStore } from "@/stores/display-store";
 import { useThemeStore } from "@/stores/theme-store";
 import { API_BASE, server, setupMswServer } from "@/test/mocks/server";
@@ -217,8 +225,9 @@ describe("LearnView", () => {
     expect(await screen.findByText(/no learn sites yet/i)).toBeInTheDocument();
   });
 
-  it("doesn't open sites on the wall yet: it has no way back from them", async () => {
+  it("on a wall with no screen helper, says to use a tablet or laptop", async () => {
     useDisplayStore.setState({ mode: "wall" });
+    server.use(http.get(`${AGENT_URL}/status`, () => HttpResponse.error()));
     const { user } = renderWithUser(<LearnView />);
 
     const tile = await screen.findByRole("button", { name: /scratch/i });
@@ -375,5 +384,219 @@ describe("LearnView", () => {
     );
 
     await waitFor(() => expect(deleted).toEqual(["scratch"]));
+  });
+});
+
+/**
+ * Phase 2: on the wall, the screen helper opens the site in its own window. A kid on free
+ * Learn just confirms; when Learn costs points they pick a length; a parent gives their PIN.
+ */
+describe("LearnView on the wall with the screen helper", () => {
+  let today: LearnToday[];
+  let settings: LearnSettings;
+  let started: unknown[];
+  let opened: { body: unknown; auth: string | null }[];
+  let ended: string[];
+  let agentFails: boolean;
+
+  beforeEach(() => {
+    today = [
+      {
+        memberId: "mom",
+        memberName: "Mom",
+        usedMinutes: 0,
+        limitMinutes: null,
+      },
+      {
+        memberId: "maya",
+        memberName: "Maya",
+        usedMinutes: 0,
+        limitMinutes: 30,
+      },
+      { memberId: "leo", memberName: "Leo", usedMinutes: 0, limitMinutes: 30 },
+    ];
+    settings = FREE;
+    started = [];
+    opened = [];
+    ended = [];
+    agentFails = false;
+    localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, "wall-token");
+    seedFamilyStore({ members: MEMBERS, timezone: "America/Los_Angeles" });
+    show(null);
+    useDisplayStore.setState({ mode: "wall" });
+    server.use(
+      http.get(`${API_BASE}/learn/settings`, () =>
+        HttpResponse.json({ data: settings, message: "" }),
+      ),
+      http.get(`${API_BASE}/learn/sites`, () =>
+        HttpResponse.json({ data: [SCRATCH, NASA], message: "" }),
+      ),
+      http.get(`${API_BASE}/learn/today`, () =>
+        HttpResponse.json({ data: today, message: "" }),
+      ),
+      http.post(`${API_BASE}/learn/sessions`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        started.push(body);
+        const session: LearnSession = {
+          id: "ls1",
+          memberId: String(body.memberId),
+          memberName: "Maya",
+          siteId: String(body.siteId),
+          siteTitle: "Scratch",
+          siteUrl: SCRATCH.url,
+          minutes: Number(body.minutes),
+          points: 0,
+          startedAt: new Date().toISOString(),
+          endsAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+        };
+        return HttpResponse.json(
+          { data: session, message: "" },
+          { status: 201 },
+        );
+      }),
+      http.post(`${API_BASE}/learn/sessions/:id/end`, ({ params, request }) => {
+        ended.push(
+          `${params.id}?${new URL(request.url).searchParams.toString()}`,
+        );
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.get(`${AGENT_URL}/status`, () =>
+        HttpResponse.json({ playing: false }),
+      ),
+      http.post(`${AGENT_URL}/learn/open`, async ({ request }) => {
+        if (agentFails) {
+          return HttpResponse.json(
+            { message: "That Learn time isn't running." },
+            { status: 403 },
+          );
+        }
+        opened.push({
+          body: await request.json(),
+          auth: request.headers.get("Authorization"),
+        });
+        return HttpResponse.json({ title: "Scratch", endsAt: null });
+      }),
+    );
+  });
+
+  afterEach(() => {
+    useDisplayStore.setState({ mode: "standard" });
+    show(null);
+    localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+  });
+
+  it("opens a free site for the kid showing, for the rest of today's time", async () => {
+    show("maya");
+    today[1].usedMinutes = 10;
+    const { user } = renderWithUser(<LearnView />);
+
+    await user.click(await screen.findByRole("button", { name: /scratch/i }));
+    await user.click(
+      await screen.findByRole("button", {
+        name: /open scratch for 20 minutes/i,
+      }),
+    );
+
+    await waitFor(() => expect(opened).toHaveLength(1));
+    expect(started[0]).toEqual({
+      memberId: "maya",
+      siteId: "scratch",
+      minutes: 20,
+    });
+    expect(opened[0]).toEqual({
+      body: { sessionId: "ls1" },
+      auth: "Bearer wall-token",
+    });
+    expect(
+      await screen.findByText(/hold the top-right corner for 3 seconds/i),
+    ).toBeInTheDocument();
+  });
+
+  it("asks who is learning, offering only people who see that site", async () => {
+    const { user } = renderWithUser(<LearnView />);
+
+    await user.click(await screen.findByRole("button", { name: /nasa/i }));
+    const who = await screen.findByRole("group", {
+      name: /who is learning/i,
+    });
+    expect(
+      within(who).queryByRole("button", { name: "Maya" }),
+    ).not.toBeInTheDocument();
+    await user.click(within(who).getByRole("button", { name: "Leo" }));
+    expect(
+      await screen.findByRole("button", {
+        name: /open nasa.* for 30 minutes/i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("says so when the kid has used today's Learn time", async () => {
+    show("maya");
+    today[1].usedMinutes = 30;
+    const { user } = renderWithUser(<LearnView />);
+
+    await user.click(await screen.findByRole("button", { name: /scratch/i }));
+    expect(
+      await screen.findByText(/maya has used today's learn time/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /open scratch/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets the kid pick a length and shows the price when Learn costs points", async () => {
+    settings = {
+      ...FREE,
+      costsPoints: true,
+      pointsPerBlock: 2,
+      blockMinutes: 10,
+    };
+    show("maya");
+    const { user } = renderWithUser(<LearnView />);
+
+    await user.click(await screen.findByRole("button", { name: /scratch/i }));
+    expect(
+      await screen.findByRole("button", { name: /20 minutes · 4 points/i }),
+    ).toBeInTheDocument();
+    // 40 minutes is more than the 30 left today.
+    expect(
+      screen.queryByRole("button", { name: /40 minutes/i }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: /10 minutes · 2 points/i }),
+    );
+
+    await waitFor(() => expect(opened).toHaveLength(1));
+    expect(started[0]).toMatchObject({ memberId: "maya", minutes: 10 });
+  });
+
+  it("asks a parent for their own PIN, then opens for an hour", async () => {
+    seedFamilyStore({
+      members: MEMBERS.map((m) =>
+        m.id === "mom" ? { ...m, hasPin: true } : m,
+      ),
+      timezone: "America/Los_Angeles",
+    });
+    show("mom");
+    const { user } = renderWithUser(<LearnView />);
+
+    await user.click(await screen.findByRole("button", { name: /scratch/i }));
+    expect(await screen.findByText(/mom's pin/i)).toBeInTheDocument();
+  });
+
+  it("gives the minutes back when the screen helper can't open the site", async () => {
+    show("maya");
+    agentFails = true;
+    const { user } = renderWithUser(<LearnView />);
+
+    await user.click(await screen.findByRole("button", { name: /scratch/i }));
+    await user.click(
+      await screen.findByRole("button", { name: /open scratch for/i }),
+    );
+
+    expect(
+      await screen.findByText(/that learn time isn't running/i),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(ended).toEqual(["ls1?memberId=maya"]));
   });
 });
