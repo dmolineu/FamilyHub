@@ -11,6 +11,7 @@ import { ResponsiveFormDialog } from "@/components/ui/responsive-form-dialog";
 import { useUnsavedChangesGuard } from "@/components/ui/unsaved-changes-dialog";
 import { cn } from "@/lib/utils";
 import { BackupTab } from "./backup-tab";
+import { DevicesSection } from "./devices-section";
 import { FamilyInboxSection } from "./family-inbox-section";
 import { FamilyTab } from "./family-tab";
 import { NotificationsTab } from "./notifications-tab";
@@ -203,6 +204,7 @@ export function SettingsSheet({
             "accounts",
             <>
               <FamilyInboxSection />
+              {tab === "accounts" && <DevicesSection />}
               <SignInPasswordSection
                 key={draftsKey}
                 onDirtyChange={setPasswordDirty}

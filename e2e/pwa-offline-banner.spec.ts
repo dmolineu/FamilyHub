@@ -27,7 +27,7 @@ test.describe("PWA offline banner", () => {
     await expect(
       page.getByRole("main").getByRole("heading").first(),
     ).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await page.waitForLoadState("load");
 
     const banner = page.getByText(/you're offline/i);
     await expect(banner).toBeHidden();

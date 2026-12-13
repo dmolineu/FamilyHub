@@ -3809,6 +3809,36 @@ export const handlers = [
   // Alerts & Push API Handlers (Phase 2; default: empty)
   // ============================================================================
 
+  http.get(`${API_BASE}/observatory/config`, () =>
+    HttpResponse.json(
+      createApiResponse({
+        enabled: false,
+        webUrl: "",
+      }),
+    ),
+  ),
+
+  http.get(`${API_BASE}/devices`, () =>
+    HttpResponse.json(createApiResponse([])),
+  ),
+
+  http.post(`${API_BASE}/devices/pair/approve`, () =>
+    HttpResponse.json(
+      createApiResponse({
+        id: "dev-1",
+        name: "Kitchen Wall",
+        deviceType: "KIOSK",
+        createdAt: new Date().toISOString(),
+        lastUsedAt: null,
+      }),
+    ),
+  ),
+
+  http.delete(
+    `${API_BASE}/devices/:id`,
+    () => new HttpResponse(null, { status: 204 }),
+  ),
+
   http.get(`${API_BASE}/alerts`, () =>
     HttpResponse.json(
       createApiResponse({

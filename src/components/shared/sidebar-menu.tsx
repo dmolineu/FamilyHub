@@ -1,6 +1,7 @@
-import { LogOut, MessageSquare, Settings, X } from "lucide-react";
+import { LogOut, MessageSquare, Radar, Settings, X } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import { useFamilyMembers, useFamilyName, useLogout } from "@/api";
+import { useObservatoryConfig } from "@/api/hooks/use-devices";
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,11 @@ const ParentPinPad = lazy(() =>
     default: m.ParentPinPad,
   })),
 );
+const ObservatoryOverlay = lazy(() =>
+  import("@/components/observatory/observatory-overlay").then((m) => ({
+    default: m.ObservatoryOverlay,
+  })),
+);
 
 import { useAppStore, useParentGraceStore } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
@@ -66,11 +72,15 @@ export function SidebarMenu() {
   );
   const needsPinToSignOut = isWall && anyParentHasPin && !grace;
 
+  const { data: observatory } = useObservatoryConfig();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMessageOpen, setIsMessageOpen] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  const [showObservatoryPin, setShowObservatoryPin] = useState(false);
+  const [showObservatory, setShowObservatory] = useState(false);
   useBackHandler(showSignOutConfirm, () => setShowSignOutConfirm(false));
+  useBackHandler(showObservatory, () => setShowObservatory(false));
 
   useEffect(() => {
     if (isOpen) {
@@ -90,6 +100,22 @@ export function SidebarMenu() {
       label: "Message the wall",
       action: () => setIsMessageOpen(true),
     },
+    ...(observatory?.enabled
+      ? [
+          {
+            icon: Radar,
+            label: "Home Lab Observatory",
+            action: () => {
+              closeSidebar();
+              if (anyParentHasPin && !grace) {
+                setShowObservatoryPin(true);
+              } else {
+                setShowObservatory(true);
+              }
+            },
+          },
+        ]
+      : []),
     {
       icon: Settings,
       label: "Settings",
@@ -287,6 +313,37 @@ export function SidebarMenu() {
           )}
         </DialogContent>
       </Dialog>
+      {/* PIN gate for Home Lab Observatory */}
+      <Dialog open={showObservatoryPin} onOpenChange={setShowObservatoryPin}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Home Lab Observatory</DialogTitle>
+            <DialogDescription>
+              Enter a parent PIN to open the homelab dashboard.
+            </DialogDescription>
+          </DialogHeader>
+          <Suspense fallback={null}>
+            <ParentPinPad
+              prompt="Who is opening Observatory?"
+              submitLabel="Open"
+              onSubmit={async () => {
+                setShowObservatoryPin(false);
+                setShowObservatory(true);
+              }}
+            />
+          </Suspense>
+        </DialogContent>
+      </Dialog>
+
+      {/* Fullscreen framed Home Lab Observatory overlay */}
+      {showObservatory && observatory?.webUrl && (
+        <Suspense fallback={null}>
+          <ObservatoryOverlay
+            webUrl={observatory.webUrl}
+            onClose={() => setShowObservatory(false)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
