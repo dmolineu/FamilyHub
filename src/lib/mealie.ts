@@ -43,5 +43,6 @@ export function mealieDetailToRecipe(detail: MealieRecipeDetail): RecipeDetail {
     instructions: [],
     note: null,
     sourceUrl: detail.url,
+    onHandIngredients: detail.onHandIngredients,
   };
 }

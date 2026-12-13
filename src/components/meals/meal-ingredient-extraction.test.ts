@@ -368,4 +368,47 @@ describe("boardForRecipe", () => {
     expect(hasRecipeBackedEntry(board)).toBe(true);
     expect(collectPlannedEntries(board)).toHaveLength(1);
   });
+
+  it("scales ingredients by recipeScale and unchecks Mealie on-hand pantry items", () => {
+    const board = boardForRecipe({
+      id: "recipe-10",
+      title: "Lemon Chicken",
+      imageUrl: null,
+    });
+    if (board.days[0].slots[0].primary) {
+      board.days[0].slots[0].primary.recipeScale = 1.5;
+    }
+
+    const model = buildReviewModel(board, {
+      "recipe-10": {
+        status: "loaded",
+        detail: {
+          id: "recipe-10",
+          title: "Lemon Chicken",
+          imageUrl: null,
+          favorite: false,
+          tags: [],
+          updatedAt: "2026-12-12T00:00:00Z",
+          ingredients: [
+            "1 lb chicken breast",
+            "1 tsp kosher salt",
+            "2 tbsp olive oil",
+          ],
+          instructions: [],
+          note: null,
+          sourceUrl: null,
+          onHandIngredients: ["1 tsp kosher salt", "2 tbsp olive oil"],
+        },
+      },
+    });
+
+    expect(model.recipeGroups).toHaveLength(1);
+    const rows = model.recipeGroups[0].rows;
+    expect(rows[0].text).toBe("1 1/2 lb chicken breast");
+    expect(rows[0].selected).toBe(true);
+    expect(rows[1].text).toBe("1 1/2 tsp kosher salt");
+    expect(rows[1].selected).toBe(false);
+    expect(rows[2].text).toBe("3 tbsp olive oil");
+    expect(rows[2].selected).toBe(false);
+  });
 });

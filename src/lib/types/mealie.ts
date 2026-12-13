@@ -20,6 +20,7 @@ export interface MealieRecipe {
 /** A Mealie recipe with its ingredient lines. */
 export interface MealieRecipeDetail extends MealieRecipe {
   ingredients: string[];
+  onHandIngredients?: string[];
 }
 
 export type MealieConfigApiResponse = ApiResponse<MealieConfig>;

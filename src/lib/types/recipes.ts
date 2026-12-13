@@ -15,6 +15,8 @@ export interface RecipeDetail extends RecipeSummary {
   instructions: string[];
   note: string | null;
   sourceUrl: string | null;
+  /** Ingredients whose food is marked On Hand in Mealie (unchecked by default when adding to groceries). */
+  onHandIngredients?: string[];
 }
 
 export interface CreateRecipeRequest {

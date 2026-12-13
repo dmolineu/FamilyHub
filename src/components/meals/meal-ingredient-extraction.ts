@@ -203,16 +203,28 @@ export function buildReviewModel(
       continue;
     }
 
-    // Loaded: one verbatim row per ingredient, or the no-ingredient section when empty.
+    // Loaded: one row per ingredient (scaled to the planned meal's serving scale,
+    // and unchecked by default if Mealie marks the food On Hand in the pantry).
     const ingredients = resolution.detail.ingredients;
+    const onHandSet = new Set(
+      (resolution.detail.onHandIngredients ?? []).map((item) =>
+        item.trim().toLowerCase(),
+      ),
+    );
+    const scale =
+      ref.entry.recipeScale &&
+      ref.entry.recipeScale > 0 &&
+      Math.abs(ref.entry.recipeScale - 1) > 0.001
+        ? ref.entry.recipeScale
+        : 1;
     if (ingredients.length > 0) {
       recipeGroups.push({
         key,
         label: label(ref),
-        rows: ingredients.map((text, index) => ({
+        rows: ingredients.map((rawText, index) => ({
           id: `${key}#${index}`,
-          text,
-          selected: true,
+          text: scale !== 1 ? scaleIngredientLine(rawText, scale) : rawText,
+          selected: !onHandSet.has(rawText.trim().toLowerCase()),
         })),
       });
     } else {
@@ -458,6 +470,12 @@ function renderMerged(contributors: ParsedLine[]): string {
   ]
     .filter((part) => part.length > 0)
     .join(" ");
+}
+
+function scaleIngredientLine(text: string, scale: number): string {
+  const parsed = parseLine(text);
+  if (!parsed) return text;
+  return renderMerged([{ ...parsed, quantity: parsed.quantity * scale }]);
 }
 
 interface MergeBucket {
