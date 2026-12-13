@@ -181,7 +181,10 @@ export function SettingsSheet({
             <FamilyTab key={draftsKey} onDirtyChange={setFamilyDirty} />,
           )}
           {panel("screen", <ScreenTab />)}
-          {panel("notifications", <NotificationsTab />)}
+          {panel(
+            "notifications",
+            tab === "notifications" ? <NotificationsTab /> : null,
+          )}
           {panel(
             "weather",
             <WeatherSportsTab

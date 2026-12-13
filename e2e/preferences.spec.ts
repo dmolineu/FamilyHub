@@ -105,15 +105,19 @@ test.describe("Preferences sheet", () => {
     );
   });
 
-  test("shows a disabled Coming soon row for Notifications", async ({
+  test("shows the live Alerts tab with device owner and push controls", async ({
     page,
   }) => {
-    const preferences = await openPreferences(page, "Accounts");
+    const preferences = await openPreferences(page, "Alerts");
 
-    const notifications = preferences.getByRole("button", {
-      name: /notifications/i,
-    });
-    await expect(notifications).toBeDisabled();
+    await expect(
+      preferences.getByRole("heading", { name: /who uses this device/i }),
+    ).toBeVisible();
+    await expect(
+      preferences.getByRole("switch", {
+        name: /enable push notifications on this device/i,
+      }),
+    ).toBeVisible();
   });
 
   test("the chosen look is painted, survives reload and stays on this device only", async ({

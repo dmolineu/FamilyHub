@@ -206,13 +206,33 @@ export async function planMealSlot(
 /**
  * Create a chore template through the real backend API using an authenticated token.
  */
+const parentPinsByToken = new Map<string, { memberId: string; pin: string }>();
+
+async function parentPassHeader(
+  request: APIRequestContext,
+  token: string,
+): Promise<Record<string, string>> {
+  const creds = parentPinsByToken.get(token);
+  if (!creds) return {};
+  const res = await request.post(`${API_BASE}/family/unlock`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { approverMemberId: creds.memberId, pin: creds.pin },
+  });
+  if (!res.ok()) return {};
+  const json = await res.json();
+  return json?.data?.pass ? { "X-Parent-Pass": json.data.pass } : {};
+}
+
 export async function createChoreTemplate(
   request: APIRequestContext,
   token: string,
   chore: CreateChoreTemplateRequest,
 ): Promise<ChoreTemplate> {
   const response = await request.post(`${API_BASE}/chores/templates`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(await parentPassHeader(request, token)),
+    },
     data: chore,
   });
   if (!response.ok()) {
@@ -369,6 +389,7 @@ export async function setMemberPin(
       `Set PIN failed (${response.status()}): ${await response.text()}`,
     );
   }
+  parentPinsByToken.set(token, { memberId, pin });
 }
 
 /** The family as the API sees it now, for seeding the browser after changes. */
