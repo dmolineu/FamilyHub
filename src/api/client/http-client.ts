@@ -2,6 +2,7 @@ import { AUTH_TOKEN_STORAGE_KEY, FAMILY_STORAGE_KEY } from "@/lib/constants";
 import { clearHomeActivity } from "@/lib/home-activity/store";
 import { clearOfflineReadCache } from "@/lib/offline/persister";
 import { queryClient } from "@/providers/query-client";
+import { useParentGraceStore } from "@/stores/parent-grace-store";
 import {
   ApiErrorCode,
   ApiException,
@@ -24,15 +25,20 @@ function readStoredToken(): string | null {
 }
 
 function getAuthHeader(): Record<string, string> {
+  const headers: Record<string, string> = {};
   try {
     const token = localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
     if (token) {
-      return { Authorization: `Bearer ${token}` };
+      headers.Authorization = `Bearer ${token}`;
     }
   } catch {
     // localStorage might not be available
   }
-  return {};
+  const grace = useParentGraceStore.getState().grace;
+  if (grace && grace.expiresAt > Date.now() && grace.pin.startsWith("pp_")) {
+    headers["X-Parent-Pass"] = grace.pin;
+  }
+  return headers;
 }
 
 interface RequestConfig extends Omit<RequestInit, "body"> {

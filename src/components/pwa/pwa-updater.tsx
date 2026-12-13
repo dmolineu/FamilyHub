@@ -5,7 +5,7 @@ import { toast } from "@/components/ui/toaster";
 import { useDisplayStore } from "@/stores/display-store";
 
 /** How often a page left open asks the server whether a new version exists. */
-export const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+export const UPDATE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
 
 /** How long a wall must go untouched before it installs a waiting update itself. */
 export const WALL_UPDATE_IDLE_MS = 5 * 60 * 1000;

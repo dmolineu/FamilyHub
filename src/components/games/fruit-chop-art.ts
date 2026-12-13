@@ -27,57 +27,112 @@ function look(kind: number): FruitLook {
   return LOOKS[kind % LOOKS.length];
 }
 
-function drawWhole(ctx: CanvasRenderingContext2D, f: Fruit) {
-  const { rind, detail } = look(f.kind);
-  ctx.save();
-  ctx.translate(f.x, f.y);
-  ctx.rotate(f.angle);
+/**
+ * Offscreen sprite cache for whole fruits and halves so the 2K wall Pi draws one
+ * image blit per fruit instead of 5-8 vector arcs/strokes per fruit per frame.
+ * Falls back to direct vector drawing when offscreen canvases are unavailable.
+ */
+const SPRITE_R = 48;
+const SPRITE_PAD = 22;
+const SPRITE_SIZE = (SPRITE_R + SPRITE_PAD) * 2;
+const wholeSpriteCache = new Map<number, HTMLCanvasElement | null>();
+const pieceSpriteCache = new Map<string, HTMLCanvasElement | null>();
+
+function makeSpriteCanvas(): {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+} | null {
+  if (typeof document === "undefined") return null;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = SPRITE_SIZE;
+    canvas.height = SPRITE_SIZE;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.translate(SPRITE_SIZE / 2, SPRITE_SIZE / 2);
+    return { canvas, ctx };
+  } catch {
+    return null;
+  }
+}
+
+function getWholeSprite(kind: number): HTMLCanvasElement | null {
+  const key = kind % LOOKS.length;
+  if (wholeSpriteCache.has(key)) return wholeSpriteCache.get(key) ?? null;
+  const surface = makeSpriteCanvas();
+  if (!surface) {
+    wholeSpriteCache.set(key, null);
+    return null;
+  }
+  drawWholeVector(surface.ctx, key, SPRITE_R);
+  wholeSpriteCache.set(key, surface.canvas);
+  return surface.canvas;
+}
+
+function getPieceSprite(kind: number, side: number): HTMLCanvasElement | null {
+  const k = kind % LOOKS.length;
+  const key = `${k}:${side === 1 ? 1 : -1}`;
+  if (pieceSpriteCache.has(key)) return pieceSpriteCache.get(key) ?? null;
+  const surface = makeSpriteCanvas();
+  if (!surface) {
+    pieceSpriteCache.set(key, null);
+    return null;
+  }
+  drawPieceVector(surface.ctx, k, side, SPRITE_R);
+  pieceSpriteCache.set(key, surface.canvas);
+  return surface.canvas;
+}
+
+function drawWholeVector(
+  ctx: CanvasRenderingContext2D,
+  kind: number,
+  r: number,
+) {
+  const { rind, detail } = look(kind);
   ctx.fillStyle = rind;
   ctx.beginPath();
-  ctx.arc(0, 0, f.r, 0, Math.PI * 2);
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.fill();
   if (detail === "stripes") {
     ctx.strokeStyle = "#1f6b2c";
-    ctx.lineWidth = f.r * 0.18;
+    ctx.lineWidth = r * 0.18;
     for (const dx of [-0.5, 0, 0.5]) {
       ctx.beginPath();
-      ctx.ellipse(dx * f.r, 0, f.r * 0.12, f.r * 0.92, 0, 0, Math.PI * 2);
+      ctx.ellipse(dx * r, 0, r * 0.12, r * 0.92, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
   }
   // A shine and a leaf, so it reads as fruit and not a ball.
   ctx.fillStyle = "rgba(255,255,255,0.35)";
   ctx.beginPath();
-  ctx.ellipse(
-    -f.r * 0.35,
-    -f.r * 0.4,
-    f.r * 0.28,
-    f.r * 0.16,
-    -0.6,
-    0,
-    Math.PI * 2,
-  );
+  ctx.ellipse(-r * 0.35, -r * 0.4, r * 0.28, r * 0.16, -0.6, 0, Math.PI * 2);
   ctx.fill();
   if (detail === "stem") {
     ctx.strokeStyle = "#5a3a1a";
-    ctx.lineWidth = f.r * 0.12;
+    ctx.lineWidth = r * 0.12;
     ctx.beginPath();
-    ctx.moveTo(0, -f.r * 0.85);
-    ctx.lineTo(f.r * 0.1, -f.r * 1.25);
+    ctx.moveTo(0, -r * 0.85);
+    ctx.lineTo(r * 0.1, -r * 1.25);
     ctx.stroke();
   }
   ctx.fillStyle = "#3f9e3a";
   ctx.beginPath();
-  ctx.ellipse(
-    f.r * 0.3,
-    -f.r * 0.95,
-    f.r * 0.35,
-    f.r * 0.15,
-    -0.5,
-    0,
-    Math.PI * 2,
-  );
+  ctx.ellipse(r * 0.3, -r * 0.95, r * 0.35, r * 0.15, -0.5, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawWhole(ctx: CanvasRenderingContext2D, f: Fruit) {
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.rotate(f.angle);
+  const sprite = getWholeSprite(f.kind);
+  if (sprite) {
+    const scale = f.r / SPRITE_R;
+    const drawSize = SPRITE_SIZE * scale;
+    ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+  } else {
+    drawWholeVector(ctx, f.kind, f.r);
+  }
   ctx.restore();
 }
 
@@ -122,21 +177,23 @@ function drawBomb(ctx: CanvasRenderingContext2D, f: Fruit, nowMs: number) {
   ctx.restore();
 }
 
-function drawPiece(ctx: CanvasRenderingContext2D, p: Piece) {
-  const { rind, flesh, detail } = look(p.kind);
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.rotate(p.angle);
+function drawPieceVector(
+  ctx: CanvasRenderingContext2D,
+  kind: number,
+  side: number,
+  r: number,
+) {
+  const { rind, flesh, detail } = look(kind);
   // A half: the cut runs along the swipe, this half on one side of it.
-  const start = p.side === 1 ? 0 : Math.PI;
+  const start = side === 1 ? 0 : Math.PI;
   ctx.fillStyle = rind;
   ctx.beginPath();
-  ctx.arc(0, 0, p.r, start, start + Math.PI);
+  ctx.arc(0, 0, r, start, start + Math.PI);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = flesh;
   ctx.beginPath();
-  ctx.arc(0, 0, p.r * 0.82, start, start + Math.PI);
+  ctx.arc(0, 0, r * 0.82, start, start + Math.PI);
   ctx.closePath();
   ctx.fill();
   if (detail === "stripes" || detail === "seeds") {
@@ -145,16 +202,30 @@ function drawPiece(ctx: CanvasRenderingContext2D, p: Piece) {
       const a = start + Math.PI * t;
       ctx.beginPath();
       ctx.ellipse(
-        Math.cos(a) * p.r * 0.45,
-        Math.sin(a) * p.r * 0.45,
-        p.r * 0.07,
-        p.r * 0.12,
+        Math.cos(a) * r * 0.45,
+        Math.sin(a) * r * 0.45,
+        r * 0.07,
+        r * 0.12,
         a,
         0,
         Math.PI * 2,
       );
       ctx.fill();
     }
+  }
+}
+
+function drawPiece(ctx: CanvasRenderingContext2D, p: Piece) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.angle);
+  const sprite = getPieceSprite(p.kind, p.side);
+  if (sprite) {
+    const scale = p.r / SPRITE_R;
+    const drawSize = SPRITE_SIZE * scale;
+    ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+  } else {
+    drawPieceVector(ctx, p.kind, p.side, p.r);
   }
   ctx.restore();
 }

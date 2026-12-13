@@ -2,12 +2,14 @@ import { ImagePlus, Play, Trash2 } from "lucide-react";
 import { type ChangeEvent, useState } from "react";
 import {
   useDeletePhoto,
+  useFamilyMembers,
   useFolderPhotos,
   usePhotoSource,
   usePhotos,
   usePhotoUrl,
   useUploadPhoto,
 } from "@/api";
+import { ParentPinPad } from "@/components/chores/parent-pin-pad";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,7 +25,7 @@ import {
   type FolderPhotoItem,
   type Photo,
 } from "@/lib/types";
-import { useScreensaverStore } from "@/stores";
+import { useParentGraceStore, useScreensaverStore } from "@/stores";
 
 function photosLabel(count: number): string {
   return `${count} photo${count === 1 ? "" : "s"}`;
@@ -118,12 +120,18 @@ export function PhotosView() {
   );
   const upload = useUploadPhoto();
   const deletePhoto = useDeletePhoto();
+  const members = useFamilyMembers();
+  const grace = useParentGraceStore((s) => s.grace);
   const startScreensaver = useScreensaverStore((s) => s.start);
   const [progress, setProgress] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [failures, setFailures] = useState<string[]>([]);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const items = photos.data ?? [];
+  const anyParentHasPin = members.some(
+    (m) => (m.role ?? "PARENT") === "PARENT" && m.hasPin,
+  );
+  const needsPinToDelete = anyParentHasPin && !grace;
 
   const addFiles = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
@@ -330,28 +338,51 @@ export function PhotosView() {
               It leaves the screensaver on every screen. This can't be undone.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="flex-row justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => setConfirmingId(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              className="min-h-11"
-              disabled={deletePhoto.isPending}
-              onClick={() => {
-                if (confirmingId) deletePhoto.mutate(confirmingId);
-                setConfirmingId(null);
-              }}
-            >
-              Delete
-            </Button>
-          </DialogFooter>
+          {needsPinToDelete ? (
+            <div className="space-y-3 pt-2">
+              <ParentPinPad
+                prompt="Who is deleting this photo?"
+                submitLabel="Delete photo"
+                onSubmit={async () => {
+                  if (confirmingId) {
+                    await deletePhoto.mutateAsync(confirmingId);
+                  }
+                  setConfirmingId(null);
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full"
+                onClick={() => setConfirmingId(null)}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <DialogFooter className="flex-row justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => setConfirmingId(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                className="min-h-11"
+                disabled={deletePhoto.isPending}
+                onClick={() => {
+                  if (confirmingId) deletePhoto.mutate(confirmingId);
+                  setConfirmingId(null);
+                }}
+              >
+                Delete
+              </Button>
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     </div>

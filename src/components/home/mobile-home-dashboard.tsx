@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import {
   useCreateEvent,
   useDeleteEvent,
@@ -17,6 +17,15 @@ import {
   EventDetailModal,
   EventFormModal,
 } from "@/components/calendar";
+import { GoogleStatusBanner } from "@/components/shared/google-status-banner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks";
 import { isReadOnlyEvent } from "@/lib/calendar-sources";
 import {
@@ -36,7 +45,15 @@ import {
   useCalendarStore,
   useEditModalState,
   useEventDetailState,
+  useParentGraceStore,
 } from "@/stores";
+
+const ParentPinPad = lazy(() =>
+  import("@/components/chores/parent-pin-pad").then((m) => ({
+    default: m.ParentPinPad,
+  })),
+);
+
 import { ActivityFeed } from "./components/activity-feed";
 import { BirthdaysCard } from "./components/birthdays-card";
 import { ComingUp } from "./components/coming-up";
@@ -199,6 +216,21 @@ export function MobileHomeDashboard({
   const [scopeDialogOpen, setScopeDialogOpen] = useState(false);
   const [scopeAction, setScopeAction] = useState<"edit" | "delete">("edit");
   const [editScope, setEditScope] = useState<EditScope | null>(null);
+  const [pendingDeleteAction, setPendingDeleteAction] = useState<
+    (() => void) | null
+  >(null);
+  const grace = useParentGraceStore((s) => s.grace);
+  const anyParentHasPin = members.some(
+    (m) => (m.role ?? "PARENT") === "PARENT" && m.hasPin,
+  );
+
+  const runGuardedDelete = (action: () => void) => {
+    if (anyParentHasPin && !grace) {
+      setPendingDeleteAction(() => action);
+      return;
+    }
+    action();
+  };
 
   const openPrefilledAddModal = () => {
     openAddEventModal({
@@ -254,7 +286,8 @@ export function MobileHomeDashboard({
     }
 
     if (selectedEvent.id) {
-      deleteEvent.mutate(selectedEvent.id);
+      const eventId = selectedEvent.id;
+      runGuardedDelete(() => deleteEvent.mutate(eventId));
     }
   };
 
@@ -283,14 +316,17 @@ export function MobileHomeDashboard({
 
     const parentId = getParentId(selectedEvent);
     if (scope === "this") {
-      deleteInstance.mutate({
-        parentId,
-        date: formatLocalDate(selectedEvent.date),
-      });
+      const dateStr = formatLocalDate(selectedEvent.date);
+      runGuardedDelete(() =>
+        deleteInstance.mutate({
+          parentId,
+          date: dateStr,
+        }),
+      );
       return;
     }
 
-    deleteEvent.mutate(parentId);
+    runGuardedDelete(() => deleteEvent.mutate(parentId));
   };
 
   const handleUpdateEvent = (formData: EventFormData) => {
@@ -346,6 +382,7 @@ export function MobileHomeDashboard({
   return (
     <div className="flex-1 overflow-y-auto pb-[max(8.5rem,calc(env(safe-area-inset-bottom)+8.5rem))]">
       <DashboardHeader familyName={familyName} now={now} />
+      <GoogleStatusBanner />
       <WeatherCard
         variant="compact"
         weather={weather.data?.data}
@@ -434,6 +471,42 @@ export function MobileHomeDashboard({
         onSelect={handleScopeSelect}
         action={scopeAction}
       />
+      <Dialog
+        open={pendingDeleteAction !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteAction(null);
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete event?</DialogTitle>
+            <DialogDescription>
+              A parent&apos;s PIN is required to delete calendar events.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 pt-2">
+            <Suspense fallback={null}>
+              <ParentPinPad
+                prompt="Who is deleting this event?"
+                submitLabel="Delete event"
+                onSubmit={async () => {
+                  const action = pendingDeleteAction;
+                  setPendingDeleteAction(null);
+                  if (action) action();
+                }}
+              />
+            </Suspense>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 w-full"
+              onClick={() => setPendingDeleteAction(null)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

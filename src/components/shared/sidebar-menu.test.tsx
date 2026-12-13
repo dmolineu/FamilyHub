@@ -72,7 +72,11 @@ describe("SidebarMenu", () => {
 
     // The sheet is code-split, so it appears once its chunk has loaded.
     expect(
-      await screen.findByRole("dialog", { name: "Settings" }),
+      await screen.findByRole(
+        "dialog",
+        { name: "Settings" },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
   });
 

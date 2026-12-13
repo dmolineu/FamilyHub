@@ -41,8 +41,14 @@ const MemberProfileModal = lazy(() =>
     default: m.MemberProfileModal,
   })),
 );
+const ParentPinPad = lazy(() =>
+  import("@/components/chores/parent-pin-pad").then((m) => ({
+    default: m.ParentPinPad,
+  })),
+);
 
-import { useAppStore } from "@/stores";
+import { useAppStore, useParentGraceStore } from "@/stores";
+import { useDisplayStore } from "@/stores/display-store";
 import { InstallAppRow } from "./install-app-row";
 
 export function SidebarMenu() {
@@ -53,6 +59,12 @@ export function SidebarMenu() {
   const familyMembers = useFamilyMembers();
   const showMemberTheme = useShowMemberTheme();
   const logout = useLogout();
+  const isWall = useDisplayStore((s) => s.mode === "wall");
+  const grace = useParentGraceStore((s) => s.grace);
+  const anyParentHasPin = familyMembers.some(
+    (m) => (m.role ?? "PARENT") === "PARENT" && m.hasPin,
+  );
+  const needsPinToSignOut = isWall && anyParentHasPin && !grace;
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMessageOpen, setIsMessageOpen] = useState(false);
@@ -239,17 +251,40 @@ export function SidebarMenu() {
               You'll need your family username and password to sign back in.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex justify-end gap-3 pt-4">
-            <Button
-              variant="outline"
-              onClick={() => setShowSignOutConfirm(false)}
-            >
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={() => logout()}>
-              Sign Out
-            </Button>
-          </div>
+          {needsPinToSignOut ? (
+            <div className="space-y-3 pt-2">
+              <Suspense fallback={null}>
+                <ParentPinPad
+                  prompt="Who is signing out the wall?"
+                  submitLabel="Sign Out"
+                  onSubmit={async () => {
+                    setShowSignOutConfirm(false);
+                    logout();
+                  }}
+                />
+              </Suspense>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full"
+                onClick={() => setShowSignOutConfirm(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <div className="flex justify-end gap-3 pt-4">
+              <Button
+                variant="outline"
+                onClick={() => setShowSignOutConfirm(false)}
+              >
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={() => logout()}>
+                Sign Out
+              </Button>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </>

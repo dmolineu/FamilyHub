@@ -43,7 +43,16 @@ import {
 } from "@/components/calendar";
 import { railThresholdPx } from "@/components/calendar/utils/day-rail";
 import { hasScheduleWindowEvents } from "@/components/calendar/utils/schedule-rows";
+import { ParentPinPad } from "@/components/chores/parent-pin-pad";
 import { GoogleStatusBanner } from "@/components/shared/google-status-banner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toaster";
 import {
   useIsLargeScreen,
@@ -67,6 +76,7 @@ import {
   useEventDetailState,
   useHasUserSetView,
   useIsViewingToday,
+  useParentGraceStore,
 } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
 import { notifyCalendarWriteError } from "./lib/write-errors";
@@ -324,6 +334,21 @@ export function CalendarModule() {
   const [scopeDialogOpen, setScopeDialogOpen] = useState(false);
   const [scopeAction, setScopeAction] = useState<"edit" | "delete">("edit");
   const [editScope, setEditScope] = useState<EditScope | null>(null);
+  const [pendingDeleteAction, setPendingDeleteAction] = useState<
+    (() => void) | null
+  >(null);
+  const grace = useParentGraceStore((s) => s.grace);
+  const anyParentHasPin = members.some(
+    (m) => (m.role ?? "PARENT") === "PARENT" && m.hasPin,
+  );
+
+  const runGuardedDelete = (action: () => void) => {
+    if (anyParentHasPin && !grace) {
+      setPendingDeleteAction(() => action);
+      return;
+    }
+    action();
+  };
 
   const closeScopeDialog = () => {
     setScopeDialogOpen(false);
@@ -359,7 +384,8 @@ export function CalendarModule() {
       setScopeDialogOpen(true);
     } else {
       if (!selectedEvent.id) return;
-      deleteEvent.mutate(selectedEvent.id);
+      const eventId = selectedEvent.id;
+      runGuardedDelete(() => deleteEvent.mutate(eventId));
     }
   };
 
@@ -393,11 +419,15 @@ export function CalendarModule() {
       const parentId = getParentId(selectedEvent);
       const originalStart = selectedEvent.originalStart;
       if (scope === "this" && originalStart) {
-        deleteInstance.mutate({ parentId, date: originalStart });
+        runGuardedDelete(() =>
+          deleteInstance.mutate({ parentId, date: originalStart }),
+        );
       } else if (scope === "following" && originalStart) {
-        deleteFollowing.mutate({ parentId, originalStart });
+        runGuardedDelete(() =>
+          deleteFollowing.mutate({ parentId, originalStart }),
+        );
       } else {
-        deleteEvent.mutate(parentId);
+        runGuardedDelete(() => deleteEvent.mutate(parentId));
       }
     }
   };
@@ -715,6 +745,42 @@ export function CalendarModule() {
         onSelect={handleScopeSelect}
         action={scopeAction}
       />
+
+      {/* Parent PIN gate before deleting live Google Calendar events */}
+      <Dialog
+        open={pendingDeleteAction !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteAction(null);
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete event?</DialogTitle>
+            <DialogDescription>
+              A parent&apos;s PIN is required to delete calendar events.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 pt-2">
+            <ParentPinPad
+              prompt="Who is deleting this event?"
+              submitLabel="Delete event"
+              onSubmit={async () => {
+                const action = pendingDeleteAction;
+                setPendingDeleteAction(null);
+                if (action) action();
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 w-full"
+              onClick={() => setPendingDeleteAction(null)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
