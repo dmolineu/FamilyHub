@@ -4,6 +4,7 @@ import {
   CheckSquare,
   CloudSun,
   Gamepad2,
+  GraduationCap,
   Home,
   ImageIcon,
   ListTodo,
@@ -77,6 +78,7 @@ const tabs: DesktopNavItem[] = [
   { id: "photos", label: "Photos", icon: ImageIcon },
   { id: "games", label: "Games", icon: Gamepad2 },
   { id: "sports", label: "Sports", icon: Trophy },
+  { id: "learn", label: "Learn", icon: GraduationCap },
 ];
 
 export function NavigationTabs() {

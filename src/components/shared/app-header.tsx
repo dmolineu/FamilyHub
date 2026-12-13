@@ -24,6 +24,7 @@ const MODULE_TITLES: Record<Exclude<ModuleType, "calendar">, string> = {
   photos: "Photos",
   games: "Games",
   sports: "Sports",
+  learn: "Learn",
   weather: "Weather",
 };
 

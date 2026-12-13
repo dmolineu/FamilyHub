@@ -207,7 +207,9 @@ export type ChoreActivityKind =
   /** A parent approved a kid's point request; carries the points awarded. */
   | "POINTS_APPROVED"
   /** A parent declined a kid's point request; no points change. */
-  | "POINTS_DECLINED";
+  | "POINTS_DECLINED"
+  /** Learn time bought when a parent made Learn cost points; carries the points spent. */
+  | "LEARN";
 
 /** One line of the chore log. */
 export interface ChoreActivityEntry {

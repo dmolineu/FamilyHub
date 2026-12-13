@@ -4,6 +4,7 @@ import {
   CheckSquare,
   CloudSun,
   Gamepad2,
+  GraduationCap,
   Home,
   ListTodo,
   type LucideIcon,
@@ -40,6 +41,7 @@ const MODULES: NavModule[] = [
   { id: "recipes", label: "Recipes", icon: BookOpenText },
   { id: "games", label: "Games", icon: Gamepad2 },
   { id: "sports", label: "Sports", icon: Trophy },
+  { id: "learn", label: "Learn", icon: GraduationCap },
   { id: "weather", label: "Weather", icon: CloudSun },
 ];
 const PRIMARY_COUNT = 4;

@@ -9,6 +9,7 @@ export * from "./family";
 export * from "./games";
 export * from "./google-calendar";
 export * from "./inbox";
+export * from "./learn";
 export * from "./lists";
 export * from "./mealie";
 export * from "./meals";
