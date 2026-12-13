@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DASH_GROUND_Y,
   DASH_RUNNER_X,
+  DASH_SWAP_INVINCIBLE_MS,
   DASH_TAG_COOLDOWN_MS,
   DASH_WORLD,
   dashFinalScore,
@@ -138,5 +139,77 @@ describe("tag-team-dash logic", () => {
     const normalEquivalent = dashFinalScore({ ...s, easy: false });
     const easyScore = dashFinalScore(s);
     expect(easyScore).toBe(Math.ceil(normalEquivalent / 2));
+  });
+
+  describe("invincible for 5 seconds after a hero swap", () => {
+    // A magnet burst does not smash obstacles, so any protection seen here comes from
+    // the swap itself, not from a burst power.
+    const obstacleAhead = (id: number) => [
+      { id, x: DASH_RUNNER_X + 1, w: 7, h: 11, kind: 0 as const },
+    ];
+
+    it("lasts exactly 5 seconds", () => {
+      expect(DASH_SWAP_INVINCIBLE_MS).toBe(5000);
+    });
+
+    it("TAG makes the new hero invincible, so an obstacle costs no heart", () => {
+      let s = tagDash(newDashState({ startSlot: 0 }));
+      expect(s.invincibleMs).toBe(5000);
+      s = { ...s, burstKind: null, burstMs: 0, obstacles: obstacleAhead(1) };
+      s = tickDash(s, 60, () => 0.99);
+      expect(s.hearts).toBe(3);
+      expect(s.hurtMs).toBe(0);
+      expect(s.invincibleMs).toBe(DASH_SWAP_INVINCIBLE_MS - 60);
+    });
+
+    it("still protects after the 3.2 s burst ends, and wears off at 5 s", () => {
+      let s = tagDash(newDashState({ startSlot: 0 }));
+      s = { ...s, obstacles: [] };
+      // 4.5 s in: burst is over, invincibility is not.
+      for (let i = 0; i < 45; i++)
+        s = { ...tickDash(s, 100, () => 0.99), obstacles: [] };
+      expect(s.burstKind).toBeNull();
+      expect(s.invincibleMs).toBeGreaterThan(0);
+      s = tickDash(
+        { ...s, y: DASH_GROUND_Y, obstacles: obstacleAhead(2) },
+        60,
+        () => 0.99,
+      );
+      expect(s.hearts).toBe(3);
+
+      // Past 5 s, a hit costs a heart again.
+      for (let i = 0; i < 6; i++)
+        s = { ...tickDash(s, 100, () => 0.99), obstacles: [] };
+      expect(s.invincibleMs).toBe(0);
+      s = tickDash(
+        { ...s, y: DASH_GROUND_Y, obstacles: obstacleAhead(3) },
+        60,
+        () => 0.99,
+      );
+      expect(s.hearts).toBe(2);
+    });
+
+    it("a High-Five badge swap also gives 5 seconds of invincibility", () => {
+      let s = newDashState({ startSlot: 0 });
+      s = {
+        ...s,
+        items: [
+          {
+            id: 1,
+            x: DASH_RUNNER_X,
+            y: DASH_GROUND_Y - 7.5,
+            kind: "highfive",
+            slot: 1,
+          },
+        ],
+      };
+      s = tickDash(s, 20, () => 0.99);
+      expect(s.activeSlot).toBe(1);
+      expect(s.invincibleMs).toBe(5000);
+    });
+
+    it("a new game starts without invincibility", () => {
+      expect(newDashState().invincibleMs).toBe(0);
+    });
   });
 });

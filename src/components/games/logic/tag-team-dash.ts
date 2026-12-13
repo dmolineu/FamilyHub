@@ -5,6 +5,8 @@
  *   - Slot 0 ("blitz"): sports speed surge that smashes obstacles into +25 bonus points;
  *   - Slot 1 ("magnet"): rainbow acrobat double-flip boost + magnet pulling stars in;
  *   - Slot 2 ("shield"): rugged dino-rover armor that crushes obstacles and leaves 1 shield.
+ * Every swap also makes the new hero invincible for 5 seconds, longer than the burst, so a
+ * kid who tags in front of an obstacle is never punished for the swap itself.
  * Easy mode runs slower with wider gaps and scores half, so younger kids enjoy long runs
  * while older kids compete on Normal for top leaderboard records.
  */
@@ -16,6 +18,8 @@ export const DASH_RUNNER_X = 32;
 export const DASH_TAG_COOLDOWN_MS = 4000;
 export const DASH_BURST_MS = 3200;
 export const DASH_HURT_MS = 950;
+/** How long a freshly swapped-in hero runs through obstacles without losing a heart. */
+export const DASH_SWAP_INVINCIBLE_MS = 5000;
 
 export type HeroSlot = 0 | 1 | 2;
 export type BurstKind = "blitz" | "magnet" | "shield";
@@ -57,6 +61,8 @@ export interface DashState {
   shieldArmed: boolean;
   tagCooldownMs: number;
   hurtMs: number;
+  /** Time left after a hero swap during which obstacles pass through harmlessly. */
+  invincibleMs: number;
   distance: number;
   nextDistancePointAt: number;
   rawScore: number;
@@ -99,6 +105,7 @@ export function newDashState(opts?: {
     shieldArmed: false,
     tagCooldownMs: 0,
     hurtMs: 0,
+    invincibleMs: 0,
     distance: 0,
     nextDistancePointAt: 12,
     rawScore: 0,
@@ -149,6 +156,7 @@ function applyTag(state: DashState, freeFromToken: boolean): DashState {
     burstMs: DASH_BURST_MS,
     shieldArmed: kind === "shield" ? true : state.shieldArmed,
     tagCooldownMs: freeFromToken ? state.tagCooldownMs : DASH_TAG_COOLDOWN_MS,
+    invincibleMs: DASH_SWAP_INVINCIBLE_MS,
     pops: [
       ...state.pops,
       {
@@ -197,6 +205,7 @@ export function tickDash(
   const burstKind = burstMs > 0 ? state.burstKind : null;
   const tagCooldownMs = Math.max(0, state.tagCooldownMs - dtMs);
   let hurtMs = Math.max(0, state.hurtMs - dtMs);
+  let invincibleMs = Math.max(0, state.invincibleMs - dtMs);
   let activeSlot = state.activeSlot;
   let finalBurstKind = burstKind;
   let finalBurstMs = burstMs;
@@ -316,6 +325,7 @@ export function tickDash(
       finalBurstKind = burstForSlot(activeSlot);
       finalBurstMs = DASH_BURST_MS;
       if (finalBurstKind === "shield") shieldArmed = true;
+      invincibleMs = DASH_SWAP_INVINCIBLE_MS;
       rawScore += 15;
       pops.push({
         id: nextId++,
@@ -373,7 +383,8 @@ export function tickDash(
       events.push("brick");
       continue;
     }
-    if (hurtMs > 0) {
+    // Swap invincibility and the post-hit grace both let the obstacle pass through.
+    if (hurtMs > 0 || invincibleMs > 0) {
       keptObstacles.push(o);
       continue;
     }
@@ -406,6 +417,7 @@ export function tickDash(
     shieldArmed,
     tagCooldownMs,
     hurtMs,
+    invincibleMs,
     distance,
     nextDistancePointAt,
     rawScore,

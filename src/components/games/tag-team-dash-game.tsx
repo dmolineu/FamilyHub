@@ -166,7 +166,27 @@ function paintDashMoving(
     !reduceMotion && pose === "run" ? Math.sin(s.elapsedMs / 55) * 0.7 : 0;
   const wobble =
     !reduceMotion && pose === "oops" ? Math.sin(s.elapsedMs / 45) * 0.16 : 0;
+  // After a swap the hero is invincible: a gold ring, plus a flicker unless motion is reduced.
+  if (s.invincibleMs > 0) {
+    ctx.strokeStyle = "rgba(253,224,71,0.9)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(
+      DASH_RUNNER_X,
+      s.y - HERO_SIZE * 0.48,
+      HERO_SIZE * 0.7,
+      0,
+      Math.PI * 2,
+    );
+    ctx.stroke();
+  }
+  const flicker =
+    !reduceMotion &&
+    s.invincibleMs > 0 &&
+    Math.floor(s.elapsedMs / 110) % 2 === 1;
+  if (flicker) ctx.globalAlpha = 0.45;
   drawHeroSprite(ctx, hero, pose, DASH_RUNNER_X, s.y + bob, HERO_SIZE, wobble);
+  if (flicker) ctx.globalAlpha = 1;
 
   // Floating score/power pops
   if (s.pops.length > 0) {

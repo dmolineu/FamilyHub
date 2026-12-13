@@ -52,7 +52,26 @@ export interface HubGame {
   hasSound: boolean;
 }
 
+// The family's own hero games lead the list (asked 2026-12-13).
 export const HUB_GAMES: readonly HubGame[] = [
+  {
+    id: "tag-team-dash",
+    name: "Tag-Team Dash",
+    blurb: "Jump, double-jump and tag siblings for power boosts",
+    emoji: "⚡",
+    component: TagTeamDashGame,
+    scored: true,
+    hasSound: true,
+  },
+  {
+    id: "treasure-drop",
+    name: "Treasure Drop",
+    blurb: "1 to 3 players catch treasures and dodge mud splats",
+    emoji: "🎁",
+    component: TreasureDropGame,
+    scored: true,
+    hasSound: true,
+  },
   {
     id: "memory-match",
     name: "Memory Match",
@@ -132,24 +151,6 @@ export const HUB_GAMES: readonly HubGame[] = [
     emoji: "🏒",
     component: AirHockeyGame,
     scored: false,
-    hasSound: true,
-  },
-  {
-    id: "tag-team-dash",
-    name: "Tag-Team Dash",
-    blurb: "Jump, double-jump and tag siblings for power boosts",
-    emoji: "⚡",
-    component: TagTeamDashGame,
-    scored: true,
-    hasSound: true,
-  },
-  {
-    id: "treasure-drop",
-    name: "Treasure Drop",
-    blurb: "1 to 3 players catch treasures and dodge mud splats",
-    emoji: "🎁",
-    component: TreasureDropGame,
-    scored: true,
     hasSound: true,
   },
 ];
