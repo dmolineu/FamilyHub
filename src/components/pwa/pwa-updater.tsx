@@ -10,6 +10,38 @@ export const UPDATE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
 /** How long a wall must go untouched before it installs a waiting update itself. */
 export const WALL_UPDATE_IDLE_MS = 5 * 60 * 1000;
 
+/**
+ * How long after Reload to reload the page anyway if the new version never takes
+ * over (it was already applied in another tab, or the browser is slow to switch).
+ */
+export const RELOAD_FALLBACK_MS = 4000;
+
+/** The page reload, behind an object so tests can stand in for it. */
+export const page = {
+  reload: () => window.location.reload(),
+};
+
+/**
+ * Installs the waiting version and reloads onto it. The plugin's own reload only
+ * fires when this page was controlled by a service worker when it loaded; a page
+ * opened on a first visit or by a hard refresh (Shift-Cmd-R) never was, so Reload
+ * installed the update and then left the old page showing. So reload here when the
+ * new version takes over, and after a short wait in any case.
+ */
+function applyUpdate(updateServiceWorker: (reloadPage?: boolean) => unknown) {
+  let reloaded = false;
+  const reloadOnce = () => {
+    if (reloaded) return;
+    reloaded = true;
+    page.reload();
+  };
+  navigator.serviceWorker?.addEventListener("controllerchange", reloadOnce, {
+    once: true,
+  });
+  setTimeout(reloadOnce, RELOAD_FALLBACK_MS);
+  void updateServiceWorker(true);
+}
+
 const ACTIVITY_EVENTS = [
   "pointerdown",
   "keydown",
@@ -34,7 +66,7 @@ function hasOpenDialog(): boolean {
  * `autoUpdate` silent reload. Renders nothing; mount once near the root.
  *
  * On a new service worker, shows a sticky toast with a Reload action that
- * applies the update (`updateServiceWorker(true)`). Phones and laptops are
+ * applies the update and reloads onto it (`applyUpdate`). Phones and laptops are
  * never force-reloaded mid-use. A wall has nobody to tap Reload, so there a
  * waiting update installs itself after five minutes untouched with no dialog
  * open, and every page checks for a new version hourly rather than only when
@@ -60,7 +92,7 @@ export function PWAUpdater() {
         action: (
           <ToastAction
             altText="Reload to update"
-            onClick={() => updateRef.current(true)}
+            onClick={() => applyUpdate(updateRef.current)}
           >
             Reload
           </ToastAction>
@@ -100,7 +132,7 @@ export function PWAUpdater() {
           arm();
           return;
         }
-        updateRef.current(true);
+        applyUpdate(updateRef.current);
       }, WALL_UPDATE_IDLE_MS);
     };
 

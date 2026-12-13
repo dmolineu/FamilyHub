@@ -19,6 +19,8 @@ type ToastData = {
   action?: ToastActionElement;
   variant?: "default" | "destructive";
   open: boolean;
+  /** Radix runs its own close timer, so it needs the same length (Infinity = stays). */
+  duration: number;
 };
 
 let toastCount = 0;
@@ -43,7 +45,7 @@ export function toast({
   action,
   variant,
   duration = TOAST_REMOVE_DELAY,
-}: Omit<ToastData, "id" | "open"> & { duration?: number }) {
+}: Omit<ToastData, "id" | "open" | "duration"> & { duration?: number }) {
   const id = genId();
   const newToast: ToastData = {
     id,
@@ -52,6 +54,10 @@ export function toast({
     action,
     variant,
     open: true,
+    duration:
+      Number.isFinite(duration) && duration > 0
+        ? duration
+        : Number.POSITIVE_INFINITY,
   };
 
   dispatch(
@@ -61,14 +67,15 @@ export function toast({
   // A duration of Infinity (or <= 0) keeps the toast until the user dismisses
   // it — used by the PWA update prompt so the Reload action can't time out.
   if (Number.isFinite(duration) && duration > 0) {
-    setTimeout(() => {
-      dispatch(
-        memoryToasts.map((t) => (t.id === id ? { ...t, open: false } : t)),
-      );
-    }, duration);
+    setTimeout(() => dismiss(id), duration);
   }
 
   return id;
+}
+
+/** Closes one toast (its X, its action, or a swipe). */
+function dismiss(id: string) {
+  dispatch(memoryToasts.map((t) => (t.id === id ? { ...t, open: false } : t)));
 }
 
 function useToastState() {
@@ -90,21 +97,31 @@ export function Toaster() {
 
   return (
     <ToastProvider>
-      {toasts.map(({ id, title, description, action, variant, open }) => (
-        <Toast
-          key={id}
-          open={open}
-          variant={variant}
-          interactive={Boolean(action)}
-        >
-          <div className="grid gap-1">
-            {title && <ToastTitle>{title}</ToastTitle>}
-            {description && <ToastDescription>{description}</ToastDescription>}
-          </div>
-          {action}
-          <ToastClose />
-        </Toast>
-      ))}
+      {toasts.map(
+        ({ id, title, description, action, variant, open, duration }) => (
+          <Toast
+            key={id}
+            open={open}
+            duration={duration}
+            // Radix asks to close on X, on an action tap and on a swipe; `open` is
+            // controlled here, so without this none of those closed anything.
+            onOpenChange={(next) => {
+              if (!next) dismiss(id);
+            }}
+            variant={variant}
+            interactive={Boolean(action)}
+          >
+            <div className="grid gap-1">
+              {title && <ToastTitle>{title}</ToastTitle>}
+              {description && (
+                <ToastDescription>{description}</ToastDescription>
+              )}
+            </div>
+            {action}
+            <ToastClose />
+          </Toast>
+        ),
+      )}
       <ToastViewport />
     </ToastProvider>
   );

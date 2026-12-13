@@ -1,4 +1,10 @@
-import { act, render, screen } from "@/test/test-utils";
+import {
+  act,
+  render,
+  renderWithUser,
+  screen,
+  waitFor,
+} from "@/test/test-utils";
 import { ToastAction } from "./toast";
 import { Toaster, toast } from "./toaster";
 
@@ -68,5 +74,28 @@ describe("toast pointer events", () => {
       .closest("[data-state]");
     expect(toastRoot).toHaveClass("pointer-events-auto");
     expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled();
+  });
+});
+
+describe("closing a toast", () => {
+  it("closes a toast that stays until dismissed when its X is tapped", async () => {
+    const { user } = renderWithUser(<Toaster />);
+    act(() => {
+      toast({
+        title: "Stays until closed",
+        duration: Number.POSITIVE_INFINITY,
+      });
+    });
+    expect(screen.getByText("Stays until closed")).toBeInTheDocument();
+
+    const close = screen
+      .getByText("Stays until closed")
+      .closest("li")
+      ?.querySelector("[toast-close]");
+    if (!close) throw new Error("no close button");
+    await user.click(close);
+    await waitFor(() =>
+      expect(screen.queryByText("Stays until closed")).not.toBeInTheDocument(),
+    );
   });
 });

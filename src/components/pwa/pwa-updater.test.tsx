@@ -32,6 +32,8 @@ vi.mock("virtual:pwa-register/react", () => ({
 import { useDisplayStore } from "@/stores/display-store";
 import {
   PWAUpdater,
+  page,
+  RELOAD_FALLBACK_MS,
   UPDATE_CHECK_INTERVAL_MS,
   WALL_UPDATE_IDLE_MS,
 } from "./pwa-updater";
@@ -54,6 +56,75 @@ describe("PWAUpdater", () => {
 
     await user.click(screen.getByRole("button", { name: /reload/i }));
     expect(updateServiceWorker).toHaveBeenCalledWith(true);
+  });
+
+  describe("after Reload is tapped", () => {
+    let controllerChange: EventTarget;
+    let reload: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      updateServiceWorker.mockClear();
+      controllerChange = new EventTarget();
+      Object.defineProperty(navigator, "serviceWorker", {
+        configurable: true,
+        value: controllerChange,
+      });
+      reload = vi.spyOn(page, "reload").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      reload.mockRestore();
+      Reflect.deleteProperty(navigator, "serviceWorker");
+    });
+
+    function tapReload() {
+      render(
+        <>
+          <PWAUpdater />
+          <Toaster />
+        </>,
+      );
+      act(() => {
+        captured.onNeedRefresh?.();
+      });
+      fireEvent.click(screen.getByRole("button", { name: /reload/i }));
+    }
+
+    // A page that loaded before the service worker controlled it (a first visit,
+    // or a hard refresh): the plugin doesn't count the takeover as an update and
+    // never reloads, so the new version sat installed behind an unchanged page.
+    it("reloads the page when the new version takes over", () => {
+      tapReload();
+      expect(reload).not.toHaveBeenCalled();
+
+      act(() => {
+        controllerChange.dispatchEvent(new Event("controllerchange"));
+      });
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it("reloads anyway if the new version never takes over", () => {
+      tapReload();
+      act(() => {
+        vi.advanceTimersByTime(RELOAD_FALLBACK_MS - 1);
+      });
+      expect(reload).not.toHaveBeenCalled();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes the update toast", () => {
+      tapReload();
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.queryByText("Update available")).not.toBeInTheDocument();
+    });
   });
 
   describe("on a screen left running", () => {
