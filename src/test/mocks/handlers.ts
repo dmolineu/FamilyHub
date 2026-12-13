@@ -3826,6 +3826,7 @@ export const handlers = [
       createApiResponse({
         pushEnabled: false,
         emailEnabled: false,
+        ntfyDefaultConfigured: false,
         vapidPublicKey: "",
         subscriptionCount: 0,
       }),
@@ -3846,8 +3847,10 @@ export const handlers = [
       createApiResponse({
         pushSent: 0,
         emailSent: 0,
+        ntfySent: 0,
         pushConfigured: false,
         emailConfigured: false,
+        ntfyConfigured: false,
       }),
     ),
   ),

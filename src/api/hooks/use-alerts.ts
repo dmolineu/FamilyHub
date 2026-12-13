@@ -69,6 +69,7 @@ export interface AlertsSummary {
 export interface PushConfig {
   pushEnabled: boolean;
   emailEnabled: boolean;
+  ntfyDefaultConfigured: boolean;
   vapidPublicKey: string;
   subscriptionCount: number;
 }
@@ -76,8 +77,10 @@ export interface PushConfig {
 export interface DispatchResult {
   pushSent: number;
   emailSent: number;
+  ntfySent: number;
   pushConfigured: boolean;
   emailConfigured: boolean;
+  ntfyConfigured: boolean;
 }
 
 export const alertKeys = {
@@ -159,15 +162,25 @@ export function useUpdateMemberNotifications() {
       email,
       emailAlertsEnabled,
       pushAlertsEnabled,
+      ntfyTopicUrl,
+      ntfyAlertsEnabled,
     }: {
       memberId: string;
       email?: string;
       emailAlertsEnabled?: boolean;
       pushAlertsEnabled?: boolean;
+      ntfyTopicUrl?: string;
+      ntfyAlertsEnabled?: boolean;
     }) =>
       httpClient.put<ApiResponse<FamilyMember>>(
         `/family/members/${memberId}/notifications`,
-        { email, emailAlertsEnabled, pushAlertsEnabled },
+        {
+          email,
+          emailAlertsEnabled,
+          pushAlertsEnabled,
+          ntfyTopicUrl,
+          ntfyAlertsEnabled,
+        },
       ),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["family"] });

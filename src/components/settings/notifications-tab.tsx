@@ -52,6 +52,7 @@ export function NotificationsTab() {
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [emailDrafts, setEmailDrafts] = useState<Record<string, string>>({});
+  const [ntfyDrafts, setNtfyDrafts] = useState<Record<string, string>>({});
 
   const pushSupported =
     typeof window !== "undefined" &&
@@ -141,7 +142,7 @@ export function NotificationsTab() {
       const res = await sendTestAlert.mutateAsync(ownerMemberId);
       const d = res.data;
       toast({
-        title: `Test sent: ${d.pushSent} push, ${d.emailSent} email`,
+        title: `Test sent: ${d.pushSent} push, ${d.ntfySent ?? 0} ntfy, ${d.emailSent} email`,
       });
     } catch {
       toast({ title: "Could not send test alert", variant: "destructive" });
@@ -236,16 +237,20 @@ export function NotificationsTab() {
           </h3>
         </div>
         <p className="text-xs text-muted-foreground">
-          Choose who receives instant Push and/or Gmail SMTP alerts when kids
-          submit point requests, finish chores, or ask for rewards.
-          {!pushConfig?.emailEnabled &&
-            " (Email alerts require the family inbox SMTP credentials on the server.)"}
+          Choose who receives instant Push, ntfy, and/or Gmail SMTP alerts when
+          kids submit point requests, finish chores, or ask for rewards.
+          {pushConfig?.ntfyDefaultConfigured &&
+            " Leaving a personal ntfy URL blank uses the server default topic."}
         </p>
 
         <div className="divide-y divide-border">
           {members.map((member) => {
             const draftEmail = emailDrafts[member.id] ?? member.email ?? "";
             const emailChanged = draftEmail.trim() !== (member.email ?? "");
+            const draftNtfy =
+              ntfyDrafts[member.id] ?? member.ntfyTopicUrl ?? "";
+            const ntfyChanged =
+              draftNtfy.trim() !== (member.ntfyTopicUrl ?? "");
             return (
               <div
                 key={member.id}
@@ -295,9 +300,58 @@ export function NotificationsTab() {
                       </Button>
                     )}
                   </div>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="url"
+                      value={draftNtfy}
+                      onChange={(e) =>
+                        setNtfyDrafts((prev) => ({
+                          ...prev,
+                          [member.id]: e.target.value,
+                        }))
+                      }
+                      placeholder={
+                        pushConfig?.ntfyDefaultConfigured
+                          ? "ntfy URL (blank = server default)"
+                          : "https://ntfy.sh/familyhub-..."
+                      }
+                      className="h-8 max-w-xs text-xs"
+                    />
+                    {ntfyChanged && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 text-xs"
+                        onClick={() =>
+                          updateMemberNotifications.mutate(
+                            {
+                              memberId: member.id,
+                              ntfyTopicUrl: draftNtfy.trim(),
+                            },
+                            {
+                              onSuccess: () =>
+                                toast({
+                                  title: `Saved ntfy topic for ${member.name}`,
+                                }),
+                              onError: (err) =>
+                                toast({
+                                  title:
+                                    err instanceof Error
+                                      ? err.message
+                                      : "Invalid ntfy URL",
+                                  variant: "destructive",
+                                }),
+                            },
+                          )
+                        }
+                      >
+                        Save
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-4">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span>Push</span>
                     <Switch
@@ -309,6 +363,19 @@ export function NotificationsTab() {
                         })
                       }
                       aria-label={`Push alerts for ${member.name}`}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>ntfy</span>
+                    <Switch
+                      checked={member.ntfyAlertsEnabled ?? false}
+                      onCheckedChange={(checked) =>
+                        updateMemberNotifications.mutate({
+                          memberId: member.id,
+                          ntfyAlertsEnabled: checked,
+                        })
+                      }
+                      aria-label={`ntfy alerts for ${member.name}`}
                     />
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">

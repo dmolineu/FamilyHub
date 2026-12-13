@@ -62,6 +62,10 @@ export interface FamilyMember {
   emailAlertsEnabled?: boolean;
   /** Whether this member receives outbound Web Push alerts. */
   pushAlertsEnabled?: boolean;
+  /** Optional personal ntfy topic URL (https://ntfy.sh/<topic>). */
+  ntfyTopicUrl?: string | null;
+  /** Whether this member receives ntfy push alerts. */
+  ntfyAlertsEnabled?: boolean;
 }
 
 /**
