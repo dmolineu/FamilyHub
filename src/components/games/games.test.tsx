@@ -11,6 +11,8 @@ import { MemoryMatchGame } from "./memory-match-game";
 import { MoleBopGame } from "./mole-bop-game";
 import { PupdukuGame } from "./pupduku-game";
 import { SlideMergeGame } from "./slide-merge-game";
+import { TagTeamDashGame } from "./tag-team-dash-game";
+import { TreasureDropGame } from "./treasure-drop-game";
 
 /** No shuffling: pairs sit side by side. */
 const inOrder = () => 0.999;
@@ -588,5 +590,64 @@ describe("Pupdoku", () => {
     await user.click(square(1, 1));
     unmount();
     expect(onScore).not.toHaveBeenCalled();
+  });
+});
+
+describe("Tag-Team Dash", () => {
+  beforeEach(fakeCanvasLayout);
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("starts a run, jumps on tap, tags to the next hero, and reports score on close", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onScore = vi.fn();
+    const { unmount } = render(
+      <TagTeamDashGame rng={() => 0.99} onScore={onScore} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    const board = screen.getByLabelText("Tag-Team Dash play area");
+    pointer("pointerdown", board, { pointerId: 1, x: 400, y: 400 });
+
+    const tagBtn = screen.getByRole("button", { name: /^TAG / });
+    fireEvent.click(tagBtn);
+    expect(screen.getByRole("button", { name: "Recharging…" })).toBeDisabled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(screen.getByText(/^Score: [1-9]\d*$/)).toBeInTheDocument();
+    unmount();
+    expect(onScore).toHaveBeenCalled();
+  });
+});
+
+describe("Treasure Drop", () => {
+  beforeEach(fakeCanvasLayout);
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("lets up to 3 players join in Co-op or Sibling Vs and runs a 60s round", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<TreasureDropGame rng={() => 0.5} />);
+    fireEvent.click(screen.getByRole("button", { name: "All 3 kids" }));
+    expect(screen.getByRole("button", { name: "Sibling Vs" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+
+    const board = screen.getByLabelText("Treasure Drop play area");
+    pointer("pointerdown", board, { pointerId: 1, x: 300, y: 700 });
+    pointer("pointermove", board, { pointerId: 1, x: 900, y: 700 });
+    pointer("pointerup", board, { pointerId: 1, x: 900, y: 700 });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_500);
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/Team score:/);
+    expect(screen.getByRole("button", { name: "Again" })).toBeInTheDocument();
   });
 });

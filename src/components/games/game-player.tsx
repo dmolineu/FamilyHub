@@ -210,7 +210,7 @@ export function GamePlayer({
           ) : (
             // Each game is its own download, fetched the first time it is picked.
             <LazyModule label="games">
-              <Game onScore={onScore} />
+              <Game onScore={onScore} playerMemberId={session.memberId} />
             </LazyModule>
           )}
         </main>

@@ -212,6 +212,16 @@ test.describe("Games", () => {
         enter: "Play the hub",
         target: (player) => player.getByLabel("Air Hockey table"),
       },
+      {
+        name: "Tag-Team Dash",
+        enter: "Start",
+        target: (player) => player.getByLabel("Tag-Team Dash play area"),
+      },
+      {
+        name: "Treasure Drop",
+        enter: "Start",
+        target: (player) => player.getByLabel("Treasure Drop play area"),
+      },
     ];
 
     const runAllGames = async () => {

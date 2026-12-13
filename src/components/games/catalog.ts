@@ -21,6 +21,12 @@ const MoleBopGame = lazy(() =>
 const PupdukuGame = lazy(() =>
   import("./pupduku-game").then((m) => ({ default: m.PupdukuGame })),
 );
+const TagTeamDashGame = lazy(() =>
+  import("./tag-team-dash-game").then((m) => ({ default: m.TagTeamDashGame })),
+);
+const TreasureDropGame = lazy(() =>
+  import("./treasure-drop-game").then((m) => ({ default: m.TreasureDropGame })),
+);
 
 /** What the player hands every game. */
 export interface HubGameProps {
@@ -29,6 +35,8 @@ export interface HubGameProps {
    * closes mid-round; games that keep no score never call it.
    */
   onScore?: (score: number) => void;
+  /** The family member whose session is running, so hero games can start with them. */
+  playerMemberId?: string;
 }
 
 /** A game built into FamilyHub: played by touch, on any screen, offline too. */
@@ -124,6 +132,24 @@ export const HUB_GAMES: readonly HubGame[] = [
     emoji: "🏒",
     component: AirHockeyGame,
     scored: false,
+    hasSound: true,
+  },
+  {
+    id: "tag-team-dash",
+    name: "Tag-Team Dash",
+    blurb: "Jump, double-jump and tag siblings for power boosts",
+    emoji: "⚡",
+    component: TagTeamDashGame,
+    scored: true,
+    hasSound: true,
+  },
+  {
+    id: "treasure-drop",
+    name: "Treasure Drop",
+    blurb: "1 to 3 players catch treasures and dodge mud splats",
+    emoji: "🎁",
+    component: TreasureDropGame,
+    scored: true,
     hasSound: true,
   },
 ];
