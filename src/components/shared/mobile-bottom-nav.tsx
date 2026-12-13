@@ -39,9 +39,9 @@ const MODULES: NavModule[] = [
   { id: "rewards", label: "Rewards", icon: Star },
   { id: "meals", label: "Meals", icon: UtensilsCrossed },
   { id: "recipes", label: "Recipes", icon: BookOpenText },
+  { id: "learn", label: "Learn", icon: GraduationCap },
   { id: "games", label: "Games", icon: Gamepad2 },
   { id: "sports", label: "Sports", icon: Trophy },
-  { id: "learn", label: "Learn", icon: GraduationCap },
   { id: "weather", label: "Weather", icon: CloudSun },
 ];
 const PRIMARY_COUNT = 4;

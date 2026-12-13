@@ -99,12 +99,12 @@ describe("MobileBottomNav", () => {
     expect(useAppStore.getState().activeModule).toBe("sports");
   });
 
-  it("offers Learn in the More sheet on phones, after Sports", async () => {
+  it("offers Learn in the More sheet on phones, before Games (user, 2026-12-13)", async () => {
     const { user } = renderWithUser(<MobileBottomNav />);
     await user.click(screen.getByRole("button", { name: /^more$/i }));
     const learn = await screen.findByRole("button", { name: /^learn$/i });
-    const sports = screen.getByRole("button", { name: /^sports$/i });
-    expect(sports.compareDocumentPosition(learn)).toBe(
+    const games = screen.getByRole("button", { name: /^games$/i });
+    expect(learn.compareDocumentPosition(games)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     await user.click(learn);

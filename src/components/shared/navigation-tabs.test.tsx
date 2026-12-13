@@ -91,13 +91,15 @@ describe("NavigationTabs", () => {
     expect(useAppStore.getState().activeModule).toBe("sports");
   });
 
-  it("puts Learn right after Sports on the rail (plan 2026-12-13)", async () => {
+  it("puts Learn directly above Games and Photos directly below Sports (user, 2026-12-13)", async () => {
     const { user } = renderWithUser(<NavigationTabs />);
     const labels = screen
       .getAllByRole("button")
       .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    const games = labels.findIndex((label) => /^games$/i.test(label ?? ""));
     const sports = labels.findIndex((label) => /^sports$/i.test(label ?? ""));
-    expect(labels[sports + 1]).toMatch(/^learn$/i);
+    expect(labels[games - 1]).toMatch(/^learn$/i);
+    expect(labels[sports + 1]).toMatch(/^photos$/i);
     await user.click(screen.getByRole("button", { name: /^learn$/i }));
     expect(useAppStore.getState().activeModule).toBe("learn");
   });

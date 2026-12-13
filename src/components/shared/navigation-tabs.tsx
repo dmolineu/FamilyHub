@@ -75,10 +75,10 @@ const tabs: DesktopNavItem[] = [
   { id: "meals", label: "Meals", icon: UtensilsCrossed },
   { id: "recipes", label: "Recipes", icon: BookOpenText },
   { id: "lists", label: "Lists", icon: ListTodo },
-  { id: "photos", label: "Photos", icon: ImageIcon },
+  { id: "learn", label: "Learn", icon: GraduationCap },
   { id: "games", label: "Games", icon: Gamepad2 },
   { id: "sports", label: "Sports", icon: Trophy },
-  { id: "learn", label: "Learn", icon: GraduationCap },
+  { id: "photos", label: "Photos", icon: ImageIcon },
 ];
 
 export function NavigationTabs() {
