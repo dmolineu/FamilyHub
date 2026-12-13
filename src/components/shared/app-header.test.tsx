@@ -80,7 +80,7 @@ describe("AppHeader (mobile)", () => {
     expect(screen.getByText("December 2026")).toBeInTheDocument();
   });
 
-  it("shows a followed team's live game beside the menu", async () => {
+  it("leaves live games to the overlay: no score chip in the header (user, 2026-12-13)", async () => {
     seedMockSports({
       live: [
         {
@@ -111,16 +111,20 @@ describe("AppHeader (mobile)", () => {
           color: null,
           memberIds: [],
           hideScores: false,
+          clock: null,
+          situation: [],
+          finalAt: null,
+          updatedAt: "2027-04-04T21:00:00Z",
         },
       ],
     });
     useAppStore.setState({ activeModule: null });
     render(<AppHeader />);
+    // Long enough for the live query to have answered, were anything listening.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
     expect(
-      await screen.findByRole("button", {
-        name: /^Live: Los Angeles Dodgers 1/,
-      }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: /^Live: / }),
+    ).not.toBeInTheDocument();
   });
 
   it("exposes exactly one header control (Menu) outside Calendar", () => {

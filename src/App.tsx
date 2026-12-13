@@ -12,6 +12,7 @@ import {
   ScreenTransition,
   SidebarMenu,
 } from "@/components/shared";
+import { LiveGameOverlaySlot } from "@/components/shared/live-game-overlay-slot";
 import { Toaster } from "@/components/ui/toaster";
 import {
   useAndroidBackButton,
@@ -279,6 +280,7 @@ export default function FamilyHub() {
 
         <OfflineBanner />
         {isAuthenticated && setupComplete && <MealieOverlayHost />}
+        {isAuthenticated && setupComplete && <LiveGameOverlaySlot />}
         <ScreensaverHost enabled={isAuthenticated && setupComplete} />
         {isWallDisplay && isAuthenticated && setupComplete && (
           <Suspense fallback={null}>

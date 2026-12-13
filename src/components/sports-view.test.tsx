@@ -1,7 +1,13 @@
+import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { FamilyMember, FollowedTeam, SportsGame } from "@/lib/types";
 import { useSportsStore } from "@/stores/sports-store";
-import { seedMockSports, setupMswServer } from "@/test/mocks/server";
+import {
+  API_BASE,
+  seedMockSports,
+  server,
+  setupMswServer,
+} from "@/test/mocks/server";
 import {
   renderWithUser,
   screen,
@@ -184,6 +190,33 @@ describe("SportsView", () => {
     expect(
       await screen.findByRole("article", { name: "Chicago Bears" }),
     ).toBeInTheDocument();
+  });
+
+  it("shows a live game's details in its team's view (the old chip's panel)", async () => {
+    server.use(
+      http.get(`${API_BASE}/sports/games/:id/summary`, () =>
+        HttpResponse.json({
+          data: {
+            gameId: "chi-live",
+            detail: "Q3",
+            lines: [],
+            situation: ["3rd & 4"],
+            leaders: [
+              { label: "Passing", name: "Pat Thrower", line: "14/20, 180 yds" },
+            ],
+          },
+          message: "",
+        }),
+      ),
+    );
+    // Seen once revealed, as the Bears hide their scores.
+    useSportsStore.setState({ revealedGameIds: ["chi-live"] });
+    const { user } = renderWithUser(<SportsView />);
+    await user.click(
+      await screen.findByRole("button", { name: "Open Chicago Bears" }),
+    );
+    expect(await screen.findByText("Pat Thrower")).toBeInTheDocument();
+    expect(screen.getByText("3rd & 4")).toBeInTheDocument();
   });
 
   it("manages the teams here, behind the parent lock", async () => {

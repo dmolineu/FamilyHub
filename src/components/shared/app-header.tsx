@@ -13,7 +13,6 @@ import {
   useCalendarStore,
   useIsViewingToday,
 } from "@/stores";
-import { LiveScoresSlot } from "./live-scores-slot";
 import { MemberThemeSwitcher } from "./member-theme-switcher";
 
 const MODULE_TITLES: Record<Exclude<ModuleType, "calendar">, string> = {
@@ -85,7 +84,6 @@ export function AppHeader() {
           {mobileTitle}
         </h1>
         <div className="flex shrink-0 items-center gap-2">
-          <LiveScoresSlot />
           <HeaderTimerPill className="-my-1" />
           <AlertsBell className="-my-1" />
           {activeModule === "calendar" && (
@@ -151,8 +149,6 @@ export function AppHeader() {
       </div>
 
       <ThemeMascots className="hidden shrink-0 lg:flex" />
-
-      <LiveScoresSlot />
 
       <div className="flex shrink-0 items-center gap-1">
         <HeaderTimerPill />

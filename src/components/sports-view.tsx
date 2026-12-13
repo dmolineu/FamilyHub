@@ -9,6 +9,7 @@ import {
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
 import { ParentLock } from "@/components/settings/parent-lock";
 import { TeamsSection } from "@/components/settings/teams-section";
+import { LiveGameDetails } from "@/components/sports/live-game-details";
 import { Button } from "@/components/ui/button";
 import { ResponsiveFormDialog } from "@/components/ui/responsive-form-dialog";
 import { scoreVisible } from "@/lib/sports-events";
@@ -275,6 +276,7 @@ function TeamDetail({
 }) {
   const timeZone = useFamilyData()?.timezone;
   const games = useTeamGames(team.id).data ?? [];
+  const scoreShown = useScoreShown();
   const live = liveGame(games);
   const upcoming = remainingGames(games, new Date());
   const results = recentResults(games, games.length);
@@ -298,6 +300,7 @@ function TeamDetail({
         <Fans team={team} />
       </div>
       {live && <LiveBlock game={live} team={team} />}
+      {live && scoreShown(live) && <LiveGameDetails game={live} />}
       <section className="space-y-2">
         <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
           Schedule
