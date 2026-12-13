@@ -236,7 +236,7 @@ test.describe("Games", () => {
         await expect(player).toBeVisible();
         if (game.enter) {
           await press(
-            player.getByRole("button", { name: game.enter }),
+            player.getByRole("button", { name: game.enter, exact: true }),
             isMobile,
           );
         }

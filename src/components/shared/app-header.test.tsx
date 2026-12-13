@@ -127,12 +127,12 @@ describe("AppHeader (mobile)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("exposes exactly one header control (Menu) outside Calendar", () => {
+  it("exposes Timer, Alerts, and Menu (without Today) outside Calendar", () => {
     useAppStore.setState({ activeModule: "lists" });
     render(<AppHeader />);
     expect(screen.getByRole("button", { name: /menu/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /today/i })).toBeNull();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getAllByRole("button")).toHaveLength(3);
   });
 
   it("renders Today + Menu on Calendar and Today resets the date", async () => {
