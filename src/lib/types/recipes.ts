@@ -17,6 +17,8 @@ export interface RecipeDetail extends RecipeSummary {
   sourceUrl: string | null;
   /** Ingredients whose food is marked On Hand in Mealie (unchecked by default when adding to groceries). */
   onHandIngredients?: string[];
+  /** Original serving count of this recipe (e.g. 4). */
+  servings?: number | null;
 }
 
 export interface CreateRecipeRequest {

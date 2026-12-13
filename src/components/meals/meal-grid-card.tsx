@@ -3,7 +3,11 @@ import { useState } from "react";
 import type { MealSlot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { MealPlanningDraft } from "./meal-planning-session";
-import { emptySlotLabel, filledSlotLabel } from "./meal-slot-labels";
+import {
+  emptySlotLabel,
+  filledSlotLabel,
+  formatMealScaleBadge,
+} from "./meal-slot-labels";
 import {
   formatMealType,
   mealTypeBandClasses,
@@ -40,6 +44,12 @@ export function MealGridCard({
       }
     : slot.primary;
   const hasExtras = !draft && slot.extras.length > 0;
+  const scaleBadge = !draft
+    ? formatMealScaleBadge(
+        slot.primary?.recipeScale,
+        slot.primary?.recipeServings,
+      )
+    : null;
   const imageUrl = primary?.imageUrl ?? null;
   const BandIcon = mealTypeIcon(slot.mealType);
 
@@ -96,6 +106,11 @@ export function MealGridCard({
           <p className="line-clamp-2 shrink-0 text-sm font-semibold leading-tight text-foreground">
             {primary?.title ?? "Extras"}
           </p>
+          {scaleBadge ? (
+            <span className="mt-0.5 inline-flex shrink-0 self-start rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+              {scaleBadge}
+            </span>
+          ) : null}
           {primary?.note || slot.note ? (
             <div data-slot="meal-notes" className="min-h-0 overflow-hidden">
               {primary?.note ? (

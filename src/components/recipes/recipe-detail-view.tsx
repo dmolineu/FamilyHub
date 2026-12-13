@@ -69,8 +69,14 @@ export function RecipeDetailView({
           <h2 className="text-2xl font-semibold text-foreground">
             {recipe.title}
           </h2>
-          {recipe.tags.length > 0 ? (
+          {(recipe.servings && recipe.servings > 0) ||
+          recipe.tags.length > 0 ? (
             <div className="flex flex-wrap gap-2">
+              {recipe.servings && recipe.servings > 0 ? (
+                <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                  Serves {Math.round(recipe.servings * 100) / 100}
+                </span>
+              ) : null}
               {recipe.tags.map((tag, index) => (
                 <span
                   key={`${index}-${tag}`}

@@ -17,6 +17,8 @@ export interface MealSlotEntry {
   mealieSlug?: string | null;
   /** Serving scale factor from Mealie's meal planner (e.g. 1.5 for 6 servings on a 4-serving recipe). */
   recipeScale?: number | null;
+  /** Original serving count of the linked recipe (e.g. 4). */
+  recipeServings?: number | null;
 }
 
 export interface MealSlot {

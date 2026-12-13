@@ -3,7 +3,11 @@ import { useState } from "react";
 import type { MealSlot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { MealPlanningDraft } from "./meal-planning-session";
-import { emptySlotLabel, filledSlotLabel } from "./meal-slot-labels";
+import {
+  emptySlotLabel,
+  filledSlotLabel,
+  formatMealScaleBadge,
+} from "./meal-slot-labels";
 import { formatMealType } from "./meal-type-utils";
 
 interface MealSlotCardProps {
@@ -37,6 +41,12 @@ export function MealSlotCard({
   // Key the load-error fallback on the URL, not a sticky boolean, so a new
   // image (edited meal / different draft) recovers instead of staying blanked.
   const imageUrl = primary?.imageUrl ?? null;
+  const scaleBadge = !draft
+    ? formatMealScaleBadge(
+        slot.primary?.recipeScale,
+        slot.primary?.recipeServings,
+      )
+    : null;
   const hasExtras = !draft && slot.extras.length > 0;
   const hasExtrasOnly = !primary && hasExtras;
   const firstExtraTitle = slot.extras[0]?.title;
@@ -87,6 +97,11 @@ export function MealSlotCard({
             <p className="truncate text-sm font-semibold text-foreground">
               {primary?.title ?? "Extras"}
             </p>
+            {scaleBadge ? (
+              <span className="mt-1 inline-flex rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+                {scaleBadge}
+              </span>
+            ) : null}
             {primary?.note ? (
               <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                 {primary.note}
