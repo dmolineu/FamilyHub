@@ -162,6 +162,7 @@ export {
   useSubmitGameScore,
   useSubmitPointRequest,
   useSyncGoogleCalendar,
+  useTeamGames,
   useTeamSearch,
   useThemePacks,
   useUncompleteChoreForCurrentPeriod,

@@ -5,15 +5,24 @@ import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { TeamsSection } from "./teams-section";
+import { useAppStore } from "@/stores";
 
 interface WeatherSportsTabProps {
   /** Told whenever a typed weather location is unsaved or not. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Closes Settings, for the link to the Sports page. */
+  onClose?: () => void;
 }
 
-/** Settings → Weather & Sports: where the forecast is for, and the teams followed. */
-export function WeatherSportsTab({ onDirtyChange }: WeatherSportsTabProps) {
+/**
+ * Settings → Weather: where the forecast is for. Teams moved to the Sports page
+ * (user, 2026-12-13); a link here sends anyone who looks for them there.
+ */
+export function WeatherSportsTab({
+  onDirtyChange,
+  onClose,
+}: WeatherSportsTabProps) {
+  const setActiveModule = useAppStore((state) => state.setActiveModule);
   const family = useFamilyData();
 
   // Weather location: the server geocodes what is typed and answers with the
@@ -74,7 +83,19 @@ export function WeatherSportsTab({ onDirtyChange }: WeatherSportsTabProps) {
         </Button>
       </section>
 
-      <TeamsSection />
+      <section className="pt-4 border-t border-border">
+        <Button
+          type="button"
+          variant="link"
+          className="h-11 px-0"
+          onClick={() => {
+            setActiveModule("sports");
+            onClose?.();
+          }}
+        >
+          Teams moved to Sports →
+        </Button>
+      </section>
     </>
   );
 }

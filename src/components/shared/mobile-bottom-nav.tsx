@@ -9,6 +9,7 @@ import {
   type LucideIcon,
   MoreHorizontal,
   Star,
+  Trophy,
   UtensilsCrossed,
 } from "lucide-react";
 import { useState } from "react";
@@ -38,6 +39,7 @@ const MODULES: NavModule[] = [
   { id: "meals", label: "Meals", icon: UtensilsCrossed },
   { id: "recipes", label: "Recipes", icon: BookOpenText },
   { id: "games", label: "Games", icon: Gamepad2 },
+  { id: "sports", label: "Sports", icon: Trophy },
   { id: "weather", label: "Weather", icon: CloudSun },
 ];
 const PRIMARY_COUNT = 4;

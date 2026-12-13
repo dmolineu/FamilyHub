@@ -87,6 +87,18 @@ describe("MobileBottomNav", () => {
     expect(useAppStore.getState().activeModule).toBe("games");
   });
 
+  it("offers Sports in the More sheet on phones, right after Games", async () => {
+    const { user } = renderWithUser(<MobileBottomNav />);
+    await user.click(screen.getByRole("button", { name: /^more$/i }));
+    const sports = await screen.findByRole("button", { name: /^sports$/i });
+    const games = screen.getByRole("button", { name: /^games$/i });
+    expect(games.compareDocumentPosition(sports)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    await user.click(sports);
+    expect(useAppStore.getState().activeModule).toBe("sports");
+  });
+
   it("offers Weather in the More sheet on phones", async () => {
     const { user } = renderWithUser(<MobileBottomNav />);
     await user.click(screen.getByRole("button", { name: /^more$/i }));

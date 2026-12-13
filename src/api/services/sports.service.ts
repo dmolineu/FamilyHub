@@ -54,6 +54,13 @@ export const sportsService = {
     await httpClient.delete<void>(`/sports/teams/${id}`);
   },
 
+  /** One followed team's games, earliest first, for the Sports page. */
+  async teamGames(followedTeamId: string): Promise<ApiResponse<SportsGame[]>> {
+    return httpClient.get<ApiResponse<SportsGame[]>>(
+      `/sports/teams/${followedTeamId}/games`,
+    );
+  },
+
   /** Games starting on these days ("yyyy-MM-dd", family time zone). */
   async games(from: string, to: string): Promise<ApiResponse<SportsGame[]>> {
     const params = new URLSearchParams({ from, to });

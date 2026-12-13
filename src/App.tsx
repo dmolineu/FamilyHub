@@ -67,6 +67,9 @@ const PhotosView = lazy(() =>
 const GamesView = lazy(() =>
   import("@/components/games-view").then((m) => ({ default: m.GamesView })),
 );
+const SportsView = lazy(() =>
+  import("@/components/sports-view").then((m) => ({ default: m.SportsView })),
+);
 const WeatherView = lazy(() =>
   import("@/components/weather-view").then((m) => ({
     default: m.WeatherView,
@@ -141,6 +144,12 @@ function renderModule(activeModule: ModuleType | null) {
       return (
         <LazyModule label="games">
           <GamesView />
+        </LazyModule>
+      );
+    case "sports":
+      return (
+        <LazyModule label="sports">
+          <SportsView />
         </LazyModule>
       );
     case "weather":

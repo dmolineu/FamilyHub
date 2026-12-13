@@ -79,6 +79,18 @@ describe("NavigationTabs", () => {
     expect(useAppStore.getState().activeModule).toBe("games");
   });
 
+  it("puts Sports directly below Games on the rail (user, 2026-12-13)", async () => {
+    const { user } = renderWithUser(<NavigationTabs />);
+    const labels = screen
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    const games = labels.findIndex((label) => /^games$/i.test(label ?? ""));
+    expect(games).toBeGreaterThan(-1);
+    expect(labels[games + 1]).toMatch(/^sports$/i);
+    await user.click(screen.getByRole("button", { name: /^sports$/i }));
+    expect(useAppStore.getState().activeModule).toBe("sports");
+  });
+
   it("offers a Lock button at the bottom of the rail that opens the lock sheet", async () => {
     const { user } = renderWithUser(<NavigationTabs />);
     const lockBtn = screen.getByRole("button", { name: /^lock$/i });

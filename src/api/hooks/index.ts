@@ -186,6 +186,7 @@ export {
   useLiveGames,
   useSportsGames,
   useSportsLeagues,
+  useTeamGames,
   useTeamSearch,
   useUnfollowTeam,
   useUpdateFollowedTeam,

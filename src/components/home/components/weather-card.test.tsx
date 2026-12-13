@@ -30,7 +30,7 @@ describe("WeatherCard (large)", () => {
     render(<WeatherCard variant="large" weather={undefined} />);
 
     expect(
-      screen.getByText(/add a location in Settings → Weather & Sports/i),
+      screen.getByText(/add a location in Settings → Weather/i),
     ).toBeInTheDocument();
   });
 

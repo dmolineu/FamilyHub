@@ -3,7 +3,8 @@ export type SportsLeague =
   | "NFL"
   | "MLB"
   | "COLLEGE_FOOTBALL"
-  | "MENS_COLLEGE_BASKETBALL";
+  | "MENS_COLLEGE_BASKETBALL"
+  | "NBA";
 
 /** A league, whether the server has a data source for it yet, and whether that source has live scores. */
 export interface SportsLeagueInfo {
@@ -85,6 +86,14 @@ export interface SportsGame {
   memberIds: string[];
   /** A followed team in this game hides its scores until someone reveals them here. */
   hideScores: boolean;
+  /** The source's game clock while live ("3:44"); null where it has none. Never counted down here. */
+  clock: string | null;
+  /** Short lines for the live overlay ("2 outs", "Bonus: CHI"); empty for none. */
+  situation: string[];
+  /** ISO instant the server first saw the game final; its overlay card lingers 30 minutes from here. */
+  finalAt: string | null;
+  /** ISO instant the game was last read from its source. */
+  updatedAt: string;
 }
 
 /** The live panel's details for one game. */

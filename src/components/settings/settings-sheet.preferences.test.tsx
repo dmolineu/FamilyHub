@@ -599,7 +599,7 @@ describe("Settings — weather location", () => {
       <SettingsSheet open onOpenChange={noop} />,
       { queryClient: client },
     );
-    showTab("Weather & Sports");
+    showTab("Weather");
 
     const input = screen.getByLabelText(/weather location/i);
     expect(input).toHaveValue("Tustin, California");
@@ -634,7 +634,7 @@ describe("Settings — weather location", () => {
       <SettingsSheet open onOpenChange={noop} />,
       { queryClient: client },
     );
-    showTab("Weather & Sports");
+    showTab("Weather");
 
     await user.type(screen.getByLabelText(/weather location/i), "nowhere");
     await user.click(screen.getByRole("button", { name: /save location/i }));
@@ -809,7 +809,7 @@ describe("Settings — unsaved changes", () => {
       <SettingsSheet open onOpenChange={onOpenChange} />,
       { queryClient: client },
     );
-    showTab("Weather & Sports");
+    showTab("Weather");
 
     await user.type(screen.getByLabelText("Weather location"), "San Diego");
     await user.click(screen.getAllByRole("button", { name: "Close" })[0]);

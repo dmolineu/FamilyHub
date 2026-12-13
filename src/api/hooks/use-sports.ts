@@ -21,6 +21,8 @@ export const sportsKeys = {
   games: (from: string, to: string) =>
     [...sportsKeys.all, "games", from, to] as const,
   live: () => [...sportsKeys.all, "live"] as const,
+  teamGames: (followedTeamId: string) =>
+    [...sportsKeys.all, "team-games", followedTeamId] as const,
   summary: (gameId: string) => [...sportsKeys.all, "summary", gameId] as const,
 };
 
@@ -85,6 +87,23 @@ export function useLiveGames() {
       (query.state.data?.data.length ?? 0) > 0
         ? LIVE_REFRESH_MS
         : IDLE_REFRESH_MS,
+  });
+}
+
+/**
+ * One followed team's games for the Sports page: looks again every 30 seconds while
+ * one of them is on, and not at all otherwise (the daily sync changes little).
+ */
+export function useTeamGames(followedTeamId: string) {
+  return useQuery({
+    queryKey: sportsKeys.teamGames(followedTeamId),
+    queryFn: () => sportsService.teamGames(followedTeamId),
+    select: (response: ApiResponse<SportsGame[]>) => response.data,
+    staleTime: 60 * 1000,
+    refetchInterval: (query) =>
+      query.state.data?.data.some((game) => game.state === "LIVE")
+        ? LIVE_REFRESH_MS
+        : false,
   });
 }
 

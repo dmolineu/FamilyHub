@@ -11,6 +11,7 @@ import {
   type LucideIcon,
   Power,
   Star,
+  Trophy,
   UtensilsCrossed,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -75,6 +76,7 @@ const tabs: DesktopNavItem[] = [
   { id: "lists", label: "Lists", icon: ListTodo },
   { id: "photos", label: "Photos", icon: ImageIcon },
   { id: "games", label: "Games", icon: Gamepad2 },
+  { id: "sports", label: "Sports", icon: Trophy },
 ];
 
 export function NavigationTabs() {

@@ -350,7 +350,7 @@ function FollowPanel({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * Settings → Weather & Sports: the teams the family follows. Their games go on the calendar in
+ * Sports → Manage teams: the teams the family follows. Their games go on the calendar in
  * the fans' lanes (never into Google Calendar), with live scores while they play.
  */
 export function TeamsSection() {

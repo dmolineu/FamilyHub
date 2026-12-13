@@ -35,7 +35,7 @@ const TABS: ReadonlyArray<{ id: SettingsTabId; label: string }> = [
   { id: "family", label: "Family" },
   { id: "screen", label: "This screen" },
   { id: "notifications", label: "Alerts" },
-  { id: "weather", label: "Weather & Sports" },
+  { id: "weather", label: "Weather" },
   { id: "photos", label: "Photos" },
   { id: "accounts", label: "Accounts" },
   { id: "backup", label: "Backup" },
@@ -191,6 +191,7 @@ export function SettingsSheet({
             <WeatherSportsTab
               key={draftsKey}
               onDirtyChange={setWeatherDirty}
+              onClose={() => onOpenChange(false)}
             />,
           )}
           {panel(

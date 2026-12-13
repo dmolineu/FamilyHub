@@ -43,7 +43,8 @@ export function readOnlyNotice(
     case "SPORTS":
       return {
         title: "From a team's schedule",
-        description: "Hide a team's games in Settings → Weather & Sports.",
+        description:
+          "Hide a team's games on the Sports page, under Manage teams.",
       };
     default:
       return null;

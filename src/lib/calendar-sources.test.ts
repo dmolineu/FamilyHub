@@ -49,6 +49,6 @@ describe("calendar sources", () => {
     ).toMatch(/profile/i);
     expect(
       readOnlyNotice({ ...base, source: "SPORTS" }, "edit")?.description,
-    ).toMatch(/Settings → Weather & Sports/);
+    ).toMatch(/Sports page/);
   });
 });

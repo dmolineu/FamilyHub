@@ -216,6 +216,13 @@ function emptySports() {
         available: false,
         liveScores: false,
       },
+      // balldontlie needs a key.
+      {
+        league: "NBA" as const,
+        name: "NBA",
+        available: false,
+        liveScores: false,
+      },
     ],
     teams: [] as ProviderTeam[],
     followed: [] as FollowedTeam[],
@@ -2605,6 +2612,23 @@ export const handlers = [
   http.delete(`${API_BASE}/sports/teams/:id`, ({ params }) => {
     mockSports.followed = mockSports.followed.filter((t) => t.id !== params.id);
     return new HttpResponse(null, { status: 204 });
+  }),
+
+  // One followed team's games, earliest first, as the server sorts them.
+  http.get(`${API_BASE}/sports/teams/:id/games`, ({ params }) => {
+    if (!mockSports.followed.some((t) => t.id === params.id)) {
+      return HttpResponse.json(
+        { message: "Followed team not found" },
+        { status: 404 },
+      );
+    }
+    return HttpResponse.json(
+      createApiResponse(
+        mockSports.games
+          .filter((g) => g.followedTeamIds.includes(String(params.id)))
+          .sort((a, b) => a.startAt.localeCompare(b.startAt)),
+      ),
+    );
   }),
 
   http.get(`${API_BASE}/sports/games`, () =>

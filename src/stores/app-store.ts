@@ -9,6 +9,7 @@ export type ModuleType =
   | "recipes"
   | "photos"
   | "games"
+  | "sports"
   | "weather";
 
 export type MealType = "breakfast" | "lunch" | "dinner";

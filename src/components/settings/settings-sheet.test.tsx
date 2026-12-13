@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FamilyMember } from "@/lib/types";
+import { useAppStore } from "@/stores";
 import { setupMswServer } from "@/test/mocks/server";
 import {
   render,
@@ -27,7 +28,7 @@ const TABS = [
   "Family",
   "This screen",
   "Alerts",
-  "Weather & Sports",
+  "Weather",
   "Photos",
   "Accounts",
   "Backup",
@@ -67,7 +68,7 @@ describe("SettingsSheet", () => {
         "Per-person alert channels",
       ],
     ],
-    ["Weather & Sports", ["Weather", "Teams"]],
+    ["Weather", ["Weather"]],
     ["Photos", ["Photo storage", "Photos from a folder"]],
     ["Accounts", ["Family inbox", "Sign-in password"]],
     ["Backup", ["Backup", "Reset this family"]],
@@ -121,10 +122,10 @@ describe("SettingsSheet", () => {
       <SettingsSheet open onOpenChange={onOpenChange} />,
     );
 
-    await user.click(screen.getByRole("tab", { name: "Weather & Sports" }));
+    await user.click(screen.getByRole("tab", { name: "Weather" }));
     await user.type(screen.getByLabelText("Weather location"), "San Diego");
     await user.click(screen.getByRole("tab", { name: "Family" }));
-    await user.click(screen.getByRole("tab", { name: "Weather & Sports" }));
+    await user.click(screen.getByRole("tab", { name: "Weather" }));
     expect(screen.getByLabelText("Weather location")).toHaveValue("San Diego");
 
     await user.click(screen.getByRole("tab", { name: "Backup" }));
@@ -133,6 +134,23 @@ describe("SettingsSheet", () => {
       await screen.findByRole("dialog", { name: "Discard unsaved changes?" }),
     ).toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+
+  it("sends people to the Sports page, where teams moved (user, 2026-12-13)", async () => {
+    useAppStore.setState({ activeModule: "calendar" });
+    const onOpenChange = vi.fn();
+    const { user } = renderWithUser(
+      <SettingsSheet open onOpenChange={onOpenChange} />,
+    );
+
+    await user.click(screen.getByRole("tab", { name: "Weather" }));
+    expect(screen.queryByRole("heading", { name: "Teams" })).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: /teams moved to sports/i }),
+    );
+
+    expect(useAppStore.getState().activeModule).toBe("sports");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("moves between tabs with the arrow keys", async () => {
