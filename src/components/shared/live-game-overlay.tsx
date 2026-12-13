@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFamilyData, useLiveGames } from "@/api";
+import { useIsMobile } from "@/hooks";
 import { isNightTime } from "@/lib/night";
 import { scoreVisible } from "@/lib/sports-events";
 import {
@@ -156,6 +157,7 @@ export function LiveGameOverlay() {
   const night = useScreensaverStore((state) => state.night);
   const timeZone = useFamilyData()?.timezone;
   const now = useNow(TICK_MS);
+  const isPhone = useIsMobile();
 
   const dark =
     screensaverOn &&
@@ -170,9 +172,14 @@ export function LiveGameOverlay() {
     <aside
       aria-label="Live games"
       className={cn(
-        "pointer-events-none fixed bottom-4 right-4 flex max-h-[34vh] w-72 flex-col gap-2",
+        "pointer-events-none fixed right-4 flex max-h-[34vh] w-72 max-w-[calc(100vw-2rem)] flex-col gap-2",
         screensaverOn ? "z-[205]" : "z-40",
       )}
+      // On a phone the bottom nav (about 4.5rem plus the safe area) owns the
+      // bottom edge; the cards sit just above it so they never cover More.
+      style={{
+        bottom: isPhone ? "calc(5.5rem + env(safe-area-inset-bottom))" : "1rem",
+      }}
     >
       {shown.map((game) => (
         <GameCard key={game.id} game={game} now={now} />

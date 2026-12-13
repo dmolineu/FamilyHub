@@ -50,11 +50,36 @@ function liveGame(hideScores: boolean) {
     color: null,
     memberIds: [],
     hideScores,
+    clock: null,
+    situation: ["1 out", "Runner on 1st"],
+    finalAt: null,
+    updatedAt: new Date().toISOString(),
   };
 }
 
-async function answerSports(page: Page, options: { hideScores: boolean }) {
-  const followed: Record<string, unknown>[] = [];
+function padresFollowed(hideScores: boolean) {
+  return {
+    id: "followed-135",
+    league: "MLB",
+    providerTeamId: "135",
+    name: PADRES.name,
+    shortName: PADRES.shortName,
+    abbreviation: PADRES.abbreviation,
+    logoUrl: null,
+    color: null,
+    showOnCalendar: true,
+    hideScores,
+    memberIds: [],
+  };
+}
+
+async function answerSports(
+  page: Page,
+  options: { hideScores: boolean; followedAtStart?: boolean },
+) {
+  const followed: Record<string, unknown>[] = options.followedAtStart
+    ? [padresFollowed(options.hideScores)]
+    : [];
   const json = (data: unknown) => ({
     status: 200,
     contentType: "application/json",
@@ -81,6 +106,7 @@ async function answerSports(page: Page, options: { hideScores: boolean }) {
             available: false,
             liveScores: false,
           },
+          { league: "NBA", name: "NBA", available: false, liveScores: false },
         ]),
       );
     }
@@ -91,30 +117,27 @@ async function answerSports(page: Page, options: { hideScores: boolean }) {
       );
     }
     if (path === "/teams" && request.method() === "POST") {
-      const team = {
-        id: "followed-135",
-        league: "MLB",
-        providerTeamId: "135",
-        name: PADRES.name,
-        shortName: PADRES.shortName,
-        abbreviation: PADRES.abbreviation,
-        logoUrl: null,
-        color: null,
-        showOnCalendar: true,
-        hideScores: options.hideScores,
-        memberIds: [],
-      };
+      const team = padresFollowed(options.hideScores);
       followed.push(team);
       return route.fulfill({ ...json(team), status: 201 });
     }
     if (path === "/teams") return route.fulfill(json(followed));
+    if (path === "/teams/followed-135/games") {
+      return route.fulfill(
+        json(followed.length > 0 ? [liveGame(options.hideScores)] : []),
+      );
+    }
     if (path.startsWith("/teams/") && request.method() === "PATCH") {
       const body = request.postDataJSON() as Record<string, unknown>;
       Object.assign(followed[0], body);
       return route.fulfill(json(followed[0]));
     }
-    if (path === "/live")
-      return route.fulfill(json([liveGame(options.hideScores)]));
+    // Live once a team is followed, as the server lists only followed teams' games.
+    if (path === "/live") {
+      return route.fulfill(
+        json(followed.length > 0 ? [liveGame(options.hideScores)] : []),
+      );
+    }
     if (path.endsWith("/summary")) {
       return route.fulfill(
         json({
@@ -124,7 +147,7 @@ async function answerSports(page: Page, options: { hideScores: boolean }) {
             { abbreviation: "LAD", stats: [{ label: "R", value: "1" }] },
             { abbreviation: "SD", stats: [{ label: "R", value: "2" }] },
           ],
-          situation: ["2-1, 1 out"],
+          situation: ["2-1, 1 out", "At bat: Eve Slugger"],
           leaders: [
             { label: "Batting", name: "Eve Slugger", line: "2-3 | HR" },
           ],
@@ -136,13 +159,22 @@ async function answerSports(page: Page, options: { hideScores: boolean }) {
   });
 }
 
+/** Opens the Sports page: on the rail below Games, or under More on a phone. */
+async function openSports(page: Page, isMobile: boolean) {
+  const nav = page.getByRole("navigation").first();
+  if ((await nav.getByRole("button", { name: "Sports" }).count()) === 0) {
+    await press(page.getByRole("button", { name: "More" }), isMobile);
+  }
+  await press(page.getByRole("button", { name: "Sports" }).last(), isMobile);
+}
+
 test.describe("Followed teams", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
     await clearStorage(page);
   });
 
-  test("a parent follows a team and its live score opens by touch", async ({
+  test("a parent follows a team on the Sports page and its live game shows in the overlay", async ({
     page,
     request,
     isMobile,
@@ -156,51 +188,49 @@ test.describe("Followed teams", () => {
     await page.reload();
     await waitForHydration(page);
 
-    await press(page.getByRole("button", { name: "Menu" }), isMobile);
+    await openSports(page, isMobile);
+    await press(page.getByRole("button", { name: "Manage teams" }), isMobile);
+    // No parent has a PIN yet, so the lock lets them straight in.
+    const manage = page.getByRole("dialog", { name: "Manage teams" });
     await press(
-      page.getByRole("button", { name: "Settings", exact: true }),
+      manage.getByRole("button", { name: "Follow a team" }),
       isMobile,
     );
-    const settings = page.getByRole("dialog", {
-      name: "Settings",
-      exact: true,
-    });
+    await manage.getByLabel("Search MLB teams").fill("pad");
     await press(
-      settings.getByRole("tab", { name: "Weather & Sports" }),
+      manage.getByRole("button", { name: "Follow San Diego Padres" }),
       isMobile,
     );
+    const followed = manage.getByRole("listitem", { name: "San Diego Padres" });
+    await expect(followed).toBeVisible();
     await press(
-      settings.getByRole("button", { name: "Follow a team" }),
+      followed.getByRole("button", { name: "Dad is a fan" }),
       isMobile,
     );
-    await settings.getByLabel("Search MLB teams").fill("pad");
-    await press(
-      settings.getByRole("button", { name: "Follow San Diego Padres" }),
-      isMobile,
-    );
-    const card = settings.getByRole("listitem", { name: "San Diego Padres" });
-    await expect(card).toBeVisible();
-    await press(card.getByRole("button", { name: "Dad is a fan" }), isMobile);
     await expect(
-      card.getByRole("button", { name: "Dad is a fan" }),
+      followed.getByRole("button", { name: "Dad is a fan" }),
     ).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Escape");
-    await expect(settings).toBeHidden();
-    // Settings opened from the menu, which is still open behind it.
-    const menu = page.getByRole("dialog", { name: "Menu" });
-    await expect(menu).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(menu).toBeHidden();
+    await expect(manage).toBeHidden();
 
-    const chip = page.getByRole("button", {
+    // The live game, in the corner of every screen.
+    const card = page.getByRole("region", {
       name: "Live: Los Angeles Dodgers 1, San Diego Padres 2, Top 5th",
     });
-    await press(chip, isMobile);
-    const panel = page.getByRole("dialog", {
-      name: "Los Angeles Dodgers at San Diego Padres",
-    });
-    await expect(panel).toContainText("2-1, 1 out");
-    await expect(panel).toContainText("Eve Slugger");
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("Runner on 1st");
+
+    // The team's view on the Sports page has the game's details.
+    await press(
+      page.getByRole("button", { name: "Open San Diego Padres" }),
+      isMobile,
+    );
+    await expect(page.getByText("At bat: Eve Slugger")).toBeVisible();
+    await expect(page.getByText("2-3 | HR")).toBeVisible();
+
+    // Its X hides the game on this device.
+    await press(card.getByRole("button", { name: /^Close / }), isMobile);
+    await expect(card).toBeHidden();
   });
 
   test("a hidden score stays hidden until someone taps to reveal it", async ({
@@ -208,7 +238,7 @@ test.describe("Followed teams", () => {
     request,
     isMobile,
   }) => {
-    await answerSports(page, { hideScores: true });
+    await answerSports(page, { hideScores: true, followedAtStart: true });
     const registration = await registerFamily(request, {
       familyName: "Spoiler Family",
       members: [{ name: "Dad", color: "coral" }],
@@ -217,14 +247,17 @@ test.describe("Followed teams", () => {
     await page.reload();
     await waitForHydration(page);
 
-    const chip = page.getByRole("button", {
-      name: "Live: Los Angeles Dodgers at San Diego Padres, score hidden",
+    // The overlay says a game is on, without its score.
+    const card = page.getByRole("region", {
+      name: "Live: Los Angeles Dodgers at San Diego Padres, score hidden, Top 5th",
     });
-    await press(chip, isMobile);
-    const panel = page.getByRole("dialog");
-    await expect(panel).toContainText("Score hidden");
-    await expect(panel).not.toContainText("Eve Slugger");
-    await press(panel.getByRole("button", { name: "Reveal score" }), isMobile);
-    await expect(panel).toContainText("Eve Slugger");
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("Score hidden");
+
+    await openSports(page, isMobile);
+    const team = page.getByRole("article", { name: "San Diego Padres" });
+    await expect(team.getByLabel("Live score")).toHaveCount(0);
+    await press(team.getByRole("button", { name: "Score hidden" }), isMobile);
+    await expect(team.getByLabel("Live score")).toHaveText("2–1");
   });
 });

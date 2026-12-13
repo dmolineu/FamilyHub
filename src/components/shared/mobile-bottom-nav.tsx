@@ -146,7 +146,9 @@ export function MobileBottomNav() {
         isOpen={moreOpen}
         onClose={() => setMoreOpen(false)}
         title="More"
-        initialHeight="half"
+        // Full height: at half, a phone shows only the first four entries, so
+        // Weather and Sports were cut off below Games (found by e2e, 2026-12-13).
+        initialHeight="full"
       >
         <div className="space-y-1">
           {overflowModules.map((tab) => {

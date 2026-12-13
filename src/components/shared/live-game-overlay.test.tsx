@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SportsGame } from "@/lib/types";
 import { useAppStore } from "@/stores";
 import { useScreensaverStore } from "@/stores/screensaver-store";
@@ -12,6 +12,12 @@ import {
   within,
 } from "@/test/test-utils";
 import { LiveGameOverlaySlot } from "./live-game-overlay-slot";
+
+let phone = false;
+vi.mock("@/hooks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/hooks")>();
+  return { ...actual, useIsMobile: () => phone };
+});
 
 setupMswServer();
 
@@ -70,6 +76,17 @@ describe("LiveGameOverlay", () => {
   });
   afterEach(() => {
     useScreensaverStore.setState({ isActive: false });
+    phone = false;
+  });
+
+  it("sits above a phone's bottom nav, so it never covers More (e2e, 2026-12-13)", async () => {
+    phone = true;
+    seedMockSports({ live: [game("g1")] });
+    renderWithUser(<LiveGameOverlaySlot />);
+    const stack = await screen.findByRole("complementary", {
+      name: "Live games",
+    });
+    expect(stack.style.bottom).toContain("5.5rem");
   });
 
   it("shows nothing while no followed game is on", async () => {
