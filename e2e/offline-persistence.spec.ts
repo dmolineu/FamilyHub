@@ -158,9 +158,14 @@ test.describe("Offline read persistence (Option C)", () => {
 
     // Offline, navigate to the never-loaded Recipes module via the nav rail.
     await context.setOffline(true);
+    // Recipes lives inside Meals (2026-12-13): Meals, then the view toggle.
     await page
       .getByRole("navigation", { name: /primary/i })
-      .getByRole("button", { name: /recipes/i })
+      .getByRole("button", { name: /^meals$/i })
+      .click();
+    await page
+      .getByRole("group", { name: "Meals view" })
+      .getByRole("button", { name: "Recipes" })
       .click();
 
     // No crash / infinite spinner — a clear offline empty state instead.
@@ -537,9 +542,14 @@ test.describe("Offline first session (clientsClaim)", () => {
     // module. (Home prefetches chores/meals/lists for its state strip, so
     // Recipes is the module whose data can genuinely be absent offline.)
     await context.setOffline(true);
+    // Recipes lives inside Meals (2026-12-13): Meals, then the view toggle.
     await page
       .getByRole("navigation", { name: /primary/i })
-      .getByRole("button", { name: /recipes/i })
+      .getByRole("button", { name: /^meals$/i })
+      .click();
+    await page
+      .getByRole("group", { name: "Meals view" })
+      .getByRole("button", { name: "Recipes" })
       .click();
 
     // The precached chunk loads from the now-controlling SW: the module's own

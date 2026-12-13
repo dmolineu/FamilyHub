@@ -24,7 +24,13 @@ const LOCAL_RECIPE_IMAGE = "http://localhost:5173/icons/icon-512.png";
 
 async function openRecipes(page: Page) {
   const nav = page.getByRole("navigation", { name: "Primary" });
-  await safeClick(nav.getByRole("button", { name: "Recipes", exact: true }));
+  await safeClick(nav.getByRole("button", { name: "Meals", exact: true }));
+  // Recipes lives inside Meals (2026-12-13): reach it through the view toggle.
+  await safeClick(
+    page
+      .getByRole("group", { name: "Meals view" })
+      .getByRole("button", { name: "Recipes" }),
+  );
   await expect(
     page.getByRole("heading", { name: "Recipes", level: 1, exact: true }),
   ).toBeVisible();

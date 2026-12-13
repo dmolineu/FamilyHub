@@ -22,27 +22,25 @@ test.describe("Mobile menu + More overflow", () => {
     await waitForHydration(page);
   });
 
-  test("More overflow reaches Recipes and closes the sheet", async ({
-    page,
-  }) => {
+  test("More overflow reaches Meals and closes the sheet", async ({ page }) => {
     const nav = page.getByRole("navigation", { name: /primary/i });
-    // Recipes is an overflow module — not present in the bar.
-    await expect(nav.getByRole("button", { name: /^recipes$/i })).toHaveCount(
-      0,
-    );
+    // Meals is an overflow module — not present in the bar.
+    await expect(nav.getByRole("button", { name: /^meals$/i })).toHaveCount(0);
 
     await safeClick(nav.getByRole("button", { name: /^more$/i }));
 
     const moreSheet = page.getByRole("dialog", { name: /more/i });
     await waitForSheetSettled(moreSheet);
+    // Recipes lives inside Meals (2026-12-13), so it has no entry of its own.
+    await expect(
+      moreSheet.getByRole("button", { name: /^recipes$/i }),
+    ).toHaveCount(0);
 
-    await safeClick(moreSheet.getByRole("button", { name: /^recipes$/i }));
+    await safeClick(moreSheet.getByRole("button", { name: /^meals$/i }));
 
     // Selecting an overflow module switches the module and closes the sheet.
     await expect(moreSheet).toHaveCount(0);
-    await expect(
-      page.getByRole("heading", { name: "Recipes", level: 1 }),
-    ).toBeVisible();
+    await expect(page.getByRole("group", { name: "Meals view" })).toBeVisible();
   });
 
   test("menu opens from the header and closes via Escape", async ({ page }) => {

@@ -1,5 +1,4 @@
 import {
-  BookOpenText,
   Calendar,
   CheckSquare,
   CloudSun,
@@ -20,6 +19,7 @@ import { usePressable } from "@/hooks";
 import { cn } from "@/lib/utils";
 import {
   type ModuleType,
+  navModuleOf,
   useAppStore,
   useDeviceOwnerStore,
   useThemeStore,
@@ -38,7 +38,6 @@ const MODULES: NavModule[] = [
   { id: "chores", label: "Chores", icon: CheckSquare },
   { id: "rewards", label: "Rewards", icon: Star },
   { id: "meals", label: "Meals", icon: UtensilsCrossed },
-  { id: "recipes", label: "Recipes", icon: BookOpenText },
   { id: "learn", label: "Learn", icon: GraduationCap },
   { id: "games", label: "Games", icon: Gamepad2 },
   { id: "sports", label: "Sports", icon: Trophy },
@@ -65,7 +64,9 @@ export function MobileBottomNav() {
   const [moreOpen, setMoreOpen] = useState(false);
   const pressable = usePressable();
 
-  const overflowActive = overflowModules.some((m) => m.id === activeModule);
+  const overflowActive = overflowModules.some(
+    (m) => m.id === navModuleOf(activeModule),
+  );
 
   const selectOverflow = (id: ModuleType | null) => {
     setActiveModule(id);
@@ -85,7 +86,7 @@ export function MobileBottomNav() {
         >
           {primaryModules.map((tab) => {
             const Icon = tab.icon;
-            const isActive = activeModule === tab.id;
+            const isActive = navModuleOf(activeModule) === tab.id;
             return (
               <button
                 key={tab.label}
@@ -155,7 +156,7 @@ export function MobileBottomNav() {
         <div className="space-y-1">
           {overflowModules.map((tab) => {
             const Icon = tab.icon;
-            const isActive = activeModule === tab.id;
+            const isActive = navModuleOf(activeModule) === tab.id;
             return (
               <button
                 key={tab.label}

@@ -80,6 +80,26 @@ describe("MobileBottomNav", () => {
     ).toContain("active:scale-[0.97]");
   });
 
+  it("has no Recipes in the More sheet: Recipes lives inside Meals (user, 2026-12-13)", async () => {
+    const { user } = renderWithUser(<MobileBottomNav />);
+    await user.click(screen.getByRole("button", { name: /^more$/i }));
+
+    await screen.findByRole("button", { name: /^meals$/i });
+    expect(
+      screen.queryByRole("button", { name: /^recipes$/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("marks Meals current in the More sheet while the Recipes view shows", async () => {
+    useAppStore.setState({ activeModule: "recipes" });
+    const { user } = renderWithUser(<MobileBottomNav />);
+    await user.click(screen.getByRole("button", { name: /^more$/i }));
+
+    expect(
+      await screen.findByRole("button", { name: /^meals$/i }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
   it("keeps Games in the More sheet on phones", async () => {
     const { user } = renderWithUser(<MobileBottomNav />);
     await user.click(screen.getByRole("button", { name: /^more$/i }));

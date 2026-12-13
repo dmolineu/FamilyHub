@@ -61,6 +61,56 @@ describe("RecipesView", () => {
     expect(useMealieStore.getState().needsPin).toBe(true);
   });
 
+  describe("inside Meals (user, 2026-12-13)", () => {
+    it("puts the toggle, with Recipes pressed, just left of Open Mealie", async () => {
+      seedMockMealie();
+      seedMockRecipes(testRecipeDetails);
+      render(<RecipesView />);
+
+      const openMealie = await screen.findByRole("button", {
+        name: "Open Mealie",
+      });
+      const toggle = screen.getByRole("group", { name: "Meals view" });
+      expect(
+        within(toggle).getByRole("button", { name: "Recipes" }),
+      ).toHaveAttribute("aria-pressed", "true");
+      expect(toggle.nextElementSibling).toBe(openMealie);
+    });
+
+    it("puts the toggle just left of Add recipe while Mealie is not set up", async () => {
+      seedMockRecipes(testRecipeDetails);
+      render(<RecipesView />);
+
+      const addRecipe = await screen.findByRole("button", {
+        name: "Add recipe",
+      });
+      expect(
+        screen.getByRole("group", { name: "Meals view" }).nextElementSibling,
+      ).toBe(addRecipe);
+    });
+
+    it("goes back to Meal Planning", async () => {
+      useAppStore.setState({ activeModule: "recipes" });
+      seedMockRecipes(testRecipeDetails);
+      const { user } = renderWithUser(<RecipesView />);
+
+      await user.click(
+        await screen.findByRole("button", { name: "Meal Planning" }),
+      );
+      expect(useAppStore.getState().activeModule).toBe("meals");
+    });
+
+    it("shows the toggle on phones too", async () => {
+      viewport.isMobile = true;
+      seedMockRecipes(testRecipeDetails);
+      render(<RecipesView />);
+
+      expect(
+        await screen.findByRole("group", { name: "Meals view" }),
+      ).toBeInTheDocument();
+    });
+  });
+
   it("has no Mealie button while Mealie is not set up", async () => {
     seedMockRecipes(testRecipeDetails);
     render(<RecipesView />);

@@ -1,5 +1,4 @@
 import {
-  BookOpenText,
   Calendar,
   CheckSquare,
   CloudSun,
@@ -18,7 +17,7 @@ import {
 import { lazy, Suspense, useEffect, useState } from "react";
 import { hasScreenHelper } from "@/lib/games-agent";
 import { cn } from "@/lib/utils";
-import { type ModuleType, useAppStore } from "@/stores";
+import { type ModuleType, navModuleOf, useAppStore } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
 import { useProfileNavBadges } from "./use-profile-remaining-chores";
 
@@ -73,7 +72,6 @@ const tabs: DesktopNavItem[] = [
   { id: "chores", label: "Chores", icon: CheckSquare },
   { id: "rewards", label: "Rewards", icon: Star },
   { id: "meals", label: "Meals", icon: UtensilsCrossed },
-  { id: "recipes", label: "Recipes", icon: BookOpenText },
   { id: "lists", label: "Lists", icon: ListTodo },
   { id: "learn", label: "Learn", icon: GraduationCap },
   { id: "games", label: "Games", icon: Gamepad2 },
@@ -100,7 +98,7 @@ export function NavigationTabs() {
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
-          const isActive = activeModule === tab.id;
+          const isActive = navModuleOf(activeModule) === tab.id;
 
           return (
             <button

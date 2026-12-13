@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMealieConfig, useRecipe, useRecipes, useUpdateRecipe } from "@/api";
 import { AddIngredientsContainer } from "@/components/meals/add-ingredients-container";
 import { boardForRecipe } from "@/components/meals/meal-ingredient-extraction";
+import { MealsModeToggle } from "@/components/meals/meals-mode-toggle";
 import { RecipeCreateSheet } from "@/components/recipes/recipe-create-sheet";
 import { RecipeDetailView } from "@/components/recipes/recipe-detail-view";
 import { RecipeEditSheet } from "@/components/recipes/recipe-edit-sheet";
@@ -192,6 +193,12 @@ export function RecipesView() {
           selectedRecipeId === null && "lg:max-w-[1200px]",
         )}
       >
+        {isMobile && selectedRecipeId === null ? (
+          // Phones have no toolbar; Open Mealie is the floating button there.
+          <div className="flex justify-end">
+            <MealsModeToggle current="recipes" />
+          </div>
+        ) : null}
         {!isMobile && (
           <div
             data-testid="recipes-desktop-toolbar"
@@ -226,7 +233,10 @@ export function RecipesView() {
               />
             ) : null}
             {selectedRecipeId === null ? (
-              <div className="ml-auto flex flex-wrap gap-2">
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                {/* Recipes lives inside Meals (user, 2026-12-13): the toggle sits just
+                    left of Open Mealie (or Add recipe without Mealie). */}
+                <MealsModeToggle current="recipes" />
                 {mealieWebUrl ? (
                   <Button
                     type="button"

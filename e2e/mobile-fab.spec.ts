@@ -61,8 +61,14 @@ test.describe("Mobile creation FAB", () => {
     await safeClick(nav.getByRole("button", { name: "More" }));
     const moreSheet = page.getByRole("dialog", { name: "More" });
     await waitForSheetSettled(moreSheet);
-    await safeClick(moreSheet.getByRole("button", { name: "Recipes" }));
+    await safeClick(moreSheet.getByRole("button", { name: "Meals" }));
     await expect(moreSheet).toBeHidden();
+    // Recipes lives inside Meals (2026-12-13): reach it through the view toggle.
+    await safeClick(
+      page
+        .getByRole("group", { name: "Meals view" })
+        .getByRole("button", { name: "Recipes" }),
+    );
     await expectFabClearsNav(page, "Add recipe");
   });
 });

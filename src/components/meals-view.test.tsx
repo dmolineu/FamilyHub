@@ -9,6 +9,7 @@ import type {
   MealBoard,
   SaveMealPlanRequest,
 } from "@/lib/types";
+import { useMealieStore } from "@/stores";
 import { IDLE_BLOCKER_MEALS_FLOW, useAppStore } from "@/stores/app-store";
 import {
   createEmptyMealsBoard,
@@ -25,6 +26,7 @@ import {
   API_BASE,
   getMockMealsBoard,
   seedMockLists,
+  seedMockMealie,
   seedMockMealsBoard,
   seedMockRecipes,
   server,
@@ -186,6 +188,67 @@ describe("MealsView", () => {
   afterEach(() => {
     setNavigatorOnline(true);
     vi.unstubAllGlobals();
+  });
+
+  describe("Recipes inside Meals (user, 2026-12-13)", () => {
+    it.each([
+      ["phone", false],
+      ["large screen", true],
+    ])(
+      "on a %s, puts the Meal Planning | Recipes toggle just left of Open Mealie",
+      async (_label, showGrid) => {
+        viewport.showGrid = showGrid;
+        seedMockMealie();
+        seedMockMealsBoard(createEmptyMealsBoard());
+        renderWithUser(<MealsView />);
+
+        const openMealie = await screen.findByRole("button", {
+          name: "Open Mealie",
+        });
+        const toggle = screen.getByRole("group", { name: "Meals view" });
+        expect(
+          within(toggle).getByRole("button", { name: "Meal Planning" }),
+        ).toHaveAttribute("aria-pressed", "true");
+        // Same parent, toggle immediately before Open Mealie.
+        expect(toggle.nextElementSibling).toBe(openMealie);
+      },
+    );
+
+    it("opens Mealie behind a parent's PIN, as the Recipes view does", async () => {
+      seedMockMealie();
+      seedMockMealsBoard(createEmptyMealsBoard());
+      useMealieStore.setState({ openUrl: null, needsPin: false });
+      const { user } = renderWithUser(<MealsView />);
+
+      await user.click(
+        await screen.findByRole("button", { name: "Open Mealie" }),
+      );
+      expect(useMealieStore.getState().openUrl).toBe("https://recipes.test");
+      expect(useMealieStore.getState().needsPin).toBe(true);
+    });
+
+    it("switches to the Recipes view", async () => {
+      useAppStore.setState({ activeModule: "meals" });
+      seedMockMealsBoard(createEmptyMealsBoard());
+      const { user } = renderWithUser(<MealsView />);
+
+      await user.click(await screen.findByRole("button", { name: "Recipes" }));
+      expect(useAppStore.getState().activeModule).toBe("recipes");
+    });
+
+    it("keeps the toggle without Mealie, and on a past (review-only) week", async () => {
+      seedMockMealsBoard(createEmptyMealsBoard());
+      const { user } = renderWithUser(<MealsView />);
+
+      await screen.findByRole("group", { name: "Meals view" });
+      expect(screen.queryByRole("button", { name: "Open Mealie" })).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: "Previous week" }));
+      expect(await screen.findByText("Review only")).toBeInTheDocument();
+      expect(
+        screen.getByRole("group", { name: "Meals view" }),
+      ).toBeInTheDocument();
+    });
   });
 
   it("shows add affordances for empty breakfast, lunch, and dinner slots", async () => {

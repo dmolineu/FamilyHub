@@ -270,11 +270,12 @@ test.describe("Mobile Meals", () => {
       page.getByRole("button", { name: /open dinner: leftovers/i }),
     ).toBeVisible();
 
-    await safeClick(nav.getByRole("button", { name: "More" }));
-    const recipesMoreSheet = page.getByRole("dialog", { name: "More" });
-    await waitForSheetSettled(recipesMoreSheet);
-    await safeClick(recipesMoreSheet.getByRole("button", { name: "Recipes" }));
-    await expect(recipesMoreSheet).toBeHidden();
+    // Recipes lives inside Meals (2026-12-13): switch with the view toggle.
+    await safeClick(
+      page
+        .getByRole("group", { name: "Meals view" })
+        .getByRole("button", { name: "Recipes" }),
+    );
     await expect(
       page.getByRole("heading", { name: "Recipes", level: 1, exact: true }),
     ).toBeVisible();

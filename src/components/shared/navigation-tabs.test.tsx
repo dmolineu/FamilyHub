@@ -42,15 +42,33 @@ describe("NavigationTabs", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders Meals and Recipes as top-level desktop modules", () => {
+  it("offers Meals but not Recipes: Recipes lives inside Meals (user, 2026-12-13)", () => {
     render(<NavigationTabs />);
 
     expect(
       screen.getByRole("button", { name: /^meals$/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /^recipes$/i }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: /^recipes$/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps Meals highlighted while the Recipes view shows", () => {
+    useAppStore.setState({ activeModule: "recipes" });
+    render(<NavigationTabs />);
+
+    expect(screen.getByRole("button", { name: /^meals$/i })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("opens Meal Planning when Meals is tapped from the Recipes view", async () => {
+    useAppStore.setState({ activeModule: "recipes" });
+    const { user } = renderWithUser(<NavigationTabs />);
+
+    await user.click(screen.getByRole("button", { name: /^meals$/i }));
+    expect(useAppStore.getState().activeModule).toBe("meals");
   });
 
   it("renders Home as a first-class desktop destination", () => {
@@ -227,14 +245,14 @@ describe("NavigationTabs", () => {
     expect(useAppStore.getState().activeModule).toBe("weather");
   });
 
-  it("puts Rewards under Chores and Lists below Recipes", () => {
+  it("puts Rewards under Chores and Lists below Meals", () => {
     render(<NavigationTabs />);
 
     const labels = screen
       .getAllByRole("button")
       .map((button) => button.getAttribute("aria-label") ?? button.textContent);
     expect(labels.indexOf("Rewards")).toBe(labels.indexOf("Chores") + 1);
-    expect(labels.indexOf("Lists")).toBe(labels.indexOf("Recipes") + 1);
+    expect(labels.indexOf("Lists")).toBe(labels.indexOf("Meals") + 1);
   });
 
   describe("profile badges on Chores and Rewards", () => {

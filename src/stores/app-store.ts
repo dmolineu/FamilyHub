@@ -13,6 +13,18 @@ export type ModuleType =
   | "learn"
   | "weather";
 
+/**
+ * The nav entry that stands for a module. Recipes has no entry of its own: it is a view
+ * inside Meals, reached from the Meals page toggle (user, 2026-12-13), so Meals stays
+ * highlighted while it shows.
+ *
+ * @param module the active module, or null for Home
+ * @returns the module whose nav entry should be marked current
+ */
+export function navModuleOf(module: ModuleType | null): ModuleType | null {
+  return module === "recipes" ? "meals" : module;
+}
+
 export type MealType = "breakfast" | "lunch" | "dinner";
 
 export type MealPlacementDraft = {

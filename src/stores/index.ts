@@ -4,6 +4,7 @@ export {
   type MealPlacementDraft,
   type MealType,
   type ModuleType,
+  navModuleOf,
   type RecipeCreationDraft,
   useAppStore,
 } from "./app-store";

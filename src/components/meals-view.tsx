@@ -24,6 +24,8 @@ import {
   type MealPlanningTarget,
   toSaveMealPlanRequest,
 } from "@/components/meals/meal-planning-session";
+import { MealsModeToggle } from "@/components/meals/meals-mode-toggle";
+import { OpenMealieButton } from "@/components/meals/open-mealie-button";
 import { formatWeekRange, WeekHeader } from "@/components/meals/week-header";
 import { OfflineUnavailable } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -558,13 +560,32 @@ export function MealsView() {
       />
     ) : null;
 
+  // Recipes lives inside Meals (user, 2026-12-13): the toggle sits just left of Open
+  // Mealie, for everyone and on past weeks too, since it only changes the view.
+  const viewSwitch = (
+    <div className="flex flex-wrap items-center gap-2">
+      <MealsModeToggle current="meals" />
+      <OpenMealieButton />
+    </div>
+  );
+
   return (
     <section className="flex flex-1 flex-col overflow-y-auto p-4 sm:p-6">
       <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4">
+        {!isLargeScreen ? (
+          <div className="flex justify-end">{viewSwitch}</div>
+        ) : null}
         <WeekHeader
           weekStartDate={visibleWeekStartDate}
           readOnly={readOnly}
-          actions={isLargeScreen ? boardActions : undefined}
+          actions={
+            isLargeScreen ? (
+              <>
+                {boardActions}
+                {viewSwitch}
+              </>
+            ) : undefined
+          }
           onWeekChange={(weekStartDate) => {
             setVisibleWeekStartDate(weekStartDate);
             setSelectedSlot(null);
