@@ -58,6 +58,10 @@ export interface FamilyMember {
   nightTheme?: string | null;
   /** A hat drawn over their picture (party, crown, santa...); null for none. */
   hat?: string | null;
+  /** Whether this member receives alert emails via SMTP. */
+  emailAlertsEnabled?: boolean;
+  /** Whether this member receives outbound Web Push alerts. */
+  pushAlertsEnabled?: boolean;
 }
 
 /**

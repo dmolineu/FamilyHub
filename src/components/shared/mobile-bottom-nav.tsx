@@ -12,10 +12,16 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { useState } from "react";
+import { useAlerts } from "@/api/hooks/use-alerts";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
 import { usePressable } from "@/hooks";
 import { cn } from "@/lib/utils";
-import { type ModuleType, useAppStore } from "@/stores";
+import {
+  type ModuleType,
+  useAppStore,
+  useDeviceOwnerStore,
+  useThemeStore,
+} from "@/stores";
 import { useProfileNavBadges } from "./use-profile-remaining-chores";
 
 type NavModule = { id: ModuleType | null; label: string; icon: LucideIcon };
@@ -48,6 +54,10 @@ export function MobileBottomNav() {
   const activeModule = useAppStore((state) => state.activeModule);
   const setActiveModule = useAppStore((state) => state.setActiveModule);
   const { choresLeft, stars } = useProfileNavBadges();
+  const personId = useThemeStore((s) => s.person?.memberId ?? null);
+  const ownerMemberId = useDeviceOwnerStore((s) => s.ownerMemberId);
+  const { data: alertsData } = useAlerts(personId ?? ownerMemberId);
+  const hasOverflowAttention = (alertsData?.overflowAttentionCount ?? 0) > 0;
   const [moreOpen, setMoreOpen] = useState(false);
   const pressable = usePressable();
 
@@ -115,7 +125,15 @@ export function MobileBottomNav() {
                 overflowActive ? tabActive : tabIdle,
               )}
             >
-              <MoreHorizontal className="h-4 w-4" />
+              <span className="relative inline-flex">
+                <MoreHorizontal className="h-4 w-4" />
+                {hasOverflowAttention && (
+                  <span
+                    data-testid="more-overflow-attention-dot"
+                    className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-600"
+                  />
+                )}
+              </span>
               <span className="whitespace-nowrap leading-3">More</span>
             </button>
           )}

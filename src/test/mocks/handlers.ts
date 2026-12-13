@@ -3804,4 +3804,81 @@ export const handlers = [
       message: "",
     }),
   ),
+
+  // ============================================================================
+  // Alerts & Push API Handlers (Phase 2; default: empty)
+  // ============================================================================
+
+  http.get(`${API_BASE}/alerts`, () =>
+    HttpResponse.json(
+      createApiResponse({
+        alerts: [],
+        memberProgress: [],
+        totalCount: 0,
+        parentAttentionCount: 0,
+        overflowAttentionCount: 0,
+      }),
+    ),
+  ),
+
+  http.get(`${API_BASE}/push/config`, () =>
+    HttpResponse.json(
+      createApiResponse({
+        pushEnabled: false,
+        emailEnabled: false,
+        vapidPublicKey: "",
+        subscriptionCount: 0,
+      }),
+    ),
+  ),
+
+  http.post(`${API_BASE}/push/subscriptions`, () =>
+    HttpResponse.json(createApiResponse({ id: "sub-1" }), { status: 201 }),
+  ),
+
+  http.delete(
+    `${API_BASE}/push/subscriptions`,
+    () => new HttpResponse(null, { status: 204 }),
+  ),
+
+  http.post(`${API_BASE}/push/test`, () =>
+    HttpResponse.json(
+      createApiResponse({
+        pushSent: 0,
+        emailSent: 0,
+        pushConfigured: false,
+        emailConfigured: false,
+      }),
+    ),
+  ),
+
+  http.put(
+    `${API_BASE}/family/members/:id/notifications`,
+    async ({ params, request }) => {
+      const body = (await request.json()) as {
+        email?: string;
+        emailAlertsEnabled?: boolean;
+        pushAlertsEnabled?: boolean;
+      };
+      const member = mockFamily?.members.find((m) => m.id === params.id);
+      if (member) {
+        if (body.email !== undefined) member.email = body.email || undefined;
+        if (body.emailAlertsEnabled !== undefined) {
+          member.emailAlertsEnabled = body.emailAlertsEnabled;
+        }
+        if (body.pushAlertsEnabled !== undefined) {
+          member.pushAlertsEnabled = body.pushAlertsEnabled;
+        }
+        return HttpResponse.json(createApiResponse(member));
+      }
+      return HttpResponse.json(
+        createApiResponse({
+          id: params.id,
+          name: "Member",
+          color: "coral",
+          ...body,
+        }),
+      );
+    },
+  ),
 ];

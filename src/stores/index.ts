@@ -27,6 +27,11 @@ export {
   useHasUserSetView,
   useIsViewingToday,
 } from "./calendar-store";
+// Device Owner Store - per-device owner ("Who uses this phone?")
+export {
+  DEVICE_OWNER_STORAGE_KEY,
+  useDeviceOwnerStore,
+} from "./device-owner-store";
 // Family Store - Hydration only (data selectors moved to @/api)
 export { useFamilyStore, useHasHydrated } from "./family-store";
 // Haptics Store

@@ -26,6 +26,7 @@ const noop = () => {};
 const TABS = [
   "Family",
   "This screen",
+  "Alerts",
   "Weather & Sports",
   "Photos",
   "Accounts",
@@ -58,9 +59,17 @@ describe("SettingsSheet", () => {
       ["Family Name", "Family Timezone", "Family Members", "Character packs"],
     ],
     ["This screen", ["Display", "Screensaver", "Appearance"]],
+    [
+      "Alerts",
+      [
+        "Who uses this device?",
+        "Push notifications on this device",
+        "Per-person alert channels",
+      ],
+    ],
     ["Weather & Sports", ["Weather", "Teams"]],
     ["Photos", ["Photo storage", "Photos from a folder"]],
-    ["Accounts", ["Family inbox", "Sign-in password", "Coming Soon"]],
+    ["Accounts", ["Family inbox", "Sign-in password"]],
     ["Backup", ["Backup", "Reset this family"]],
   ])("keeps the %s tab's sections together", async (tab, headings) => {
     const { user } = renderWithUser(<SettingsSheet open onOpenChange={noop} />);

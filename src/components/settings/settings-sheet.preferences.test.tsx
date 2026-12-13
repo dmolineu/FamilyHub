@@ -289,22 +289,23 @@ describe("Settings — timezone", () => {
 // Coming-soon stubs
 // ============================================================================
 
-describe("Settings — roadmap stubs", () => {
-  it("renders exactly one disabled Coming soon row: Notifications", () => {
+describe("Settings — alerts tab", () => {
+  it("renders the live Alerts tab with device owner and push controls", () => {
     const client = seedClient(baseFamily("America/Chicago"));
 
     render(<SettingsSheet open onOpenChange={noop} />, {
       queryClient: client,
     });
-    showTab("Accounts");
+    showTab("Alerts");
 
-    const stubRows = screen.getAllByRole("button", { name: /coming soon/i });
-    expect(stubRows).toHaveLength(1);
-    const notifications = screen.getByRole("button", {
-      name: /notifications/i,
-    });
-    expect(notifications).toBeDisabled();
-    expect(notifications).toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.getByRole("heading", { name: /who uses this device/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", {
+        name: /enable push notifications on this device/i,
+      }),
+    ).toBeInTheDocument();
   });
 });
 

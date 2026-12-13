@@ -43,6 +43,9 @@ interface AppState {
   // State
   activeModule: ModuleType | null; // null = home dashboard (first-class surface on all screen sizes)
   isSidebarOpen: boolean;
+  isApprovalsOpen: boolean;
+  isSettingsOpen: boolean;
+  settingsInitialTab: string | null;
   mealPlacementDraft: MealPlacementDraft | null;
   recipeCreationDraft: RecipeCreationDraft | null;
   listDetailIntent: string | null;
@@ -60,6 +63,10 @@ interface AppState {
   openSidebar: () => void;
   closeSidebar: () => void;
   toggleSidebar: () => void;
+  openApprovals: () => void;
+  closeApprovals: () => void;
+  openSettings: (tab?: string) => void;
+  closeSettings: () => void;
   openListDetail: (listId: string) => void;
   consumeListDetailIntent: () => string | null;
   focusCalendarDate: (date: string) => void;
@@ -75,6 +82,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   // Initial state - null shows the home dashboard on every screen size
   activeModule: null,
   isSidebarOpen: false,
+  isApprovalsOpen: false,
+  isSettingsOpen: false,
+  settingsInitialTab: null,
   mealPlacementDraft: null,
   recipeCreationDraft: null,
   listDetailIntent: null,
@@ -85,6 +95,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   // Actions
   setActiveModule: (module) => set({ activeModule: module }),
+  openApprovals: () => set({ isApprovalsOpen: true }),
+  closeApprovals: () => set({ isApprovalsOpen: false }),
+  openSettings: (tab) =>
+    set({ isSettingsOpen: true, settingsInitialTab: tab ?? null }),
+  closeSettings: () => set({ isSettingsOpen: false, settingsInitialTab: null }),
   startMealPlacementFromRecipe: (draft) =>
     set({ mealPlacementDraft: draft, activeModule: "meals" }),
   consumeMealPlacementDraft: () => {

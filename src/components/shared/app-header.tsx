@@ -1,5 +1,6 @@
 import { Menu } from "lucide-react";
 import { useFamilyName } from "@/api";
+import { AlertsBell } from "@/components/alerts/alerts-bell";
 import { getContextLabel } from "@/components/calendar/utils/context-label";
 import { ThemeHeaderLogo, ThemeMascots } from "@/components/theme/theme-decor";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,7 @@ export function AppHeader() {
         </h1>
         <div className="flex shrink-0 items-center gap-2">
           <LiveScoresSlot />
+          <AlertsBell className="-my-1" />
           {activeModule === "calendar" && (
             <button
               type="button"
@@ -149,8 +151,11 @@ export function AppHeader() {
 
       <LiveScoresSlot />
 
-      {/* The family's faces: tapping one shows that person's theme here */}
-      <MemberThemeSwitcher />
+      <div className="flex shrink-0 items-center gap-1">
+        <AlertsBell />
+        {/* The family's faces: tapping one shows that person's theme here */}
+        <MemberThemeSwitcher />
+      </div>
     </header>
   );
 }

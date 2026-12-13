@@ -1,4 +1,4 @@
-import { Bell, X } from "lucide-react";
+import { X } from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { BackupTab } from "./backup-tab";
 import { FamilyInboxSection } from "./family-inbox-section";
 import { FamilyTab } from "./family-tab";
+import { NotificationsTab } from "./notifications-tab";
 import { ParentLock } from "./parent-lock";
 import { PhotoSourceSection } from "./photo-source-section";
 import { PhotoStorageSection } from "./photo-storage-section";
@@ -23,6 +24,7 @@ import { WeatherSportsTab } from "./weather-sports-tab";
 type SettingsTabId =
   | "family"
   | "screen"
+  | "notifications"
   | "weather"
   | "photos"
   | "accounts"
@@ -31,33 +33,39 @@ type SettingsTabId =
 const TABS: ReadonlyArray<{ id: SettingsTabId; label: string }> = [
   { id: "family", label: "Family" },
   { id: "screen", label: "This screen" },
+  { id: "notifications", label: "Alerts" },
   { id: "weather", label: "Weather & Sports" },
   { id: "photos", label: "Photos" },
   { id: "accounts", label: "Accounts" },
   { id: "backup", label: "Backup" },
 ];
 
-const COMING_SOON_ROWS = [{ icon: Bell, label: "Notifications" }] as const;
-
 interface SettingsSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialTab?: string;
 }
 
 /**
  * Every setting in one screen, behind one parent PIN, in tabs: the family, this
- * screen (per device), weather and sports, photos, accounts, and backup. All the
+ * screen (per device), alerts & push, weather and sports, photos, accounts, and backup. All the
  * tabs stay mounted while it is open, so a half-typed entry on one tab survives
  * a look at another, and closing with one anywhere asks first.
  */
-export function SettingsSheet({ open, onOpenChange }: SettingsSheetProps) {
+export function SettingsSheet({
+  open,
+  onOpenChange,
+  initialTab,
+}: SettingsSheetProps) {
   const [tab, setTab] = useState<SettingsTabId>("family");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  // Each opening starts on Family, whatever tab the last person left it on.
+  // Each opening starts on initialTab (if valid) or Family.
   useEffect(() => {
-    if (open) setTab("family");
-  }, [open]);
+    if (!open) return;
+    const valid = TABS.some((t) => t.id === initialTab);
+    setTab(valid ? (initialTab as SettingsTabId) : "family");
+  }, [open, initialTab]);
 
   // Unsaved drafts: the family name, a weather location and a new password.
   // Remounting their sections (a new key) is how a discard clears them.
@@ -173,6 +181,7 @@ export function SettingsSheet({ open, onOpenChange }: SettingsSheetProps) {
             <FamilyTab key={draftsKey} onDirtyChange={setFamilyDirty} />,
           )}
           {panel("screen", <ScreenTab />)}
+          {panel("notifications", <NotificationsTab />)}
           {panel(
             "weather",
             <WeatherSportsTab
@@ -195,7 +204,6 @@ export function SettingsSheet({ open, onOpenChange }: SettingsSheetProps) {
                 key={draftsKey}
                 onDirtyChange={setPasswordDirty}
               />
-              <ComingSoonSection />
             </>,
           )}
           {panel(
@@ -206,35 +214,5 @@ export function SettingsSheet({ open, onOpenChange }: SettingsSheetProps) {
       </ResponsiveFormDialog>
       {guard.dialog}
     </>
-  );
-}
-
-function ComingSoonSection() {
-  return (
-    <section className="space-y-4">
-      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-        Coming Soon
-      </h3>
-      <div className="space-y-1">
-        {COMING_SOON_ROWS.map((row) => {
-          const Icon = row.icon;
-          return (
-            <button
-              key={row.label}
-              type="button"
-              disabled
-              aria-disabled="true"
-              className="w-full min-h-11 flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium text-muted-foreground opacity-60 cursor-not-allowed"
-            >
-              <Icon className="h-5 w-5" />
-              {row.label}
-              <span className="ml-auto text-xs font-normal rounded-full border border-border px-2 py-0.5">
-                Coming soon
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
   );
 }

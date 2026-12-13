@@ -51,6 +51,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          importScripts: ["/push-sw.js"],
           globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2}"],
           // Never precache the bundle-analysis report (only present with ANALYZE=true).
           globIgnores: ["**/stats.html"],

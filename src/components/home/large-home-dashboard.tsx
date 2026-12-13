@@ -6,8 +6,9 @@ import { GoogleStatusBanner } from "@/components/shared/google-status-banner";
 import { ThemeHomeBanner } from "@/components/theme/theme-decor";
 import { formatLocalDate, getEventKey } from "@/lib/time-utils";
 import type { CalendarEvent } from "@/lib/types";
-import { useAppStore } from "@/stores";
+import { useAppStore, useThemeStore } from "@/stores";
 import { BirthdaysCard } from "./components/birthdays-card";
+import { FamilyProgressRings } from "./components/family-progress-rings";
 import { LargeNowHero } from "./components/large-now-hero";
 import { LargeStateStrip } from "./components/large-state-strip";
 import { LargeTodayRail } from "./components/large-today-rail";
@@ -41,11 +42,12 @@ export function LargeHomeDashboard({
 } = {}) {
   const familyName = useFamilyName();
   const members = useFamilyMembers();
+  const personId = useThemeStore((s) => s.person?.memberId ?? null);
   const liveNow = useDashboardNow();
   const now = nowOverride ?? liveNow;
   const { today, comingUp, isLoading, isError, error } = useDashboardEvents({
     currentDate: now,
-    memberFocusId: null,
+    memberFocusId: personId,
   });
   const summaries = useLargeHomeSummaries({ now });
   const weather = useWeather();
@@ -118,6 +120,7 @@ export function LargeHomeDashboard({
             </h1>
           </div>
           <BirthdaysCard />
+          <FamilyProgressRings />
           <WeatherCard
             variant="large"
             weather={weather.data?.data}

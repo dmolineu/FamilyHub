@@ -7,7 +7,7 @@ import {
   startOfMonth,
   startOfWeek,
 } from "date-fns";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useCalendarEvents,
   useCreateEvent,
@@ -77,6 +77,7 @@ import {
   useHasUserSetView,
   useIsViewingToday,
   useParentGraceStore,
+  useThemeStore,
 } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
 import { notifyCalendarWriteError } from "./lib/write-errors";
@@ -163,6 +164,31 @@ export function CalendarModule() {
   // Family data for mobile views
   const members = useFamilyMembers();
   const memberMap = useFamilyMemberMap();
+  const headerPersonId = useThemeStore((s) => s.person?.memberId ?? null);
+  const prevHeaderPersonRef = useRef<string | null | undefined>(undefined);
+
+  // Unify header profile filter with Calendar: tapping a person filters
+  // Calendar to them; tapping "Everyone" (or idle revert) restores all members.
+  useEffect(() => {
+    if (prevHeaderPersonRef.current === undefined) {
+      prevHeaderPersonRef.current = headerPersonId;
+      return;
+    }
+    if (prevHeaderPersonRef.current === headerPersonId) return;
+    prevHeaderPersonRef.current = headerPersonId;
+    const store = useCalendarStore.getState();
+    if (headerPersonId) {
+      store.setFilter({
+        ...store.filter,
+        selectedMembers: [headerPersonId],
+      });
+    } else if (members.length > 0) {
+      store.setFilter({
+        ...store.filter,
+        selectedMembers: members.map((m) => m.id),
+      });
+    }
+  }, [headerPersonId, members]);
   const isLargeScreen = useIsLargeScreen();
   const { dayRailHidden } = useDayRailState();
   const memberCount = members.length;

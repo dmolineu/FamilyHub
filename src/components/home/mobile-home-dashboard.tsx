@@ -58,6 +58,7 @@ import { ActivityFeed } from "./components/activity-feed";
 import { BirthdaysCard } from "./components/birthdays-card";
 import { ComingUp } from "./components/coming-up";
 import { DashboardHeader } from "./components/dashboard-header";
+import { FamilyProgressRings } from "./components/family-progress-rings";
 import { HeroCard } from "./components/hero-card";
 import { MemberChipRow } from "./components/member-chip-row";
 import { StateLine } from "./components/state-line";
@@ -389,6 +390,7 @@ export function MobileHomeDashboard({
         onOpen={() => useAppStore.getState().setActiveModule("weather")}
       />
       <BirthdaysCard className="mx-4" />
+      <FamilyProgressRings className="mx-4" />
       <MemberChipRow
         members={members}
         focusedId={focusedMemberId}

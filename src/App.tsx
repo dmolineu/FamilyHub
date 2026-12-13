@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useSetupComplete } from "@/api";
 import { HomeDashboard } from "@/components/home";
 import { MealieOverlayHost } from "@/components/mealie/mealie-overlay-host";
@@ -21,6 +21,7 @@ import {
   useIsMobile,
   useLargeScreenHomeIdleReturn,
 } from "@/hooks";
+import { useFamilyStream } from "@/hooks/use-family-stream";
 import { usePersonTheme } from "@/hooks/use-member-theme";
 import {
   type ModuleType,
@@ -78,6 +79,14 @@ const OnboardingFlow = lazy(() =>
 );
 const LoginFlow = lazy(() =>
   import("@/components/auth").then((m) => ({ default: m.LoginFlow })),
+);
+const ChoreApprovalsSheet = lazy(() =>
+  import("@/components/chores/chore-approvals-sheet").then((m) => ({
+    default: m.ChoreApprovalsSheet,
+  })),
+);
+const SettingsSheet = lazy(() =>
+  import("@/components/settings").then((m) => ({ default: m.SettingsSheet })),
 );
 
 function renderModule(activeModule: ModuleType | null) {
@@ -162,6 +171,32 @@ export default function FamilyHub() {
   const isMobile = useIsMobile();
   const isWallDisplay = useDisplayStore((s) => s.mode === "wall");
   const setActiveModule = useAppStore((state) => state.setActiveModule);
+  const isApprovalsOpen = useAppStore((state) => state.isApprovalsOpen);
+  const closeApprovals = useAppStore((state) => state.closeApprovals);
+  const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
+  const settingsInitialTab = useAppStore((state) => state.settingsInitialTab);
+  const closeSettings = useAppStore((state) => state.closeSettings);
+
+  useFamilyStream(isAuthenticated && setupComplete);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+      return;
+    }
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== "FAMILYHUB_NAVIGATE") return;
+      const url = String(event.data.url ?? "");
+      if (url.includes("alerts=approvals")) {
+        useAppStore.getState().openApprovals();
+      } else if (url.includes("chores")) {
+        useAppStore.getState().setActiveModule("chores");
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", onMessage);
+    };
+  }, []);
 
   useApplyTheme();
   usePersonTheme();
@@ -243,6 +278,25 @@ export default function FamilyHub() {
         )}
         {isMobile && isAuthenticated && setupComplete && <MobileBottomNav />}
         <SidebarMenu />
+        {isApprovalsOpen && (
+          <Suspense fallback={null}>
+            <ChoreApprovalsSheet
+              isOpen={isApprovalsOpen}
+              onClose={closeApprovals}
+            />
+          </Suspense>
+        )}
+        {isSettingsOpen && (
+          <Suspense fallback={null}>
+            <SettingsSheet
+              open={isSettingsOpen}
+              onOpenChange={(next) => {
+                if (!next) closeSettings();
+              }}
+              initialTab={settingsInitialTab ?? undefined}
+            />
+          </Suspense>
+        )}
       </div>
       <Toaster />
     </>

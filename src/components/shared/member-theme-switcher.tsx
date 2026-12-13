@@ -1,4 +1,5 @@
 import { useFamilyMembers } from "@/api";
+import { useAlerts } from "@/api/hooks/use-alerts";
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
 import { useShowMemberTheme } from "@/hooks/use-member-theme";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,7 @@ function faceOverlapPx(count: number): number {
  */
 export function MemberThemeSwitcher({ className }: { className?: string }) {
   const members = useFamilyMembers();
+  const { data: alertsData } = useAlerts(null, members.length > 0);
   const personId = useThemeStore((s) => s.person?.memberId ?? null);
   const show = useShowMemberTheme();
 
@@ -91,15 +93,24 @@ export function MemberThemeSwitcher({ className }: { className?: string }) {
       </button>
       {faces.map((member) => {
         const active = member.id === personId;
+        const progress = alertsData?.memberProgress.find(
+          (p) => p.memberId === member.id,
+        );
+        const choresLeft =
+          member.role === "KID" ? (progress?.choresRemaining ?? 0) : 0;
         return (
           <button
             key={member.id}
             type="button"
-            title={member.name}
+            title={
+              choresLeft > 0
+                ? `${member.name} (${choresLeft} chores left)`
+                : member.name
+            }
             aria-label={`Show ${member.name}'s theme`}
             aria-pressed={active}
             onClick={() => void show(member)}
-            className="flex h-11 w-11 items-center justify-center rounded-full transition-opacity hover:opacity-80"
+            className="relative flex h-11 w-11 items-center justify-center rounded-full transition-opacity hover:opacity-80"
           >
             <MemberAvatar
               name={member.name}
@@ -111,6 +122,14 @@ export function MemberThemeSwitcher({ className }: { className?: string }) {
                 active && "ring-2 ring-primary ring-offset-2 ring-offset-card",
               )}
             />
+            {choresLeft > 0 && (
+              <span
+                data-testid={`avatar-chores-pip-${member.id}`}
+                className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white ring-1 ring-card"
+              >
+                {choresLeft > 9 ? "9+" : choresLeft}
+              </span>
+            )}
           </button>
         );
       })}
