@@ -1,7 +1,8 @@
+import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { FamilyMember } from "@/lib/types";
 import { useThemeStore } from "@/stores/theme-store";
-import { setupMswServer } from "@/test/mocks/server";
+import { server, setupMswServer } from "@/test/mocks/server";
 import {
   renderWithUser,
   screen,
@@ -179,5 +180,100 @@ describe("MemberThemeSwitcher", () => {
     expect(
       screen.getByRole("button", { name: "Show Maya's theme" }),
     ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  describe("notification badge on each face", () => {
+    const alert = (kind: string, count: number, memberId: string | null) => ({
+      id: `${kind}-${memberId ?? "all"}`,
+      kind,
+      severity: "info",
+      audience: "EVERYONE",
+      title: kind,
+      detail: "",
+      count,
+      action: "NAVIGATE_HOME",
+      memberId,
+    });
+
+    /** Answers /alerts?memberId=… with that person's own alert list. */
+    function alertsByMember(byMember: Record<string, unknown[]>) {
+      server.use(
+        http.get("*/api/alerts", ({ request }) => {
+          const id = new URL(request.url).searchParams.get("memberId");
+          const alerts = (id && byMember[id]) || [];
+          return HttpResponse.json({
+            data: {
+              alerts,
+              memberProgress: [],
+              totalCount: alerts.length,
+              parentAttentionCount: 0,
+              overflowAttentionCount: 0,
+            },
+          });
+        }),
+      );
+    }
+
+    beforeEach(() => {
+      seedFamilyStore({
+        members: [
+          { ...MOM, role: "PARENT" },
+          { ...MAYA, role: "KID" },
+        ],
+      });
+    });
+
+    it("adds each chore left to the person's other alerts", async () => {
+      alertsByMember({
+        maya: [
+          alert("REMAINING_CHORES", 3, "maya"),
+          alert("LEAVING_SOON", 1, "maya"),
+          alert("WALL_MESSAGES", 2, null),
+        ],
+      });
+      renderWithUser(<MemberThemeSwitcher />);
+
+      const pip = await screen.findByTestId("avatar-alerts-pip-maya");
+      expect(pip).toHaveTextContent("5");
+      expect(
+        screen.getByRole("button", { name: "Show Maya's theme" }),
+      ).toHaveAttribute("title", "Maya (5 notifications)");
+    });
+
+    it("counts a parent's alerts too", async () => {
+      alertsByMember({
+        mom: [
+          alert("PENDING_APPROVALS", 4, null),
+          alert("WALL_MESSAGES", 1, null),
+        ],
+      });
+      renderWithUser(<MemberThemeSwitcher />);
+
+      expect(
+        await screen.findByTestId("avatar-alerts-pip-mom"),
+      ).toHaveTextContent("2");
+    });
+
+    it("shows no badge for someone with nothing to see", async () => {
+      alertsByMember({ maya: [alert("WALL_MESSAGES", 1, null)] });
+      renderWithUser(<MemberThemeSwitcher />);
+
+      await screen.findByTestId("avatar-alerts-pip-maya");
+      expect(screen.queryByTestId("avatar-alerts-pip-mom")).toBeNull();
+    });
+
+    it("caps the badge at 9+", async () => {
+      alertsByMember({
+        maya: [
+          alert("REMAINING_CHORES", 9, "maya"),
+          alert("LEAVING_SOON", 1, "maya"),
+        ],
+      });
+      renderWithUser(<MemberThemeSwitcher />);
+
+      expect(
+        await screen.findByTestId("avatar-alerts-pip-maya"),
+      ).toHaveTextContent("9+");
+    });
   });
 });

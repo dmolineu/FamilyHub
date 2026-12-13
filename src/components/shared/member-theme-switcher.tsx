@@ -1,7 +1,8 @@
 import { useFamilyMembers } from "@/api";
-import { useAlerts } from "@/api/hooks/use-alerts";
+import { type AlertItem, useAlerts } from "@/api/hooks/use-alerts";
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
 import { useShowMemberTheme } from "@/hooks/use-member-theme";
+import type { FamilyMember } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useThemeStore } from "@/stores/theme-store";
 
@@ -26,6 +27,18 @@ function faceOverlapPx(count: number): number {
 }
 
 /**
+ * A person's notification total for the badge on their face: each chore they
+ * have left counts one, and every other alert in their list counts one, as the
+ * bell lists them (user, 2026-12-13: the badge was chores only).
+ */
+export function notificationTotal(alerts: readonly AlertItem[]): number {
+  return alerts.reduce(
+    (sum, a) => sum + (a.kind === "REMAINING_CHORES" ? a.count : 1),
+    0,
+  );
+}
+
+/**
  * The family's faces in the header. Tapping one shows that person's own theme
  * on this screen (someone without one brings back the screen's own look) until
  * the screen goes untouched for the family's revert time, or another tap or a
@@ -40,7 +53,6 @@ function faceOverlapPx(count: number): number {
  */
 export function MemberThemeSwitcher({ className }: { className?: string }) {
   const members = useFamilyMembers();
-  const { data: alertsData } = useAlerts(null, members.length > 0);
   const personId = useThemeStore((s) => s.person?.memberId ?? null);
   const show = useShowMemberTheme();
 
@@ -91,48 +103,63 @@ export function MemberThemeSwitcher({ className }: { className?: string }) {
           ))}
         </span>
       </button>
-      {faces.map((member) => {
-        const active = member.id === personId;
-        const progress = alertsData?.memberProgress.find(
-          (p) => p.memberId === member.id,
-        );
-        const choresLeft =
-          member.role === "KID" ? (progress?.choresRemaining ?? 0) : 0;
-        return (
-          <button
-            key={member.id}
-            type="button"
-            title={
-              choresLeft > 0
-                ? `${member.name} (${choresLeft} chores left)`
-                : member.name
-            }
-            aria-label={`Show ${member.name}'s theme`}
-            aria-pressed={active}
-            onClick={() => void show(member)}
-            className="relative flex h-11 w-11 items-center justify-center rounded-full transition-opacity hover:opacity-80"
-          >
-            <MemberAvatar
-              name={member.name}
-              color={member.color}
-              avatarUrl={member.avatarUrl}
-              hat={member.hat}
-              className={cn(
-                "h-8 w-8 text-sm font-normal",
-                active && "ring-2 ring-primary ring-offset-2 ring-offset-card",
-              )}
-            />
-            {choresLeft > 0 && (
-              <span
-                data-testid={`avatar-chores-pip-${member.id}`}
-                className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white ring-1 ring-card"
-              >
-                {choresLeft > 9 ? "9+" : choresLeft}
-              </span>
-            )}
-          </button>
-        );
-      })}
+      {faces.map((member) => (
+        <MemberFace
+          key={member.id}
+          member={member}
+          active={member.id === personId}
+          onShow={() => void show(member)}
+        />
+      ))}
     </fieldset>
+  );
+}
+
+/**
+ * One person's face button, with a red badge holding their notification total.
+ * It reads the same per-person alert list the bell shows once this face is
+ * tapped, so the two share one cached query.
+ */
+function MemberFace({
+  member,
+  active,
+  onShow,
+}: {
+  member: FamilyMember;
+  active: boolean;
+  onShow: () => void;
+}) {
+  const { data } = useAlerts(member.id);
+  const total = notificationTotal(data?.alerts ?? []);
+  return (
+    <button
+      type="button"
+      title={
+        total > 0 ? `${member.name} (${total} notifications)` : member.name
+      }
+      aria-label={`Show ${member.name}'s theme`}
+      aria-pressed={active}
+      onClick={onShow}
+      className="relative flex h-11 w-11 items-center justify-center rounded-full transition-opacity hover:opacity-80"
+    >
+      <MemberAvatar
+        name={member.name}
+        color={member.color}
+        avatarUrl={member.avatarUrl}
+        hat={member.hat}
+        className={cn(
+          "h-8 w-8 text-sm font-normal",
+          active && "ring-2 ring-primary ring-offset-2 ring-offset-card",
+        )}
+      />
+      {total > 0 && (
+        <span
+          data-testid={`avatar-alerts-pip-${member.id}`}
+          className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white ring-1 ring-card"
+        >
+          {total > 9 ? "9+" : total}
+        </span>
+      )}
+    </button>
   );
 }
