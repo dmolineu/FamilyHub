@@ -30,6 +30,9 @@ const TreasureDropGame = lazy(() =>
 const CastleKeepGame = lazy(() =>
   import("./castle-keep-game").then((m) => ({ default: m.CastleKeepGame })),
 );
+const GardenGrowGame = lazy(() =>
+  import("./garden-grow-game").then((m) => ({ default: m.GardenGrowGame })),
+);
 const PancakeRushGame = lazy(() =>
   import("./pancake-rush-game").then((m) => ({ default: m.PancakeRushGame })),
 );
@@ -108,6 +111,15 @@ export const HUB_GAMES: readonly HubGame[] = [
     blurb: "Pour, flip, top and serve pancakes as a team",
     emoji: "🥞",
     component: PancakeRushGame,
+    scored: true,
+    hasSound: true,
+  },
+  {
+    id: "garden-grow",
+    name: "Garden Grow",
+    blurb: "Plant, water and weed a garden together",
+    emoji: "🌻",
+    component: GardenGrowGame,
     scored: true,
     hasSound: true,
   },
