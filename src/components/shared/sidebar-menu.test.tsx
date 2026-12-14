@@ -121,6 +121,10 @@ describe("SidebarMenu Power (wall only)", () => {
         calls.push("shutdown");
         return HttpResponse.json({ message: "Turning off." }, { status: 202 });
       }),
+      http.post(`${AGENT_URL}/sleep`, () => {
+        calls.push("sleep");
+        return new HttpResponse(null, { status: 204 });
+      }),
     );
     return calls;
   }
@@ -153,7 +157,28 @@ describe("SidebarMenu Power (wall only)", () => {
       .getAllByRole("button")
       .map((button) => button.textContent?.trim());
     expect(labels.at(-1)).toBe("Power");
-    expect(labels.at(-2)).toBe("Sign Out");
+    expect(labels.at(-2)).toBe("Sleep");
+    expect(labels.at(-3)).toBe("Sign Out");
+  });
+
+  // Sleep (user, 2026-12-13): dark at once instead of after the hour-long idle
+  // timer; a touch wakes it. No question asked: nothing is lost.
+  it("Sleep turns the screen off at once and closes the menu", async () => {
+    useDisplayStore.setState({ mode: "wall" });
+    const calls = helper();
+    const { user } = renderWithUser(<SidebarMenu />);
+    await user.click(await screen.findByRole("button", { name: /^sleep$/i }));
+    await waitFor(() => expect(calls).toEqual(["sleep"]));
+    expect(useAppStore.getState().isSidebarOpen).toBe(false);
+  });
+
+  it("offers no Sleep off the wall", async () => {
+    helper();
+    renderWithUser(<SidebarMenu />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(
+      screen.queryByRole("button", { name: /^sleep$/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("asks first; Cancel leaves the screen on", async () => {

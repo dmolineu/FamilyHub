@@ -2,6 +2,7 @@ import {
   BarChart3,
   LogOut,
   MessageSquare,
+  Moon,
   Power,
   Radar,
   Settings,
@@ -23,6 +24,7 @@ import {
 import { SideSheet } from "@/components/ui/side-sheet";
 import { useBackHandler, usePressable } from "@/hooks";
 import { useShowMemberTheme } from "@/hooks/use-member-theme";
+import { sleepScreen } from "@/lib/games-agent";
 import { cn } from "@/lib/utils";
 import { OptionalChunkBoundary } from "./lazy-module";
 
@@ -172,10 +174,21 @@ export function SidebarMenu() {
       label: "Sign Out",
       action: () => setShowSignOutConfirm(true),
     },
-    // The wall's Power button, moved here from the bottom of the rail (user,
-    // 2026-12-13). Last row, and only where the Pi's helper can turn it off.
+    // Sleep, then the wall's Power button, moved here from the bottom of the rail
+    // (user, 2026-12-13). The last rows, and only where the Pi's helper answers.
+    // Sleep darkens the screen at once instead of after the hour-long idle timer.
     ...(canPowerOff
       ? [
+          {
+            icon: Moon,
+            label: "Sleep",
+            action: () => {
+              closeSidebar();
+              sleepScreen().catch((error: unknown) =>
+                console.warn("[wall] sleep failed", error),
+              );
+            },
+          },
           {
             icon: Power,
             label: "Power",

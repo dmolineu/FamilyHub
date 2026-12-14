@@ -125,6 +125,17 @@ export async function hasScreenHelper(): Promise<boolean> {
 }
 
 /**
+ * Puts the wall's screen to sleep now (the menu's Sleep row); a touch wakes it.
+ * The Pi stays on, so games, timers and spoken messages carry on.
+ */
+export async function sleepScreen(): Promise<void> {
+  const response = await fetch(`${AGENT_URL}/sleep`, { method: "POST" });
+  if (!response.ok) {
+    throw new Error(`The screen didn't go to sleep (${response.status}).`);
+  }
+}
+
+/**
  * Turns the wall's Pi off (it has no sleep); its own power button starts it again.
  * The helper answers before it shuts down.
  */
