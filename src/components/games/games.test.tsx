@@ -650,6 +650,37 @@ describe("Tag-Team Dash", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("button", { name: "Recharging…" })).toBeDisabled();
   });
+  it("the top bar names every player in the game and highlights who is playing now", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<TagTeamDashGame rng={() => 0.99} />);
+    const names = () =>
+      within(screen.getByRole("list", { name: "Players" }))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent);
+    const current = () =>
+      within(screen.getByRole("list", { name: "Players" }))
+        .getAllByRole("listitem")
+        .filter((li) => li.getAttribute("aria-current") === "true")
+        .map((li) => li.textContent);
+
+    // Solo: the run swaps through all 3 heroes, so all 3 are listed.
+    expect(names()).toEqual(["Dash", "Spark", "Scout"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Scout/ }));
+    expect(names()).toEqual(["Dash", "Scout"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(current()).toEqual(["Dash"]);
+    expect(screen.getByRole("img", { name: "3 hearts" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^TAG Scout/ }));
+    expect(current()).toEqual(["Scout"]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3200);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Go!" }));
+    expect(names()).toEqual(["Dash", "Scout"]);
+    expect(current()).toEqual(["Scout"]);
+  });
 });
 
 describe("Treasure Drop", () => {

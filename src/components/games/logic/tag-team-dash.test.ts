@@ -7,6 +7,7 @@ import {
   DASH_TAG_COOLDOWN_MS,
   DASH_WORLD,
   dashFinalScore,
+  dashRotation,
   jumpDash,
   newDashState,
   nextDashSlot,
@@ -223,6 +224,14 @@ describe("tag-team-dash logic", () => {
       kind: "highfive" as const,
       slot: 1 as const,
     };
+
+    it("the rotation is the picked kids in slot order, or all 3 heroes for a solo kid", () => {
+      expect(dashRotation([2, 0])).toEqual([0, 2]);
+      expect(dashRotation([1, 2, 0, 1])).toEqual([0, 1, 2]);
+      expect(dashRotation([1])).toEqual([0, 1, 2]);
+      expect(dashRotation([])).toEqual([0, 1, 2]);
+      expect(newDashState({ players: [2, 1] }).rotation).toEqual([1, 2]);
+    });
 
     it("forces a 3 second pause", () => {
       expect(DASH_HANDOFF_PAUSE_MS).toBe(3000);

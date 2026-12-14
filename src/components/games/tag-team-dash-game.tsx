@@ -22,6 +22,7 @@ import {
   DASH_WORLD,
   type DashState,
   dashFinalScore,
+  dashRotation,
   type HeroSlot,
   jumpDash,
   newDashState,
@@ -441,6 +442,9 @@ export function TagTeamDashGame({
   const nextHero = heroes[state ? nextDashSlot(state) : startSlot];
   const tagReady = running && (state?.tagCooldownMs ?? 1) <= 0;
   const goInSeconds = Math.ceil((state?.handoffMs ?? 0) / 1000);
+  // Before a run, list who the picked team will be; during it, the run's own rotation.
+  const teamSlots = state?.rotation ?? dashRotation(players);
+  const activeSlot = state?.activeSlot ?? null;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3 sm:p-4">
@@ -449,8 +453,43 @@ export function TagTeamDashGame({
           Score: {shownScore}
           {state?.easy ? " (Easy)" : ""}
         </span>
-        <span className="flex items-center gap-2">
-          <span>{activeHero.name}</span>
+        <span className="flex flex-wrap items-center gap-2">
+          <ul
+            aria-label="Players"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {teamSlots.map((slot) => {
+              const h = heroes[slot];
+              const on = slot === activeSlot;
+              return (
+                <li
+                  key={slot}
+                  aria-current={on ? "true" : undefined}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-full border-2 py-0.5 pr-3 pl-0.5 text-base lg:text-xl",
+                    on
+                      ? "border-amber-400 bg-amber-400/25 text-foreground shadow"
+                      : "border-transparent text-muted-foreground opacity-70",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="block h-7 w-7 shrink-0 overflow-hidden rounded-full border border-white lg:h-9 lg:w-9"
+                    style={{ backgroundColor: h.colorHex }}
+                  >
+                    {h.portraitSrc && (
+                      <img
+                        src={h.portraitSrc}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    )}
+                  </span>
+                  {h.name}
+                </li>
+              );
+            })}
+          </ul>
           <span role="img" aria-label={`${state?.hearts ?? 3} hearts`}>
             {"❤️".repeat(state?.hearts ?? 3)}
             {"🖤".repeat(Math.max(0, 3 - (state?.hearts ?? 3)))}

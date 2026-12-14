@@ -101,6 +101,15 @@ export function burstForSlot(slot: HeroSlot): BurstKind {
   return "shield";
 }
 
+/**
+ * The heroes a run swaps through: the picked kids in slot order when 2+ take turns,
+ * otherwise all three heroes (a solo kid still gets every power).
+ */
+export function dashRotation(players: HeroSlot[]): HeroSlot[] {
+  const picked = [...new Set(players)].sort((a, b) => a - b) as HeroSlot[];
+  return picked.length >= 2 ? picked : [0, 1, 2];
+}
+
 export function newDashState(opts?: {
   startSlot?: HeroSlot;
   easy?: boolean;
@@ -109,11 +118,8 @@ export function newDashState(opts?: {
 }): DashState {
   const easy = opts?.easy ?? false;
   const startSlot = opts?.startSlot ?? 0;
-  const players = [...new Set(opts?.players ?? [])].sort(
-    (a, b) => a - b,
-  ) as HeroSlot[];
-  const teamTurns = players.length >= 2;
-  const rotation: HeroSlot[] = teamTurns ? players : [0, 1, 2];
+  const rotation = dashRotation(opts?.players ?? []);
+  const teamTurns = new Set(opts?.players ?? []).size >= 2;
   return {
     easy,
     activeSlot: rotation.includes(startSlot) ? startSlot : rotation[0],
