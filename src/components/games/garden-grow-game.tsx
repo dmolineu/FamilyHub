@@ -16,7 +16,6 @@ import {
   bedBounds,
   GARDEN_BLOOM,
   GARDEN_ROUND_MS,
-  GARDEN_ROW_Y,
   GARDEN_WORLD,
   type GardenState,
   gardenBlooms,
