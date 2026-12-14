@@ -8,12 +8,7 @@ import type { HubGameProps } from "./catalog";
 import { usePlayfield } from "./engine/playfield";
 import { useGameLoop } from "./engine/use-game-loop";
 import { useLiveState } from "./engine/use-live-state";
-import {
-  paintFruitChop,
-  paintFruitStill,
-  TRAIL_MS,
-  type Trail,
-} from "./fruit-chop-art";
+import { paintFruitChop, TRAIL_MS, type Trail } from "./fruit-chop-art";
 import {
   endStroke,
   FRUIT_ROUND_MS,
@@ -69,7 +64,7 @@ export function FruitChopGame({
     () => null,
     fruitViewKey,
   );
-  const { canvasRef, drawLayers, pointFrom } = usePlayfield(FRUIT_WORLD);
+  const { canvasRef, draw, pointFrom } = usePlayfield(FRUIT_WORLD);
   const reduceMotion = usePrefersReducedMotion();
   /** Each finger that is down: its trail, newest point last. */
   const blades = useRef(new Map<number, Trail>());
@@ -95,7 +90,7 @@ export function FruitChopGame({
     for (const trail of blades.current.values()) {
       while (trail.length > 1 && now - trail[0].t > TRAIL_MS) trail.shift();
     }
-    drawLayers("board", paintFruitStill, (ctx) =>
+    draw((ctx) =>
       paintFruitChop(
         ctx,
         next,
