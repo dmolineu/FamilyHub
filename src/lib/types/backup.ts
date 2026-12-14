@@ -21,6 +21,10 @@ export interface RestoreSummary {
   events: number;
   /** Absent from servers that predate theme packs. */
   themePacks?: number;
+  /** Learn's sites, flashcard decks and their cards; absent from servers before Learn was backed up. */
+  learnSites?: number;
+  flashcardDecks?: number;
+  flashcardCards?: number;
 }
 
 export type RestoreApiResponse = ApiResponse<RestoreSummary>;

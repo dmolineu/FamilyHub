@@ -86,8 +86,13 @@ export function BackupTab({ onFamilyReset }: BackupTabProps) {
       const r = response.data;
       setPendingRestore(null);
       setBackupError(null);
+      // An older server sends no Learn counts; say nothing about Learn then.
+      const learn =
+        r.learnSites === undefined
+          ? ""
+          : ` Learn: ${r.learnSites} sites, ${r.flashcardDecks ?? 0} flashcard decks (${r.flashcardCards ?? 0} cards).`;
       setRestoreStatus(
-        `Backup restored: ${r.members} members, ${r.chores} chores, ${r.lists} lists, ${r.recipes} recipes, ${r.meals} meals, ${r.events} events.`,
+        `Backup restored: ${r.members} members, ${r.chores} chores, ${r.lists} lists, ${r.recipes} recipes, ${r.meals} meals, ${r.events} events.${learn}`,
       );
     },
     onError: (error) => {

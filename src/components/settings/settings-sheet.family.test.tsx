@@ -443,6 +443,9 @@ describe("Settings — backup and restore", () => {
             recipes: 4,
             meals: 5,
             events: 6,
+            learnSites: 7,
+            flashcardDecks: 2,
+            flashcardCards: 30,
           },
           message: "Backup restored",
         });
@@ -471,7 +474,11 @@ describe("Settings — backup and restore", () => {
     );
 
     await waitFor(() => expect(restored).toEqual(testBackupDocument));
-    expect(await screen.findByRole("status")).toHaveTextContent(/restored/i);
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent(/restored/i);
+    expect(status).toHaveTextContent(
+      "Learn: 7 sites, 2 flashcard decks (30 cards).",
+    );
   });
 
   it("refuses a file that is not a backup", async () => {
