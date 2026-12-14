@@ -14,6 +14,7 @@ import { BackupTab } from "./backup-tab";
 import { DevicesSection } from "./devices-section";
 import { FamilyInboxSection } from "./family-inbox-section";
 import { FamilyTab } from "./family-tab";
+import { HomeStripTilesSection } from "./home-strip-tiles-section";
 import { NotificationsTab } from "./notifications-tab";
 import { ParentLock } from "./parent-lock";
 import { PhotoSourceSection } from "./photo-source-section";
@@ -206,6 +207,7 @@ export function SettingsSheet({
             <>
               <FamilyInboxSection />
               {tab === "accounts" && <DevicesSection />}
+              {tab === "accounts" && <HomeStripTilesSection />}
               <SignInPasswordSection
                 key={draftsKey}
                 onDirtyChange={setPasswordDirty}

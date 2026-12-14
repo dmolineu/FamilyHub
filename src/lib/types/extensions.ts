@@ -38,3 +38,13 @@ export interface ExtensionFeed {
   widgets: ExtensionWidget[];
   notices: ExtensionNotice[];
 }
+
+/** A tile as the parent's picker in Settings lists it, with whether the wall shows it. */
+export interface ExtensionTile {
+  source: string;
+  key: string;
+  title: string;
+  value: string;
+  icon: ExtensionIcon;
+  visible: boolean;
+}

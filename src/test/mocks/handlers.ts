@@ -3865,6 +3865,9 @@ export const handlers = [
   http.get(`${API_BASE}/extensions`, () =>
     HttpResponse.json(createApiResponse({ widgets: [], notices: [] })),
   ),
+  http.get(`${API_BASE}/extensions/tiles`, () =>
+    HttpResponse.json(createApiResponse([])),
+  ),
 
   http.get(`${API_BASE}/photos/on-this-day`, () =>
     HttpResponse.json(createApiResponse([])),
