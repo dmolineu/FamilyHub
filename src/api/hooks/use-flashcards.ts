@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiException } from "@/api/client";
 import { choreKeys } from "@/api/hooks/use-chores";
-import { flashcardsService } from "@/api/services/flashcards.service";
+import {
+  type FlashcardDeckUpdate,
+  type FlashcardSides,
+  flashcardsService,
+} from "@/api/services/flashcards.service";
 import { assertOnlineForWrite } from "@/lib/offline/read-only-guard";
 import type {
   ApiResponse,
@@ -20,6 +24,7 @@ export const flashcardKeys = {
     [...flashcardKeys.all, "decks", memberId ?? "all"] as const,
   queue: (deckId: string, memberId: string) =>
     [...flashcardKeys.all, "queue", deckId, memberId] as const,
+  cards: (deckId: string) => [...flashcardKeys.all, "cards", deckId] as const,
 };
 
 /** The starter decks on offer. */
@@ -50,6 +55,15 @@ export function useFlashcardQueue(deckId: string, memberId: string) {
     queryFn: () => flashcardsService.getQueue(deckId, memberId),
     select: (response: ApiResponse<Flashcard[]>) => response.data,
     staleTime: 0,
+  });
+}
+
+/** Every card in a deck, for the parent's editor. */
+export function useFlashcardCards(deckId: string) {
+  return useQuery({
+    queryKey: flashcardKeys.cards(deckId),
+    queryFn: () => flashcardsService.getCards(deckId),
+    select: (response: ApiResponse<Flashcard[]>) => response.data,
   });
 }
 
@@ -124,5 +138,65 @@ export function useReviewFlashcard() {
         void queryClient.invalidateQueries({ queryKey: choreKeys.points() });
       }
     },
+  });
+}
+
+/** A parent changes a deck's name, owner or points. */
+export function useUpdateFlashcardDeck() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    ApiResponse<FlashcardDeck>,
+    ApiException,
+    { id: string; deck: FlashcardDeckUpdate }
+  >({
+    mutationFn: ({ id, deck }) => {
+      assertOnlineForWrite();
+      return flashcardsService.updateDeck(id, deck);
+    },
+    onSuccess: () => invalidateAll(queryClient),
+  });
+}
+
+/** A parent adds one card to a deck. Counts and queues change, so everything refreshes. */
+export function useAddFlashcard() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    ApiResponse<Flashcard>,
+    ApiException,
+    { deckId: string; card: FlashcardSides }
+  >({
+    mutationFn: ({ deckId, card }) => {
+      assertOnlineForWrite();
+      return flashcardsService.addCard(deckId, card);
+    },
+    onSuccess: () => invalidateAll(queryClient),
+  });
+}
+
+/** A parent fixes a card's front or back. */
+export function useUpdateFlashcard() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    ApiResponse<Flashcard>,
+    ApiException,
+    { cardId: string; card: FlashcardSides }
+  >({
+    mutationFn: ({ cardId, card }) => {
+      assertOnlineForWrite();
+      return flashcardsService.updateCard(cardId, card);
+    },
+    onSuccess: () => invalidateAll(queryClient),
+  });
+}
+
+/** A parent removes a card. */
+export function useDeleteFlashcard() {
+  const queryClient = useQueryClient();
+  return useMutation<void, ApiException, string>({
+    mutationFn: (cardId) => {
+      assertOnlineForWrite();
+      return flashcardsService.deleteCard(cardId);
+    },
+    onSuccess: () => invalidateAll(queryClient),
   });
 }

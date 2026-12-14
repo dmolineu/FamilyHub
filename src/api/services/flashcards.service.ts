@@ -9,6 +9,20 @@ import type {
   FlashcardStarter,
 } from "@/lib/types";
 
+/** A deck's details as the editor saves them; memberId null makes it shared. */
+export interface FlashcardDeckUpdate {
+  title: string;
+  subject: string | null;
+  memberId: string | null;
+  pointsPerSession: number;
+}
+
+/** One card's two sides, as typed. */
+export interface FlashcardSides {
+  front: string;
+  back: string;
+}
+
 /**
  * Flashcards inside Learn. Deck changes need a parent's unlock, which the HTTP client
  * sends as X-Parent-Pass while it lasts; practising needs none.
@@ -47,8 +61,49 @@ export const flashcardsService = {
     );
   },
 
+  async updateDeck(
+    id: string,
+    deck: FlashcardDeckUpdate,
+  ): Promise<ApiResponse<FlashcardDeck>> {
+    return httpClient.put<ApiResponse<FlashcardDeck>>(
+      `/learn/flashcards/decks/${id}`,
+      deck,
+    );
+  },
+
   async deleteDeck(id: string): Promise<void> {
     return httpClient.delete<void>(`/learn/flashcards/decks/${id}`);
+  },
+
+  /** Every card in a deck, for editing. */
+  async getCards(deckId: string): Promise<ApiResponse<Flashcard[]>> {
+    return httpClient.get<ApiResponse<Flashcard[]>>(
+      `/learn/flashcards/decks/${deckId}/cards`,
+    );
+  },
+
+  async addCard(
+    deckId: string,
+    card: FlashcardSides,
+  ): Promise<ApiResponse<Flashcard>> {
+    return httpClient.post<ApiResponse<Flashcard>>(
+      `/learn/flashcards/decks/${deckId}/cards`,
+      card,
+    );
+  },
+
+  async updateCard(
+    cardId: string,
+    card: FlashcardSides,
+  ): Promise<ApiResponse<Flashcard>> {
+    return httpClient.put<ApiResponse<Flashcard>>(
+      `/learn/flashcards/cards/${cardId}`,
+      card,
+    );
+  },
+
+  async deleteCard(cardId: string): Promise<void> {
+    return httpClient.delete<void>(`/learn/flashcards/cards/${cardId}`);
   },
 
   async getQueue(
