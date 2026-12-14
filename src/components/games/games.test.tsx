@@ -4,6 +4,7 @@ import { render, renderWithUser } from "@/test/test-utils";
 import { AirHockeyGame } from "./air-hockey-game";
 import { BrickBreakerGame } from "./brick-breaker-game";
 import { BubblePopGame } from "./bubble-pop-game";
+import { CastleKeepGame } from "./castle-keep-game";
 import { FourInARowGame } from "./four-in-a-row-game";
 import { FruitChopGame } from "./fruit-chop-game";
 import type { Puzzle } from "./logic/pupduku";
@@ -680,6 +681,54 @@ describe("Tag-Team Dash", () => {
     fireEvent.click(screen.getByRole("button", { name: "Go!" }));
     expect(names()).toEqual(["Dash", "Scout"]);
     expect(current()).toEqual(["Scout"]);
+  });
+});
+
+describe("Castle Keep", () => {
+  beforeEach(fakeCanvasLayout);
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("each picked kid guards a lane, and the castle falls when one lane's wall is overrun", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<CastleKeepGame rng={() => 0.5} />);
+    expect(screen.getByRole("button", { name: /^Dash/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Scout/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+
+    const players = screen.getByRole("list", { name: "Players" });
+    expect(within(players).getAllByRole("listitem")).toHaveLength(2);
+    expect(
+      within(players).getByRole("img", { name: "Dash's wall: 3 of 3 bricks" }),
+    ).toBeInTheDocument();
+    expect(
+      within(players).getByRole("img", { name: "Scout's wall: 3 of 3 bricks" }),
+    ).toBeInTheDocument();
+    // Tapping the board never breaks the game, wherever it lands.
+    pointer("pointerdown", screen.getByLabelText("Castle Keep play area"), {
+      pointerId: 1,
+      x: 400,
+      y: 300,
+    });
+
+    // Nobody defends: the walls take hits until one falls.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(40_000);
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/castle fell/i);
+    fireEvent.click(screen.getByRole("button", { name: "Pick players" }));
+    expect(screen.getByRole("button", { name: /^Scout/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 

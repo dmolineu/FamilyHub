@@ -27,6 +27,9 @@ const TagTeamDashGame = lazy(() =>
 const TreasureDropGame = lazy(() =>
   import("./treasure-drop-game").then((m) => ({ default: m.TreasureDropGame })),
 );
+const CastleKeepGame = lazy(() =>
+  import("./castle-keep-game").then((m) => ({ default: m.CastleKeepGame })),
+);
 
 /** What the player hands every game. */
 export interface HubGameProps {
@@ -52,7 +55,8 @@ export interface HubGame {
   hasSound: boolean;
 }
 
-// The family's own hero games lead the list (asked 2026-12-13).
+// The family's own hero games lead the list (asked 2026-12-13), with the co-op hero
+// games right after them (asked 2026-12-14).
 export const HUB_GAMES: readonly HubGame[] = [
   {
     id: "tag-team-dash",
@@ -69,6 +73,15 @@ export const HUB_GAMES: readonly HubGame[] = [
     blurb: "1 to 3 players catch treasures and dodge mud splats",
     emoji: "🎁",
     component: TreasureDropGame,
+    scored: true,
+    hasSound: true,
+  },
+  {
+    id: "castle-keep",
+    name: "Castle Keep",
+    blurb: "1 to 3 kids guard the castle wall together",
+    emoji: "🏰",
+    component: CastleKeepGame,
     scored: true,
     hasSound: true,
   },
