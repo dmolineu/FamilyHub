@@ -10,6 +10,7 @@ import { FruitChopGame } from "./fruit-chop-game";
 import type { Puzzle } from "./logic/pupduku";
 import { MemoryMatchGame } from "./memory-match-game";
 import { MoleBopGame } from "./mole-bop-game";
+import { PancakeRushGame } from "./pancake-rush-game";
 import { PupdukuGame } from "./pupduku-game";
 import { RainbowBridgeGame } from "./rainbow-bridge-game";
 import { SlideMergeGame } from "./slide-merge-game";
@@ -766,6 +767,40 @@ describe("Rainbow Bridge", () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });
     expect(screen.getByRole("status")).toHaveTextContent(/out of hearts/i);
+    expect(screen.getByRole("button", { name: "Again" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Pick players" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("Pancake Rush", () => {
+  beforeEach(fakeCanvasLayout);
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("runs a 2-minute kitchen for the picked kids, then closes with the team score", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<PancakeRushGame rng={() => 0.5} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Scout/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+
+    const players = screen.getByRole("list", { name: "Players" });
+    expect(within(players).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("2:00 left")).toBeInTheDocument();
+    pointer("pointerdown", screen.getByLabelText("Pancake Rush play area"), {
+      pointerId: 1,
+      x: 200,
+      y: 300,
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(121_000);
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/kitchen closed/i);
     expect(screen.getByRole("button", { name: "Again" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Pick players" }),

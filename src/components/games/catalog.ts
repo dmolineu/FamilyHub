@@ -30,6 +30,9 @@ const TreasureDropGame = lazy(() =>
 const CastleKeepGame = lazy(() =>
   import("./castle-keep-game").then((m) => ({ default: m.CastleKeepGame })),
 );
+const PancakeRushGame = lazy(() =>
+  import("./pancake-rush-game").then((m) => ({ default: m.PancakeRushGame })),
+);
 const RainbowBridgeGame = lazy(() =>
   import("./rainbow-bridge-game").then((m) => ({
     default: m.RainbowBridgeGame,
@@ -96,6 +99,15 @@ export const HUB_GAMES: readonly HubGame[] = [
     blurb: "Hold your colour to keep the hero's bridge up",
     emoji: "🌈",
     component: RainbowBridgeGame,
+    scored: true,
+    hasSound: true,
+  },
+  {
+    id: "pancake-rush",
+    name: "Pancake Rush",
+    blurb: "Pour, flip, top and serve pancakes as a team",
+    emoji: "🥞",
+    component: PancakeRushGame,
     scored: true,
     hasSound: true,
   },

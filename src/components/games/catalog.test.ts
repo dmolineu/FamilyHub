@@ -3,16 +3,17 @@ import { HUB_GAMES } from "./catalog";
 
 describe("HUB_GAMES order", () => {
   it("lists the family's own hero games first, the newest co-op games right after", () => {
-    expect(HUB_GAMES.slice(0, 4).map((g) => g.id)).toEqual([
+    expect(HUB_GAMES.slice(0, 5).map((g) => g.id)).toEqual([
       "tag-team-dash",
       "treasure-drop",
       "castle-keep",
       "rainbow-bridge",
+      "pancake-rush",
     ]);
   });
 
   it("keeps a leaderboard score for the co-op games", () => {
-    for (const id of ["castle-keep", "rainbow-bridge"]) {
+    for (const id of ["castle-keep", "rainbow-bridge", "pancake-rush"]) {
       const game = HUB_GAMES.find((g) => g.id === id);
       expect(game).toMatchObject({ scored: true, hasSound: true });
     }
@@ -21,6 +22,6 @@ describe("HUB_GAMES order", () => {
   it("still lists every game exactly once", () => {
     const ids = HUB_GAMES.map((g) => g.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(13);
+    expect(ids).toHaveLength(14);
   });
 });
