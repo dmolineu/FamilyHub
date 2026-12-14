@@ -9,16 +9,13 @@ import {
   ListTodo,
   Lock,
   type LucideIcon,
-  Power,
   Star,
   Trophy,
   UtensilsCrossed,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
-import { hasScreenHelper } from "@/lib/games-agent";
+import { lazy, Suspense, useState } from "react";
 import { cn } from "@/lib/utils";
 import { type ModuleType, navModuleOf, useAppStore } from "@/stores";
-import { useDisplayStore } from "@/stores/display-store";
 import { useProfileNavBadges } from "./use-profile-remaining-chores";
 
 const ScreenLockSheet = lazy(() =>
@@ -26,35 +23,6 @@ const ScreenLockSheet = lazy(() =>
     default: m.ScreenLockSheet,
   })),
 );
-
-const PowerOffDialog = lazy(() =>
-  import("@/components/shared/power-off-dialog").then((m) => ({
-    default: m.PowerOffDialog,
-  })),
-);
-
-/**
- * True on the wall screen when its Pi helper answers. Only the wall asks, so
- * phones and laptops never reach for a helper they don't have.
- */
-function useScreenHelper(): boolean {
-  const isWall = useDisplayStore((state) => state.mode === "wall");
-  const [present, setPresent] = useState(false);
-  useEffect(() => {
-    if (!isWall) {
-      setPresent(false);
-      return;
-    }
-    let live = true;
-    hasScreenHelper().then((ok) => {
-      if (live) setPresent(ok);
-    });
-    return () => {
-      live = false;
-    };
-  }, [isWall]);
-  return present;
-}
 
 // Keep TabType export for backward compatibility
 export type TabType = ModuleType;
@@ -84,8 +52,6 @@ export function NavigationTabs() {
   const setActiveModule = useAppStore((state) => state.setActiveModule);
   const { choresLeft, stars } = useProfileNavBadges();
   const [isLockOpen, setLockOpen] = useState(false);
-  const [isPowerOpen, setPowerOpen] = useState(false);
-  const canPowerOff = useScreenHelper();
 
   return (
     <>
@@ -138,24 +104,11 @@ export function NavigationTabs() {
           );
         })}
 
-        {canPowerOff && (
-          <button
-            type="button"
-            onClick={() => setPowerOpen(true)}
-            className="mt-auto flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Power className="h-5 w-5" />
-            <span className="text-[10px] font-medium">Power</span>
-          </button>
-        )}
-
         <button
           type="button"
           onClick={() => setLockOpen(true)}
-          className={cn(
-            !canPowerOff && "mt-auto",
-            "flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground",
-          )}
+          // Lock is the rail's bottom item; Power moved to the menu (user, 2026-12-13).
+          className="mt-auto flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <Lock className="h-5 w-5" />
           <span className="text-[10px] font-medium">Lock</span>
@@ -165,12 +118,6 @@ export function NavigationTabs() {
       {isLockOpen && (
         <Suspense fallback={null}>
           <ScreenLockSheet isOpen onClose={() => setLockOpen(false)} />
-        </Suspense>
-      )}
-
-      {isPowerOpen && (
-        <Suspense fallback={null}>
-          <PowerOffDialog onClose={() => setPowerOpen(false)} />
         </Suspense>
       )}
     </>

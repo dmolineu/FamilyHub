@@ -1,7 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { HttpResponse, http } from "msw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AGENT_URL } from "@/lib/games-agent";
 import { useAppStore } from "@/stores";
+import { useDisplayStore } from "@/stores/display-store";
 import { useThemeStore } from "@/stores/theme-store";
-import { setupMswServer } from "@/test/mocks/server";
+import { server, setupMswServer } from "@/test/mocks/server";
 import {
   renderWithUser,
   screen,
@@ -92,6 +95,107 @@ describe("SidebarMenu", () => {
       screen.getByRole("button", { name: /^sign out$/i, hidden: false }),
     );
     expect(logoutSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The wall's Power button (user, 2026-12-09): the Pi 5 has no sleep, so the
+// wall's own helper shuts it down; its power button starts it again. It moved
+// from the rail to the bottom of this menu (user, 2026-12-13).
+describe("SidebarMenu Power (wall only)", () => {
+  beforeEach(() => {
+    seedFamilyStore({
+      name: "Test Family",
+      members: [{ id: "m1", name: "Alice", color: "coral" }],
+    });
+    useAppStore.setState({ isSidebarOpen: true });
+  });
+  afterEach(() => useDisplayStore.setState({ mode: "standard" }));
+
+  function helper({ answers = true } = {}) {
+    const calls: string[] = [];
+    server.use(
+      http.get(`${AGENT_URL}/status`, () =>
+        answers ? HttpResponse.json({ playing: false }) : HttpResponse.error(),
+      ),
+      http.post(`${AGENT_URL}/shutdown`, () => {
+        calls.push("shutdown");
+        return HttpResponse.json({ message: "Turning off." }, { status: 202 });
+      }),
+    );
+    return calls;
+  }
+
+  it("is not offered off the wall", async () => {
+    helper();
+    renderWithUser(<SidebarMenu />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(
+      screen.queryByRole("button", { name: /^power$/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("is not offered on a wall screen without the helper", async () => {
+    useDisplayStore.setState({ mode: "wall" });
+    helper({ answers: false });
+    renderWithUser(<SidebarMenu />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(
+      screen.queryByRole("button", { name: /^power$/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("is the menu's last row, below Sign Out", async () => {
+    useDisplayStore.setState({ mode: "wall" });
+    helper();
+    renderWithUser(<SidebarMenu />);
+    await screen.findByRole("button", { name: /^power$/i });
+    const labels = within(screen.getByRole("navigation"))
+      .getAllByRole("button")
+      .map((button) => button.textContent?.trim());
+    expect(labels.at(-1)).toBe("Power");
+    expect(labels.at(-2)).toBe("Sign Out");
+  });
+
+  it("asks first; Cancel leaves the screen on", async () => {
+    useDisplayStore.setState({ mode: "wall" });
+    const calls = helper();
+    const { user } = renderWithUser(<SidebarMenu />);
+    await user.click(await screen.findByRole("button", { name: /^power$/i }));
+    expect(
+      await screen.findByRole("dialog", { name: /turn off the wall screen/i }),
+    ).toHaveTextContent(/press the button on the Pi/i);
+    await user.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(calls).toEqual([]);
+  });
+
+  // The explanation sat inside the dialog header, a row, so it became a wide
+  // second column beside a squeezed title (user, 2026-12-10).
+  it("puts the explanation under the question, not beside it", async () => {
+    useDisplayStore.setState({ mode: "wall" });
+    helper();
+    const { user } = renderWithUser(<SidebarMenu />);
+    await user.click(await screen.findByRole("button", { name: /^power$/i }));
+    const title = await screen.findByRole("heading", {
+      name: /turn off the wall screen/i,
+    });
+    const explanation = screen.getByText(/the screen goes dark/i);
+    expect(title.parentElement).not.toContainElement(explanation);
+    expect(
+      title.compareDocumentPosition(explanation) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("turns the screen off when confirmed", async () => {
+    useDisplayStore.setState({ mode: "wall" });
+    const calls = helper();
+    const { user } = renderWithUser(<SidebarMenu />);
+    await user.click(await screen.findByRole("button", { name: /^power$/i }));
+    await user.click(
+      await screen.findByRole("button", { name: /^turn off$/i }),
+    );
+    expect(await screen.findByText(/turning off/i)).toBeInTheDocument();
+    expect(calls).toEqual(["shutdown"]);
   });
 });
 

@@ -133,103 +133,26 @@ describe("NavigationTabs", () => {
     ).toBeInTheDocument();
   });
 
-  // The wall's Power button (user, 2026-12-09): the Pi 5 has no sleep, so the
-  // wall's own helper shuts it down; its power button starts it again.
-  describe("Power (wall only)", () => {
+  // Power moved from the rail into the bottom of the menu (user, 2026-12-13);
+  // its tests live in sidebar-menu.test.tsx. Lock is the rail's bottom item now.
+  describe("Power has left the rail", () => {
     setupMswServer();
     afterEach(() => useDisplayStore.setState({ mode: "standard" }));
 
-    function helper({ answers = true } = {}) {
-      const calls: string[] = [];
+    it("shows no Power button on the wall, even with the helper there", async () => {
+      useDisplayStore.setState({ mode: "wall" });
       server.use(
         http.get(`${AGENT_URL}/status`, () =>
-          answers
-            ? HttpResponse.json({ playing: false })
-            : HttpResponse.error(),
+          HttpResponse.json({ playing: false }),
         ),
-        http.post(`${AGENT_URL}/shutdown`, () => {
-          calls.push("shutdown");
-          return HttpResponse.json(
-            { message: "Turning off." },
-            { status: 202 },
-          );
-        }),
       );
-      return calls;
-    }
-
-    it("is not offered off the wall, and never asks for the helper there", () => {
       render(<NavigationTabs />);
-      expect(
-        screen.queryByRole("button", { name: /^power$/i }),
-      ).not.toBeInTheDocument();
-    });
-
-    it("is not offered on a wall screen without the helper", async () => {
-      useDisplayStore.setState({ mode: "wall" });
-      helper({ answers: false });
-      render(<NavigationTabs />);
-      await screen.findByRole("button", { name: /^lock$/i });
+      const lock = await screen.findByRole("button", { name: /^lock$/i });
       await new Promise((r) => setTimeout(r, 50));
       expect(
         screen.queryByRole("button", { name: /^power$/i }),
       ).not.toBeInTheDocument();
-    });
-
-    it("sits just above Lock on the wall", async () => {
-      useDisplayStore.setState({ mode: "wall" });
-      helper();
-      render(<NavigationTabs />);
-      const power = await screen.findByRole("button", { name: /^power$/i });
-      const lock = screen.getByRole("button", { name: /^lock$/i });
-      expect(power.nextElementSibling).toBe(lock);
-      expect(power).toHaveClass("mt-auto");
-      expect(lock).not.toHaveClass("mt-auto");
-    });
-
-    it("asks first; Cancel leaves the screen on", async () => {
-      useDisplayStore.setState({ mode: "wall" });
-      const calls = helper();
-      const { user } = renderWithUser(<NavigationTabs />);
-      await user.click(await screen.findByRole("button", { name: /^power$/i }));
-      expect(
-        await screen.findByRole("dialog", {
-          name: /turn off the wall screen/i,
-        }),
-      ).toHaveTextContent(/press the button on the Pi/i);
-      await user.click(screen.getByRole("button", { name: /cancel/i }));
-      expect(calls).toEqual([]);
-    });
-
-    // The explanation sat inside the dialog header, a row, so it became a wide
-    // second column beside a squeezed title (user, 2026-12-10). It reads as one
-    // block now: the title, then the explanation under it.
-    it("puts the explanation under the question, not beside it", async () => {
-      useDisplayStore.setState({ mode: "wall" });
-      helper();
-      const { user } = renderWithUser(<NavigationTabs />);
-      await user.click(await screen.findByRole("button", { name: /^power$/i }));
-      const title = await screen.findByRole("heading", {
-        name: /turn off the wall screen/i,
-      });
-      const explanation = screen.getByText(/the screen goes dark/i);
-      expect(title.parentElement).not.toContainElement(explanation);
-      expect(
-        title.compareDocumentPosition(explanation) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    });
-
-    it("turns the screen off when confirmed", async () => {
-      useDisplayStore.setState({ mode: "wall" });
-      const calls = helper();
-      const { user } = renderWithUser(<NavigationTabs />);
-      await user.click(await screen.findByRole("button", { name: /^power$/i }));
-      await user.click(
-        await screen.findByRole("button", { name: /^turn off$/i }),
-      );
-      expect(await screen.findByText(/turning off/i)).toBeInTheDocument();
-      expect(calls).toEqual(["shutdown"]);
+      expect(lock).toHaveClass("mt-auto");
     });
   });
 

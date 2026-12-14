@@ -15,7 +15,7 @@ interface PowerOffDialogProps {
 }
 
 /**
- * "Turn off the wall screen?" for the rail's Power button. The Pi 5 has no sleep,
+ * "Turn off the wall screen?" for the menu's Power row. The Pi 5 has no sleep,
  * so off means a full shutdown; the button on the Pi starts it again, which the
  * question says so nobody is left wondering how to bring the screen back.
  */

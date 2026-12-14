@@ -2,6 +2,7 @@ import {
   BarChart3,
   LogOut,
   MessageSquare,
+  Power,
   Radar,
   Settings,
   Wifi,
@@ -65,6 +66,12 @@ const GuestWifiSheet = lazy(() =>
     default: m.GuestWifiSheet,
   })),
 );
+// Turning the wall off is wall-only and rare, so its dialog loads on first use.
+const PowerOffDialog = lazy(() =>
+  import("@/components/shared/power-off-dialog").then((m) => ({
+    default: m.PowerOffDialog,
+  })),
+);
 const CreatePollSheet = lazy(() =>
   import("@/components/home/components/create-poll-sheet").then((m) => ({
     default: m.CreatePollSheet,
@@ -74,6 +81,7 @@ const CreatePollSheet = lazy(() =>
 import { useAppStore, useParentGraceStore } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
 import { InstallAppRow } from "./install-app-row";
+import { useScreenHelper } from "./use-screen-helper";
 
 export function SidebarMenu() {
   const isOpen = useAppStore((state) => state.isSidebarOpen);
@@ -99,6 +107,8 @@ export function SidebarMenu() {
   const [showObservatory, setShowObservatory] = useState(false);
   const [showGuestWifi, setShowGuestWifi] = useState(false);
   const [showCreatePoll, setShowCreatePoll] = useState(false);
+  const [showPowerOff, setShowPowerOff] = useState(false);
+  const canPowerOff = useScreenHelper();
   useBackHandler(showSignOutConfirm, () => setShowSignOutConfirm(false));
   useBackHandler(showObservatory, () => setShowObservatory(false));
 
@@ -162,6 +172,20 @@ export function SidebarMenu() {
       label: "Sign Out",
       action: () => setShowSignOutConfirm(true),
     },
+    // The wall's Power button, moved here from the bottom of the rail (user,
+    // 2026-12-13). Last row, and only where the Pi's helper can turn it off.
+    ...(canPowerOff
+      ? [
+          {
+            icon: Power,
+            label: "Power",
+            action: () => {
+              closeSidebar();
+              setShowPowerOff(true);
+            },
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -387,6 +411,12 @@ export function SidebarMenu() {
             isOpen={showGuestWifi}
             onClose={() => setShowGuestWifi(false)}
           />
+        </Suspense>
+      )}
+
+      {showPowerOff && (
+        <Suspense fallback={null}>
+          <PowerOffDialog onClose={() => setShowPowerOff(false)} />
         </Suspense>
       )}
 
