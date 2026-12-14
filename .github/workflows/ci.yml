@@ -103,8 +103,19 @@ jobs:
     permissions:
       contents: read
       packages: write
+    # One publish at a time, in the order they reach this job; a newer push waits
+    # instead of racing. The tip check below decides who may move `latest`.
+    concurrency:
+      group: publish-docker-main
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
+      # A slower run of an older commit must not replace newer code as `latest`
+      # (2026-12-13: 61ada7b's build finished after f50cc05's and was deployed).
+      # Only main's current tip moves it; the SHA tag is always pushed.
+      - name: Is this commit still the tip of main?
+        id: tip
+        run: echo "is_tip=$(scripts/is-main-tip.sh "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
       - name: Set up Docker Buildx
@@ -123,7 +134,7 @@ jobs:
           # compose stack reads family-hub-api next to family-hub-web.
           images: ghcr.io/${{ github.repository_owner }}/family-hub-web
           tags: |
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ steps.tip.outputs.is_tip == 'true' }}
             type=sha,prefix=
       # Build the amd64 variant locally first and inspect it: no secret files, no
       # secret environment, no secret strings. Only then build for both platforms
