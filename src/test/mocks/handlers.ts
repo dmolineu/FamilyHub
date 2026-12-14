@@ -3843,6 +3843,14 @@ export const handlers = [
 
   http.get(`${API_BASE}/polls`, () => HttpResponse.json(createApiResponse([]))),
 
+  // Learn → Flashcards: no decks unless a test says otherwise.
+  http.get(`${API_BASE}/learn/flashcards/decks`, () =>
+    HttpResponse.json(createApiResponse([])),
+  ),
+  http.get(`${API_BASE}/learn/flashcards/starters`, () =>
+    HttpResponse.json(createApiResponse([])),
+  ),
+
   http.get(`${API_BASE}/photos/on-this-day`, () =>
     HttpResponse.json(createApiResponse([])),
   ),

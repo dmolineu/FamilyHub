@@ -311,6 +311,34 @@ describe("ChoreLogSheet", () => {
     expect(items[0]).toHaveTextContent("-4");
   });
 
+  it("says when points were earned with flashcards", async () => {
+    server.use(
+      http.post(`${API_BASE}/chores/activity`, () =>
+        HttpResponse.json({
+          data: [
+            entry({
+              id: "f1",
+              kind: "FLASHCARDS",
+              choreTemplateId: null,
+              choreTitle: "Flashcards: Times tables",
+              points: 2,
+              actorMemberId: null,
+              actorName: null,
+              occurredAt: "2026-10-26T01:00:00Z",
+            }),
+          ],
+          message: "",
+        }),
+      ),
+    );
+    await open();
+
+    const items = await screen.findAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Flashcards: Times tables");
+    expect(items[0]).toHaveTextContent("Earned with flashcards");
+    expect(items[0]).toHaveTextContent("+2");
+  });
+
   it("shows the kids' points balances", async () => {
     await open();
 

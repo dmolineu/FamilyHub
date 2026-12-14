@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { MemberMultiSelect } from "@/components/ui/member-multi-select";
 import { missingStarterSites } from "@/lib/learn-sites";
 import type { LearnSettings, LearnSite, LearnSiteInput } from "@/lib/types";
+import { FlashcardsManage } from "./flashcards-manage";
 
 const HEADING =
   "text-sm font-semibold uppercase tracking-wider text-muted-foreground";
@@ -553,6 +554,7 @@ export function LearnManage() {
     <div className="space-y-8 py-4">
       <LearnSettingsForm />
       <LearnSitesEditor />
+      <FlashcardsManage />
     </div>
   );
 }

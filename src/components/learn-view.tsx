@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Settings2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useFamilyMembers, useLearnSettings, useLearnSites } from "@/api";
+import { FlashcardsSection } from "@/components/learn/flashcards-section";
 import { LearnManage } from "@/components/learn/learn-manage";
 import { LearnStart } from "@/components/learn/learn-start";
 import { ParentLock } from "@/components/settings/parent-lock";
@@ -155,6 +156,9 @@ export function LearnView() {
         )}
 
         {body}
+
+        {/* Flashcards (Phase 5): practice needs no site list, only Learn switched on. */}
+        {settings?.enabled && <FlashcardsSection personId={personId} />}
       </div>
 
       <ResponsiveFormDialog

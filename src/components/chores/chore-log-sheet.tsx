@@ -48,6 +48,8 @@ function describe(entry: ChoreActivityEntry): string {
       return "Spent on play time";
     case "LEARN":
       return "Spent on Learn time";
+    case "FLASHCARDS":
+      return "Earned with flashcards";
     case "ADJUSTED":
       return `${entry.points > 0 ? "Given" : "Taken away"} by ${actor}${entry.reason ? `: ${entry.reason}` : ""}`;
     case "POINTS_REQUESTED":

@@ -88,3 +88,56 @@ export interface LearnToday {
   usedMinutes: number;
   limitMinutes: number | null;
 }
+
+/**
+ * A flashcard deck (Learn → Flashcards): shared (memberId null) or one member's own.
+ * The counts are for the member asked about: cards due now, new cards still allowed
+ * today, answers today, and whether today's points were already given.
+ */
+export interface FlashcardDeck {
+  id: string;
+  title: string;
+  subject: string | null;
+  memberId: string | null;
+  pointsPerSession: number;
+  starterKey: string | null;
+  cardCount: number;
+  dueCount: number;
+  newCount: number;
+  reviewedToday: number;
+  awardedToday: boolean;
+}
+
+/** A starter deck a parent can add with one tap. */
+export interface FlashcardStarter {
+  key: string;
+  title: string;
+  subject: string;
+  cardCount: number;
+}
+
+/** One card's two sides. */
+export interface Flashcard {
+  id: string;
+  front: string;
+  back: string;
+}
+
+/** The four answers, as the spaced-repetition scheduler takes them. */
+export type FlashcardRating = "AGAIN" | "HARD" | "GOOD" | "EASY";
+
+/** After an answer: when the card comes back, what's left today, points earned. */
+export interface FlashcardReviewResult {
+  dueAt: string;
+  queueLeft: number;
+  reviewedToday: number;
+  pointsAwarded: number;
+}
+
+/** A new deck with its first cards. */
+export interface FlashcardDeckInput {
+  title: string;
+  memberId: string | null;
+  pointsPerSession: number;
+  cards: { front: string; back: string }[];
+}
