@@ -72,7 +72,57 @@ export function paintDropStill(ctx: CanvasRenderingContext2D, frenzy: boolean) {
   ctx.fillRect(-w, CATCHER_Y, 3 * w, 1.8);
 }
 
-function paintDropMoving(
+const LABEL_W = 20;
+const LABEL_H = 5.2;
+/** Pixels per world unit in the cached labels: sharp on the wall's 2560-wide panel. */
+const LABEL_PX_PER_UNIT = 16;
+/** One label per hero slot: its text and image, replaced when the score changes. */
+const labelCache = new Map<
+  HeroSlot,
+  { text: string; canvas: HTMLCanvasElement | null }
+>();
+
+/** A Sibling Vs score label (dark rounded box, white text) with its top-left at (0, 0). */
+function paintScoreLabel(ctx: CanvasRenderingContext2D, text: string) {
+  ctx.fillStyle = "rgba(15,23,42,0.75)";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, LABEL_W, LABEL_H, 2);
+  ctx.fill();
+  ctx.font = "bold 4px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(text, LABEL_W / 2, 2.6);
+}
+
+/**
+ * The hero's score label as a cached image, redrawn only when its text changes.
+ *
+ * Why: on the wall's Pi, three rounded boxes with text drawn fresh every frame held
+ * Sibling Vs at 38 fps while Team Co-op ran at 60 (measured on hubpi 2026-12-13).
+ * Null where no canvas can be made (the caller then draws directly).
+ */
+function scoreLabel(slot: HeroSlot, text: string): HTMLCanvasElement | null {
+  const hit = labelCache.get(slot);
+  if (hit && hit.text === text) return hit.canvas;
+  let canvas: HTMLCanvasElement | null = null;
+  if (typeof document !== "undefined") {
+    const c = document.createElement("canvas");
+    c.width = Math.ceil(LABEL_W * LABEL_PX_PER_UNIT);
+    c.height = Math.ceil(LABEL_H * LABEL_PX_PER_UNIT);
+    const g = c.getContext("2d");
+    if (g) {
+      g.scale(LABEL_PX_PER_UNIT, LABEL_PX_PER_UNIT);
+      paintScoreLabel(g, text);
+      canvas = c;
+    }
+  }
+  labelCache.set(slot, { text, canvas });
+  return canvas;
+}
+
+/** Paints one frame's moving things (falling drops, heroes, Vs score labels, pops) over the still backdrop. */
+export function paintDropMoving(
   ctx: CanvasRenderingContext2D,
   s: DropState,
   heroes: [KidHero, KidHero, KidHero],
@@ -104,19 +154,18 @@ function paintDropMoving(
 
     // In Sibling Vs mode, float each hero's live score pill right above their head
     if (s.mode === "vs") {
-      ctx.font = "bold 4px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = "rgba(15,23,42,0.75)";
-      ctx.beginPath();
-      ctx.roundRect(c.x - 10, CATCHER_Y - HERO_SIZE - 5.5, 20, 5.2, 2);
-      ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(
-        `${hero.name.slice(0, 6)} ${c.score}`,
-        c.x,
-        CATCHER_Y - HERO_SIZE - 2.9,
-      );
+      const text = `${hero.name.slice(0, 6)} ${c.score}`;
+      const left = c.x - LABEL_W / 2;
+      const top = CATCHER_Y - HERO_SIZE - 5.5;
+      const label = scoreLabel(c.slot, text);
+      if (label) {
+        ctx.drawImage(label, left, top, LABEL_W, LABEL_H);
+      } else {
+        ctx.save();
+        ctx.translate(left, top);
+        paintScoreLabel(ctx, text);
+        ctx.restore();
+      }
     }
   }
 
