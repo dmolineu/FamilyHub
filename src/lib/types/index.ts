@@ -14,6 +14,7 @@ export * from "./learn";
 export * from "./lists";
 export * from "./mealie";
 export * from "./meals";
+export * from "./movie-night";
 export * from "./photos";
 export * from "./recipes";
 export * from "./rewards";

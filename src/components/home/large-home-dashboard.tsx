@@ -15,6 +15,7 @@ import { FamilyProgressRings } from "./components/family-progress-rings";
 import { LargeNowHero } from "./components/large-now-hero";
 import { LargeStateStrip } from "./components/large-state-strip";
 import { LargeTodayRail } from "./components/large-today-rail";
+import { MovieNightCard } from "./components/movie-night-card";
 import { OnThisDayCard } from "./components/on-this-day-card";
 import { WeatherCard } from "./components/weather-card";
 import { useLargeHomeSummaries } from "./hooks/use-large-home-summaries";
@@ -128,6 +129,7 @@ export function LargeHomeDashboard({
           <CountdownChips />
           <FamilyProgressRings />
           <FamilyPollCard />
+          <MovieNightCard />
           <OnThisDayCard />
           <WeatherCard
             variant="large"
