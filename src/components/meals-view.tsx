@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMealsBoard, useRecipes, useSaveMealPlan } from "@/api";
 import { ApiException } from "@/api/client";
 import { AddIngredientsContainer } from "@/components/meals/add-ingredients-container";
+import { AutoDraftButton } from "@/components/meals/auto-draft-button";
 import { MealBoardActions } from "@/components/meals/meal-board-actions";
 import {
   MealComposerSheet,
@@ -553,11 +554,14 @@ export function MealsView() {
 
   const boardActions =
     persistedBoard && !readOnly ? (
-      <MealBoardActions
-        canAddIngredients={canAddIngredients}
-        onAddIngredients={() => setAddIngredientsOpen(true)}
-        onFillEmptySlots={() => setScopeOpen(true)}
-      />
+      <>
+        <AutoDraftButton weekStartDate={visibleWeekStartDate} />
+        <MealBoardActions
+          canAddIngredients={canAddIngredients}
+          onAddIngredients={() => setAddIngredientsOpen(true)}
+          onFillEmptySlots={() => setScopeOpen(true)}
+        />
+      </>
     ) : null;
 
   // Recipes lives inside Meals (user, 2026-12-13): the toggle sits just left of Open

@@ -3851,6 +3851,11 @@ export const handlers = [
     HttpResponse.json(createApiResponse([])),
   ),
 
+  // Auto-Draft Week: not set up unless a test says otherwise.
+  http.get(`${API_BASE}/meals/auto-draft/status`, () =>
+    HttpResponse.json(createApiResponse({ available: false, reason: "" })),
+  ),
+
   // Movie Night: off unless a test says otherwise.
   http.get(`${API_BASE}/movie-night/config`, () =>
     HttpResponse.json(createApiResponse({ enabled: false })),
