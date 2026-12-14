@@ -11,6 +11,7 @@ const TOPIC_QUERY_KEYS: Record<string, ReadonlyArray<readonly string[]>> = {
   messages: [["wall-messages"], ["alerts"]],
   games: [["games"], ["alerts"]],
   alerts: [["alerts"]],
+  extensions: [["extensions"]],
 };
 
 /**

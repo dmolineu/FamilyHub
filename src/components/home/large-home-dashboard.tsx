@@ -9,6 +9,7 @@ import type { CalendarEvent } from "@/lib/types";
 import { useAppStore, useThemeStore } from "@/stores";
 import { BirthdaysCard } from "./components/birthdays-card";
 import { CountdownChips } from "./components/countdown-chips";
+import { ExtensionStrip } from "./components/extension-strip";
 import { FamilyPollCard } from "./components/family-poll-card";
 import { FamilyProgressRings } from "./components/family-progress-rings";
 import { LargeNowHero } from "./components/large-now-hero";
@@ -122,6 +123,7 @@ export function LargeHomeDashboard({
               Home
             </h1>
           </div>
+          <ExtensionStrip />
           <BirthdaysCard />
           <CountdownChips />
           <FamilyProgressRings />
