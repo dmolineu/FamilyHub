@@ -11,6 +11,7 @@ import type { Puzzle } from "./logic/pupduku";
 import { MemoryMatchGame } from "./memory-match-game";
 import { MoleBopGame } from "./mole-bop-game";
 import { PupdukuGame } from "./pupduku-game";
+import { RainbowBridgeGame } from "./rainbow-bridge-game";
 import { SlideMergeGame } from "./slide-merge-game";
 import { TagTeamDashGame } from "./tag-team-dash-game";
 import { TreasureDropGame } from "./treasure-drop-game";
@@ -729,6 +730,46 @@ describe("Castle Keep", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+describe("Rainbow Bridge", () => {
+  beforeEach(fakeCanvasLayout);
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("gives each picked kid a pad to hold, and the walk ends when the hearts run out", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<RainbowBridgeGame rng={() => 0.5} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Spark/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+
+    const players = screen.getByRole("list", { name: "Players" });
+    expect(within(players).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByRole("img", { name: "3 hearts" })).toBeInTheDocument();
+
+    const pad = screen.getByRole("button", { name: /Hold Spark's rainbow/ });
+    expect(pad).toHaveAttribute("aria-pressed", "false");
+    fireEvent.pointerDown(pad);
+    expect(pad).toHaveAttribute("aria-pressed", "true");
+    fireEvent.pointerUp(pad);
+    expect(pad).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByRole("button", { name: /Hold Dash's rainbow/ }),
+    ).toBeInTheDocument();
+
+    // Nobody holds a plank: every gap is a fall.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/out of hearts/i);
+    expect(screen.getByRole("button", { name: "Again" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Pick players" }),
+    ).toBeInTheDocument();
   });
 });
 

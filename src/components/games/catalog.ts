@@ -30,6 +30,11 @@ const TreasureDropGame = lazy(() =>
 const CastleKeepGame = lazy(() =>
   import("./castle-keep-game").then((m) => ({ default: m.CastleKeepGame })),
 );
+const RainbowBridgeGame = lazy(() =>
+  import("./rainbow-bridge-game").then((m) => ({
+    default: m.RainbowBridgeGame,
+  })),
+);
 
 /** What the player hands every game. */
 export interface HubGameProps {
@@ -82,6 +87,15 @@ export const HUB_GAMES: readonly HubGame[] = [
     blurb: "1 to 3 kids guard the castle wall together",
     emoji: "🏰",
     component: CastleKeepGame,
+    scored: true,
+    hasSound: true,
+  },
+  {
+    id: "rainbow-bridge",
+    name: "Rainbow Bridge",
+    blurb: "Hold your colour to keep the hero's bridge up",
+    emoji: "🌈",
+    component: RainbowBridgeGame,
     scored: true,
     hasSound: true,
   },
