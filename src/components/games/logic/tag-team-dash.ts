@@ -7,6 +7,9 @@
  *   - Slot 2 ("shield"): rugged dino-rover armor that crushes obstacles and leaves 1 shield.
  * Every swap also makes the new hero invincible for 5 seconds, longer than the burst, so a
  * kid who tags in front of an obstacle is never punished for the swap itself.
+ * When 2 or 3 kids take turns, swaps cycle only through those kids and every swap is a
+ * hand-off: the run freezes for 3 seconds so the next kid can step up, then waits for Go.
+ * A kid playing alone keeps the instant swaps through all three heroes.
  * Easy mode runs slower with wider gaps and scores half, so younger kids enjoy long runs
  * while older kids compete on Normal for top leaderboard records.
  */
@@ -20,6 +23,8 @@ export const DASH_BURST_MS = 3200;
 export const DASH_HURT_MS = 950;
 /** How long a freshly swapped-in hero runs through obstacles without losing a heart. */
 export const DASH_SWAP_INVINCIBLE_MS = 5000;
+/** How long a hand-off freezes the run before the Go button works. */
+export const DASH_HANDOFF_PAUSE_MS = 3000;
 
 export type HeroSlot = 0 | 1 | 2;
 export type BurstKind = "blitz" | "magnet" | "shield";
@@ -63,6 +68,14 @@ export interface DashState {
   hurtMs: number;
   /** Time left after a hero swap during which obstacles pass through harmlessly. */
   invincibleMs: number;
+  /** Hero slots a swap cycles through, in order. */
+  rotation: HeroSlot[];
+  /** True when 2+ kids take turns, so each swap is a paused hand-off. */
+  pauseOnSwap: boolean;
+  /** True while the run is frozen for a hand-off, until the next kid taps Go. */
+  awaitingGo: boolean;
+  /** Time left before Go works during a hand-off. */
+  handoffMs: number;
   distance: number;
   nextDistancePointAt: number;
   rawScore: number;
@@ -91,11 +104,19 @@ export function burstForSlot(slot: HeroSlot): BurstKind {
 export function newDashState(opts?: {
   startSlot?: HeroSlot;
   easy?: boolean;
+  /** The kids taking turns; 2+ makes every swap a paused hand-off between them. */
+  players?: HeroSlot[];
 }): DashState {
   const easy = opts?.easy ?? false;
+  const startSlot = opts?.startSlot ?? 0;
+  const players = [...new Set(opts?.players ?? [])].sort(
+    (a, b) => a - b,
+  ) as HeroSlot[];
+  const teamTurns = players.length >= 2;
+  const rotation: HeroSlot[] = teamTurns ? players : [0, 1, 2];
   return {
     easy,
-    activeSlot: opts?.startSlot ?? 0,
+    activeSlot: rotation.includes(startSlot) ? startSlot : rotation[0],
     hearts: 3,
     y: DASH_GROUND_Y,
     vy: 0,
@@ -106,6 +127,10 @@ export function newDashState(opts?: {
     tagCooldownMs: 0,
     hurtMs: 0,
     invincibleMs: 0,
+    rotation,
+    pauseOnSwap: teamTurns,
+    awaitingGo: false,
+    handoffMs: 0,
     distance: 0,
     nextDistancePointAt: 12,
     rawScore: 0,
@@ -130,7 +155,7 @@ export function dashFinalScore(state: DashState): number {
 
 /** Tap or Space/Up: jump from the ground, or double-jump once in mid-air. */
 export function jumpDash(state: DashState): DashState {
-  if (state.over || state.jumpsUsed >= 2) {
+  if (state.over || state.awaitingGo || state.jumpsUsed >= 2) {
     return { ...state, events: [] };
   }
   const first = state.jumpsUsed === 0 && state.y >= DASH_GROUND_Y - 2;
@@ -146,12 +171,29 @@ export function jumpDash(state: DashState): DashState {
   };
 }
 
+/** The hero the next swap brings in: the next kid in the rotation, wrapping around. */
+export function nextDashSlot(state: DashState): HeroSlot {
+  const { rotation, activeSlot } = state;
+  const at = rotation.indexOf(activeSlot);
+  return rotation[(at + 1) % rotation.length];
+}
+
+/** Go: ends a hand-off pause once its 3 seconds are up; does nothing before that. */
+export function resumeDash(state: DashState): DashState {
+  if (!state.awaitingGo || state.handoffMs > 0) {
+    return { ...state, events: [] };
+  }
+  return { ...state, awaitingGo: false, events: [] };
+}
+
 function applyTag(state: DashState, freeFromToken: boolean): DashState {
-  const nextSlot = ((state.activeSlot + 1) % 3) as HeroSlot;
+  const nextSlot = nextDashSlot(state);
   const kind = burstForSlot(nextSlot);
   return {
     ...state,
     activeSlot: nextSlot,
+    awaitingGo: state.pauseOnSwap,
+    handoffMs: state.pauseOnSwap ? DASH_HANDOFF_PAUSE_MS : 0,
     burstKind: kind,
     burstMs: DASH_BURST_MS,
     shieldArmed: kind === "shield" ? true : state.shieldArmed,
@@ -179,7 +221,7 @@ function applyTag(state: DashState, freeFromToken: boolean): DashState {
 
 /** Swaps in the next sibling and triggers their signature burst when TAG is ready. */
 export function tagDash(state: DashState): DashState {
-  if (state.over || state.tagCooldownMs > 0) {
+  if (state.over || state.awaitingGo || state.tagCooldownMs > 0) {
     return { ...state, events: [] };
   }
   return applyTag(state, false);
@@ -197,6 +239,15 @@ export function tickDash(
   rng: () => number = Math.random,
 ): DashState {
   if (state.over || dtMs <= 0) return { ...state, events: [] };
+  // A hand-off freezes the whole run (burst, invincibility and cooldown included);
+  // only the countdown to Go keeps running.
+  if (state.awaitingGo) {
+    return {
+      ...state,
+      handoffMs: Math.max(0, state.handoffMs - dtMs),
+      events: [],
+    };
+  }
 
   const events: SoundName[] = [];
   const elapsedMs = state.elapsedMs + dtMs;
@@ -207,6 +258,8 @@ export function tickDash(
   let hurtMs = Math.max(0, state.hurtMs - dtMs);
   let invincibleMs = Math.max(0, state.invincibleMs - dtMs);
   let activeSlot = state.activeSlot;
+  let awaitingGo = false;
+  let handoffMs = 0;
   let finalBurstKind = burstKind;
   let finalBurstMs = burstMs;
   let shieldArmed = state.shieldArmed;
@@ -321,7 +374,11 @@ export function tickDash(
       continue;
     }
     if (it.kind === "highfive") {
-      activeSlot = ((activeSlot + 1) % 3) as HeroSlot;
+      activeSlot = nextDashSlot({ ...state, activeSlot });
+      if (state.pauseOnSwap) {
+        awaitingGo = true;
+        handoffMs = DASH_HANDOFF_PAUSE_MS;
+      }
       finalBurstKind = burstForSlot(activeSlot);
       finalBurstMs = DASH_BURST_MS;
       if (finalBurstKind === "shield") shieldArmed = true;
@@ -418,6 +475,10 @@ export function tickDash(
     tagCooldownMs,
     hurtMs,
     invincibleMs,
+    rotation: state.rotation,
+    pauseOnSwap: state.pauseOnSwap,
+    awaitingGo,
+    handoffMs,
     distance,
     nextDistancePointAt,
     rawScore,

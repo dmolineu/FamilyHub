@@ -622,6 +622,34 @@ describe("Tag-Team Dash", () => {
     unmount();
     expect(onScore).toHaveBeenCalled();
   });
+
+  it("with 2 kids picked, a TAG pauses for the next kid, and Go resumes after 3 seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<TagTeamDashGame rng={() => 0.99} />);
+    const dash = screen.getByRole("button", { name: /^Dash/ });
+    const spark = screen.getByRole("button", { name: /^Spark/ });
+    expect(dash).toHaveAttribute("aria-pressed", "true");
+    expect(spark).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(spark);
+    expect(spark).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /^TAG Spark/ }));
+    const handoff = screen.getByRole("dialog", { name: /Spark's turn/ });
+    expect(within(handoff).getByRole("button", { name: /^Go/ })).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: /^TAG|Recharging/ }),
+    ).toBeNull();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3200);
+    });
+    const go = within(handoff).getByRole("button", { name: "Go!" });
+    expect(go).toBeEnabled();
+    fireEvent.click(go);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Recharging…" })).toBeDisabled();
+  });
 });
 
 describe("Treasure Drop", () => {

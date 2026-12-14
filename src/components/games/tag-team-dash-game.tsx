@@ -1,9 +1,10 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { usePrefersReducedMotion } from "@/hooks";
 import { playSound } from "@/lib/game-sound";
 import { haptics } from "@/lib/haptics";
+import { cn } from "@/lib/utils";
 import type { HubGameProps } from "./catalog";
 import { usePlayfield } from "./engine/playfield";
 import { useGameLoop } from "./engine/use-game-loop";
@@ -24,6 +25,8 @@ import {
   type HeroSlot,
   jumpDash,
   newDashState,
+  nextDashSlot,
+  resumeDash,
   tagDash,
   tickDash,
 } from "./logic/tag-team-dash";
@@ -299,13 +302,45 @@ export function dashViewKey(s: DashState | null): string {
     s.burstKind ?? "",
     s.easy,
     s.over,
+    s.awaitingGo,
+    Math.ceil(s.handoffMs / 1000),
   ].join("|");
+}
+
+/** A hero's round portrait (pack picture, or their initial on their colour). */
+function HeroPortrait({ hero, large }: { hero: KidHero; large?: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "flex items-center justify-center overflow-hidden rounded-full border-2 border-white shadow",
+        large ? "h-24 w-24" : "h-12 w-12",
+      )}
+      style={{ backgroundColor: hero.colorHex }}
+    >
+      {hero.portraitSrc ? (
+        <img
+          src={hero.portraitSrc}
+          alt=""
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <span
+          className={cn("font-bold text-white", large ? "text-4xl" : "text-xl")}
+        >
+          {hero.name.charAt(0).toUpperCase()}
+        </span>
+      )}
+    </div>
+  );
 }
 
 /**
  * Tag-Team Dash: tap to jump (and double-jump!) with all three kid heroes sharing
  * three hearts. Tap TAG! or grab a High-Five badge to swap siblings and fire their
  * burst power. Easy mode runs slower and scores half for younger players.
+ * Picking 2 or 3 kids who take turns makes each swap a hand-off: the run freezes for
+ * 3 seconds so the next kid can get in place, then waits for them to tap Go.
  */
 export function TagTeamDashGame({
   onScore,
@@ -313,6 +348,7 @@ export function TagTeamDashGame({
   rng = Math.random,
 }: HubGameProps & { rng?: () => number }) {
   const { heroes, startSlot } = useKidHeroes(playerMemberId);
+  const [players, setPlayers] = useState<HeroSlot[]>([startSlot]);
   const [state, change] = useLiveState<DashState | null>(
     () => null,
     dashViewKey,
@@ -322,6 +358,7 @@ export function TagTeamDashGame({
 
   const over = state?.over ?? false;
   const running = state !== null && !over;
+  const awaitingGo = running && (state?.awaitingGo ?? false);
   const shownScore = state ? dashFinalScore(state) : 0;
   useReportScore(onScore, shownScore, state === null || over);
 
@@ -361,10 +398,17 @@ export function TagTeamDashGame({
     play(change((s) => (s ? tagDash(s) : s)));
   }, [running, change, play]);
 
+  const doGo = useCallback(() => {
+    change((s) => (s ? resumeDash(s) : s));
+  }, [change]);
+
   useEffect(() => {
     if (!running) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === " " || event.key === "ArrowUp") {
+      if (event.key === "Enter" && awaitingGo) {
+        event.preventDefault();
+        doGo();
+      } else if (event.key === " " || event.key === "ArrowUp") {
         event.preventDefault();
         doJump();
       } else if (
@@ -378,16 +422,25 @@ export function TagTeamDashGame({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [running, doJump, doTag]);
+  }, [running, awaitingGo, doJump, doTag, doGo]);
+
+  const togglePlayer = (slot: HeroSlot) => {
+    setPlayers((prev) => {
+      if (prev.includes(slot)) {
+        return prev.length > 1 ? prev.filter((p) => p !== slot) : prev;
+      }
+      return [...prev, slot].sort((a, b) => a - b) as HeroSlot[];
+    });
+  };
 
   const start = (easy: boolean) => {
-    change(() => newDashState({ startSlot, easy }));
+    change(() => newDashState({ startSlot, easy, players }));
   };
 
   const activeHero = heroes[state?.activeSlot ?? startSlot];
-  const nextSlot = (((state?.activeSlot ?? startSlot) + 1) % 3) as HeroSlot;
-  const nextHero = heroes[nextSlot];
+  const nextHero = heroes[state ? nextDashSlot(state) : startSlot];
   const tagReady = running && (state?.tagCooldownMs ?? 1) <= 0;
+  const goInSeconds = Math.ceil((state?.handoffMs ?? 0) / 1000);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3 sm:p-4">
@@ -419,7 +472,7 @@ export function TagTeamDashGame({
           }}
         />
 
-        {running && (
+        {running && !awaitingGo && (
           <Button
             type="button"
             disabled={!tagReady}
@@ -433,33 +486,40 @@ export function TagTeamDashGame({
 
         {state === null && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/50 p-4 text-center">
-            <div className="flex items-center justify-center gap-4">
-              {heroes.map((h) => (
-                <div key={h.slot} className="flex flex-col items-center gap-1">
-                  <div
-                    className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-white shadow"
-                    style={{ backgroundColor: h.colorHex }}
-                  >
-                    {h.portraitSrc ? (
-                      <img
-                        src={h.portraitSrc}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <span className="text-2xl font-bold text-white">
-                        {h.name.charAt(0).toUpperCase()}
-                      </span>
+            <p className="text-lg font-semibold text-white">
+              Who's playing? Tap each kid taking turns.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {heroes.map((h) => {
+                const on = players.includes(h.slot);
+                return (
+                  <button
+                    key={h.slot}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => togglePlayer(h.slot)}
+                    className={cn(
+                      "flex min-h-24 min-w-28 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-3 py-2 transition",
+                      on
+                        ? "border-amber-300 bg-white/20 text-white scale-[1.03]"
+                        : "border-white/25 bg-black/30 text-white/60",
                     )}
-                  </div>
-                  <span className="text-sm font-bold text-white">{h.name}</span>
-                  <span className="text-xs text-amber-200">{h.powerLabel}</span>
-                </div>
-              ))}
+                  >
+                    <HeroPortrait hero={h} />
+                    <span className="text-sm font-bold">{h.name}</span>
+                    <span className="text-xs text-amber-200">
+                      {h.powerLabel}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
             <p className="max-w-lg text-base font-medium text-white sm:text-lg">
               Tap anywhere to jump and double-jump! Tap TAG to swap siblings and
               fire their special power.
+              {players.length >= 2
+                ? " Every swap pauses so the next kid can get ready."
+                : ""}
             </p>
             <div className="flex flex-wrap justify-center gap-3">
               <Button
@@ -476,6 +536,30 @@ export function TagTeamDashGame({
                 Start Easy
               </Button>
             </div>
+          </div>
+        )}
+
+        {awaitingGo && (
+          <div
+            role="dialog"
+            aria-label={`${activeHero.name}'s turn`}
+            className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/60 p-4 text-center"
+          >
+            <HeroPortrait hero={activeHero} large />
+            <p className="text-3xl font-bold text-white">
+              {activeHero.name}'s turn!
+            </p>
+            <p className="text-lg text-white/85">
+              {goInSeconds > 0 ? "Get in place…" : "Ready? Tap Go!"}
+            </p>
+            <Button
+              type="button"
+              disabled={goInSeconds > 0}
+              onClick={doGo}
+              className="min-h-16 min-w-48 rounded-2xl text-2xl font-bold shadow-lg"
+            >
+              {goInSeconds > 0 ? `Go in ${goInSeconds}` : "Go!"}
+            </Button>
           </div>
         )}
 
@@ -500,6 +584,13 @@ export function TagTeamDashGame({
                 onClick={() => start(!state.easy)}
               >
                 {state.easy ? "Try Normal" : "Try Easy"}
+              </Button>
+              <Button
+                variant="secondary"
+                className="min-h-12 text-lg"
+                onClick={() => change(() => null)}
+              >
+                Pick players
               </Button>
             </div>
           </div>

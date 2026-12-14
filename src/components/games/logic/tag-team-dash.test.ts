@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DASH_GROUND_Y,
+  DASH_HANDOFF_PAUSE_MS,
   DASH_RUNNER_X,
   DASH_SWAP_INVINCIBLE_MS,
   DASH_TAG_COOLDOWN_MS,
@@ -8,6 +9,8 @@ import {
   dashFinalScore,
   jumpDash,
   newDashState,
+  nextDashSlot,
+  resumeDash,
   tagDash,
   tickDash,
 } from "./tag-team-dash";
@@ -210,6 +213,97 @@ describe("tag-team-dash logic", () => {
 
     it("a new game starts without invincibility", () => {
       expect(newDashState().invincibleMs).toBe(0);
+    });
+  });
+  describe("hand-off pause when 2 or more kids take turns", () => {
+    const highFiveHere = {
+      id: 1,
+      x: DASH_RUNNER_X,
+      y: DASH_GROUND_Y - 7.5,
+      kind: "highfive" as const,
+      slot: 1 as const,
+    };
+
+    it("forces a 3 second pause", () => {
+      expect(DASH_HANDOFF_PAUSE_MS).toBe(3000);
+    });
+
+    it("a solo run keeps today's game: swaps cycle all 3 heroes with no pause", () => {
+      let s = newDashState({ startSlot: 0, players: [0] });
+      expect(nextDashSlot(s)).toBe(1);
+      s = tagDash(s);
+      expect(s.activeSlot).toBe(1);
+      expect(s.awaitingGo).toBe(false);
+      expect(newDashState().awaitingGo).toBe(false);
+    });
+
+    it("swaps cycle only through the kids who are playing", () => {
+      let s = newDashState({ startSlot: 0, players: [0, 2] });
+      expect(nextDashSlot(s)).toBe(2);
+      s = resumeDash(tickDash(tagDash(s), DASH_HANDOFF_PAUSE_MS, () => 0.99));
+      expect(s.activeSlot).toBe(2);
+      expect(nextDashSlot(s)).toBe(0);
+    });
+
+    it("starts on the playing member's hero, or the first picked kid if they are not playing", () => {
+      expect(newDashState({ startSlot: 2, players: [1, 2] }).activeSlot).toBe(
+        2,
+      );
+      expect(newDashState({ startSlot: 0, players: [1, 2] }).activeSlot).toBe(
+        1,
+      );
+    });
+
+    it("TAG pauses the run: nothing moves, jump and TAG do nothing, only the countdown runs", () => {
+      let s = newDashState({ startSlot: 0, players: [0, 1] });
+      s = tickDash(s, 500, () => 0.99);
+      s = tagDash(s);
+      expect(s.awaitingGo).toBe(true);
+      expect(s.handoffMs).toBe(DASH_HANDOFF_PAUSE_MS);
+      const frozen = {
+        ...s,
+        obstacles: [{ id: 99, x: 80, w: 7, h: 11, kind: 0 as const }],
+      };
+
+      const after = tickDash(frozen, 1000, () => 0.99);
+      expect(after.handoffMs).toBe(DASH_HANDOFF_PAUSE_MS - 1000);
+      expect(after.distance).toBe(frozen.distance);
+      expect(after.elapsedMs).toBe(frozen.elapsedMs);
+      expect(after.obstacles[0].x).toBe(80);
+      expect(after.burstMs).toBe(frozen.burstMs);
+      expect(after.invincibleMs).toBe(DASH_SWAP_INVINCIBLE_MS);
+
+      expect(jumpDash(after).jumpsUsed).toBe(after.jumpsUsed);
+      expect(tagDash({ ...after, tagCooldownMs: 0 }).activeSlot).toBe(
+        after.activeSlot,
+      );
+    });
+
+    it("Go does nothing until the 3 seconds are up, then resumes the run", () => {
+      let s = tagDash(newDashState({ startSlot: 0, players: [0, 1] }));
+      s = tickDash(s, DASH_HANDOFF_PAUSE_MS - 1, () => 0.99);
+      expect(resumeDash(s).awaitingGo).toBe(true);
+      s = tickDash(s, 1, () => 0.99);
+      expect(s.handoffMs).toBe(0);
+      s = resumeDash(s);
+      expect(s.awaitingGo).toBe(false);
+      const moved = tickDash(s, 100, () => 0.99);
+      expect(moved.distance).toBeGreaterThan(s.distance);
+    });
+
+    it("a High-Five badge hands over with the same pause, to the next playing kid", () => {
+      let s = newDashState({ startSlot: 0, players: [0, 2] });
+      s = tickDash({ ...s, items: [highFiveHere] }, 20, () => 0.99);
+      expect(s.activeSlot).toBe(2);
+      expect(s.awaitingGo).toBe(true);
+      expect(s.handoffMs).toBe(DASH_HANDOFF_PAUSE_MS);
+    });
+
+    it("a solo High-Five swaps without a pause", () => {
+      let s = newDashState({ startSlot: 0, players: [0] });
+      s = tickDash({ ...s, items: [highFiveHere] }, 20, () => 0.99);
+      expect(s.activeSlot).toBe(1);
+      expect(s.awaitingGo).toBe(false);
     });
   });
 });
