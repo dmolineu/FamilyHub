@@ -84,3 +84,14 @@ describe("SideSheet back-handler", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
+
+describe("SideSheet scrolling", () => {
+  // The panel is viewport-height; on a short laptop window the menu's lower rows
+  // (Settings, Sleep, Power) fell below the edge with no way to reach them. jsdom
+  // has no layout, so the guard is the class that makes the panel itself scroll.
+  it("scrolls its own content when it is taller than the window", () => {
+    const { panel } = renderSheet();
+    expect(panel).toHaveClass("overflow-y-auto");
+    expect(panel).toHaveClass("overscroll-contain");
+  });
+});

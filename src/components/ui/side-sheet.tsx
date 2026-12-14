@@ -104,6 +104,9 @@ export function SideSheet({
           }
           className={cn(
             "fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col bg-card shadow-2xl",
+            // Scroll the panel itself: on a short window the lower menu rows would
+            // otherwise sit past the edge. overscroll-contain keeps the page still.
+            "overflow-y-auto overscroll-contain",
             "[padding-top:env(safe-area-inset-top)] [padding-bottom:env(safe-area-inset-bottom)]",
             "data-[state=open]:animate-in data-[state=closed]:animate-out duration-200",
             "data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left",
