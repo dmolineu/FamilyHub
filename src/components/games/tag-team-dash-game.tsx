@@ -98,7 +98,75 @@ export function paintDashStill(
   ctx.fillRect(-w, DASH_GROUND_Y, 3 * w, 2.2);
 }
 
-function paintDashMoving(
+/** Pixels per world unit in cached sprites: sharp on the wall's 2560-wide panel. */
+const SPRITE_PX_PER_UNIT = 16;
+/** Room around a sprite for its outline, in world units. */
+const SPRITE_PAD = 1;
+const RING_RADIUS = HERO_SIZE * 0.7;
+const spriteCache = new Map<string, HTMLCanvasElement | null>();
+
+/**
+ * Draws `paint` once into a small canvas of `w` x `h` world units (plus SPRITE_PAD on
+ * each side, with `paint` drawing from (0, 0)) and returns it from then on.
+ *
+ * Why: on the wall's Pi, curved outlines drawn fresh every frame were the cost. The
+ * obstacles' rounded edges held Tag-Team Dash in the 30s and the swap ring took it to
+ * about 18 fps; as cached images it holds 60 (measured on hubpi 2026-12-13). Null where
+ * no canvas can be made (the caller then draws directly).
+ */
+function cachedSprite(
+  key: string,
+  w: number,
+  h: number,
+  paint: (g: CanvasRenderingContext2D) => void,
+): HTMLCanvasElement | null {
+  if (spriteCache.has(key)) return spriteCache.get(key) ?? null;
+  let canvas: HTMLCanvasElement | null = null;
+  if (typeof document !== "undefined") {
+    const c = document.createElement("canvas");
+    c.width = Math.ceil((w + 2 * SPRITE_PAD) * SPRITE_PX_PER_UNIT);
+    c.height = Math.ceil((h + 2 * SPRITE_PAD) * SPRITE_PX_PER_UNIT);
+    const g = c.getContext("2d");
+    if (g) {
+      g.scale(SPRITE_PX_PER_UNIT, SPRITE_PX_PER_UNIT);
+      g.translate(SPRITE_PAD, SPRITE_PAD);
+      paint(g);
+      canvas = c;
+    }
+  }
+  spriteCache.set(key, canvas);
+  return canvas;
+}
+
+/** One obstacle with its top-left corner at (0, 0). */
+function paintObstacle(
+  ctx: CanvasRenderingContext2D,
+  kind: 0 | 1 | 2,
+  w: number,
+  h: number,
+) {
+  ctx.fillStyle = kind === 0 ? "#ef4444" : kind === 1 ? "#f97316" : "#64748b";
+  ctx.strokeStyle = "#1f2937";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, w, h, 1.4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.45)";
+  ctx.fillRect(1, 1.5, w - 2, 1.4);
+}
+
+/** The gold invincibility ring, in a square of side 2 * RING_RADIUS from (0, 0). */
+function paintRing(ctx: CanvasRenderingContext2D) {
+  ctx.strokeStyle = "rgba(253,224,71,0.9)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(RING_RADIUS, RING_RADIUS, RING_RADIUS, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+/** Paints one frame's moving things (track dashes, obstacles, items, hero, pops) over the still backdrop. */
+export function paintDashMoving(
   ctx: CanvasRenderingContext2D,
   s: DashState,
   heroes: [KidHero, KidHero, KidHero],
@@ -111,19 +179,29 @@ function paintDashMoving(
     ctx.fillRect(gx, DASH_GROUND_Y + 5, 7, 1.4);
   }
 
-  // Obstacles
+  // Obstacles: copies of one cached image per kind (see cachedSprite).
   for (const o of s.obstacles) {
     const top = DASH_GROUND_Y - o.h;
-    ctx.fillStyle =
-      o.kind === 0 ? "#ef4444" : o.kind === 1 ? "#f97316" : "#64748b";
-    ctx.strokeStyle = "#1f2937";
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.roundRect(o.x, top, o.w, o.h, 1.4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "rgba(255,255,255,0.45)";
-    ctx.fillRect(o.x + 1, top + 1.5, o.w - 2, 1.4);
+    const sprite = cachedSprite(
+      `obstacle-${o.kind}-${o.w}x${o.h}`,
+      o.w,
+      o.h,
+      (g) => paintObstacle(g, o.kind, o.w, o.h),
+    );
+    if (sprite) {
+      ctx.drawImage(
+        sprite,
+        o.x - SPRITE_PAD,
+        top - SPRITE_PAD,
+        o.w + 2 * SPRITE_PAD,
+        o.h + 2 * SPRITE_PAD,
+      );
+    } else {
+      ctx.save();
+      ctx.translate(o.x, top);
+      paintObstacle(ctx, o.kind, o.w, o.h);
+      ctx.restore();
+    }
   }
 
   // Collectibles
@@ -168,17 +246,24 @@ function paintDashMoving(
     !reduceMotion && pose === "oops" ? Math.sin(s.elapsedMs / 45) * 0.16 : 0;
   // After a swap the hero is invincible: a gold ring, plus a flicker unless motion is reduced.
   if (s.invincibleMs > 0) {
-    ctx.strokeStyle = "rgba(253,224,71,0.9)";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.arc(
-      DASH_RUNNER_X,
-      s.y - HERO_SIZE * 0.48,
-      HERO_SIZE * 0.7,
-      0,
-      Math.PI * 2,
-    );
-    ctx.stroke();
+    const d = 2 * RING_RADIUS;
+    const ring = cachedSprite("swap-ring", d, d, paintRing);
+    const left = DASH_RUNNER_X - RING_RADIUS;
+    const top = s.y - HERO_SIZE * 0.48 - RING_RADIUS;
+    if (ring) {
+      ctx.drawImage(
+        ring,
+        left - SPRITE_PAD,
+        top - SPRITE_PAD,
+        d + 2 * SPRITE_PAD,
+        d + 2 * SPRITE_PAD,
+      );
+    } else {
+      ctx.save();
+      ctx.translate(left, top);
+      paintRing(ctx);
+      ctx.restore();
+    }
   }
   const flicker =
     !reduceMotion &&

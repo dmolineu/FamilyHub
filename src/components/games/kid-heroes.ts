@@ -369,23 +369,62 @@ export function drawHeroSprite(
   ctx.save();
   ctx.translate(x, feetY - size / 2);
   if (wobbleAngle !== 0) ctx.rotate(wobbleAngle);
+  const disc = img ? null : fallbackDisc(hero, size);
   if (img) {
     ctx.drawImage(img, -size / 2, -size / 2, size, size);
+  } else if (disc) {
+    ctx.drawImage(disc, -size / 2, -size / 2, size, size);
   } else {
-    // Crisp fallback hero disc with initial + pose accent
-    const r = size * 0.42;
-    ctx.fillStyle = hero.colorHex;
-    ctx.strokeStyle = "#1f2937";
-    ctx.lineWidth = size * 0.06;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `bold ${Math.round(size * 0.4)}px sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(hero.name.charAt(0).toUpperCase(), 0, 1);
+    paintFallbackDisc(ctx, hero, size);
   }
   ctx.restore();
+}
+
+/** Pixels per world unit for cached sprites: sharp on the wall's 2560-wide panel. */
+const SPRITE_PX_PER_UNIT = 16;
+const discCache = new Map<string, HTMLCanvasElement | null>();
+
+/** The plain hero badge used when no pack picture is loaded, centred on (0, 0). */
+function paintFallbackDisc(
+  ctx: CanvasRenderingContext2D,
+  hero: KidHero,
+  size: number,
+) {
+  const r = size * 0.42;
+  ctx.fillStyle = hero.colorHex;
+  ctx.strokeStyle = "#1f2937";
+  ctx.lineWidth = size * 0.06;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `bold ${Math.round(size * 0.4)}px sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(hero.name.charAt(0).toUpperCase(), 0, 1);
+}
+
+/**
+ * The fallback badge drawn once into a small canvas. On the wall's Pi a circle outline
+ * and a letter drawn fresh every frame held Tag-Team Dash at 22-38 fps (measured
+ * 2026-12-13); copying a cached image is cheap. Null where no canvas can be made.
+ */
+function fallbackDisc(hero: KidHero, size: number): HTMLCanvasElement | null {
+  const key = `${hero.colorHex}|${hero.name.charAt(0)}|${size}`;
+  if (discCache.has(key)) return discCache.get(key) ?? null;
+  let canvas: HTMLCanvasElement | null = null;
+  if (typeof document !== "undefined") {
+    const c = document.createElement("canvas");
+    c.width = c.height = Math.ceil(size * SPRITE_PX_PER_UNIT);
+    const g = c.getContext("2d");
+    if (g) {
+      g.scale(SPRITE_PX_PER_UNIT, SPRITE_PX_PER_UNIT);
+      g.translate(size / 2, size / 2);
+      paintFallbackDisc(g, hero, size);
+      canvas = c;
+    }
+  }
+  discCache.set(key, canvas);
+  return canvas;
 }
