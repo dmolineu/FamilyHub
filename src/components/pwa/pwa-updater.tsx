@@ -26,9 +26,16 @@ export const page = {
  * fires when this page was controlled by a service worker when it loaded; a page
  * opened on a first visit or by a hard refresh (Shift-Cmd-R) never was, so Reload
  * installed the update and then left the old page showing. So reload here when the
- * new version takes over, and after a short wait in any case.
+ * new version takes over, and after a short wait unless that same version is still
+ * waiting: then the browser refused to switch (seen in Firefox 12-14), a reload
+ * would only show the same prompt again, and `onStuck` explains instead.
  */
-function applyUpdate(updateServiceWorker: (reloadPage?: boolean) => unknown) {
+function applyUpdate(
+  updateServiceWorker: (reloadPage?: boolean) => unknown,
+  registration: ServiceWorkerRegistration | undefined,
+  onStuck: () => void,
+) {
+  const waitingBefore = registration?.waiting ?? null;
   let reloaded = false;
   const reloadOnce = () => {
     if (reloaded) return;
@@ -38,8 +45,31 @@ function applyUpdate(updateServiceWorker: (reloadPage?: boolean) => unknown) {
   navigator.serviceWorker?.addEventListener("controllerchange", reloadOnce, {
     once: true,
   });
-  setTimeout(reloadOnce, RELOAD_FALLBACK_MS);
+  setTimeout(() => {
+    if (reloaded) return;
+    if (waitingBefore && registration?.waiting === waitingBefore) {
+      onStuck();
+      return;
+    }
+    reloadOnce();
+  }, RELOAD_FALLBACK_MS);
   void updateServiceWorker(true);
+}
+
+/**
+ * Tells the user, once per page, that the browser would not switch to the new
+ * version. A wall retries after every idle spell, so without the flag its
+ * screen would fill with the same message.
+ */
+function showStuckOnce(shown: { current: boolean }) {
+  if (shown.current) return;
+  shown.current = true;
+  toast({
+    title: "Update didn't install",
+    description:
+      "Your browser kept the old version. Quit and reopen the browser to finish the update.",
+    duration: Number.POSITIVE_INFINITY,
+  });
 }
 
 const ACTIVITY_EVENTS = [
@@ -66,7 +96,9 @@ function hasOpenDialog(): boolean {
  * `autoUpdate` silent reload. Renders nothing; mount once near the root.
  *
  * On a new service worker, shows a sticky toast with a Reload action that
- * applies the update and reloads onto it (`applyUpdate`). Phones and laptops are
+ * applies the update and reloads onto it (`applyUpdate`); if the browser will not
+ * switch to the new version, it says so once instead of reloading in a loop.
+ * Phones and laptops are
  * never force-reloaded mid-use. A wall has nobody to tap Reload, so there a
  * waiting update installs itself after five minutes untouched with no dialog
  * open, and every page checks for a new version hourly rather than only when
@@ -76,11 +108,20 @@ export function PWAUpdater() {
   // The Reload action's closure can't reference the same useRegisterSW call's
   // return value directly, so stash it in a ref updated after each render.
   const updateRef = useRef<(reloadPage?: boolean) => void>(() => {});
+  const registrationRef = useRef<ServiceWorkerRegistration | undefined>(
+    undefined,
+  );
+  const stuckShownRef = useRef(false);
   const checkTimerRef = useRef<ReturnType<typeof setInterval> | undefined>(
     undefined,
   );
   const [updateWaiting, setUpdateWaiting] = useState(false);
   const wall = useDisplayStore((s) => s.mode === "wall");
+
+  const install = () =>
+    applyUpdate(updateRef.current, registrationRef.current, () =>
+      showStuckOnce(stuckShownRef),
+    );
 
   const { updateServiceWorker } = useRegisterSW({
     onNeedRefresh() {
@@ -90,10 +131,7 @@ export function PWAUpdater() {
         description: "A new version of Family Hub is ready.",
         duration: Number.POSITIVE_INFINITY,
         action: (
-          <ToastAction
-            altText="Reload to update"
-            onClick={() => applyUpdate(updateRef.current)}
-          >
+          <ToastAction altText="Reload to update" onClick={() => install()}>
             Reload
           </ToastAction>
         ),
@@ -108,6 +146,7 @@ export function PWAUpdater() {
     },
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
+      registrationRef.current = registration;
       clearInterval(checkTimerRef.current);
       checkTimerRef.current = setInterval(() => {
         // Offline or the server restarting: the next hour tries again.
@@ -132,7 +171,9 @@ export function PWAUpdater() {
           arm();
           return;
         }
-        applyUpdate(updateRef.current);
+        applyUpdate(updateRef.current, registrationRef.current, () =>
+          showStuckOnce(stuckShownRef),
+        );
       }, WALL_UPDATE_IDLE_MS);
     };
 

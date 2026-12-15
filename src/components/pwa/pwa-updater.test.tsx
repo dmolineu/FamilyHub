@@ -74,6 +74,11 @@ describe("PWAUpdater", () => {
     });
 
     afterEach(() => {
+      // The toast list lives in the toaster module, so a sticky toast left open
+      // here would show up in the next test's render. Close each one first.
+      for (const close of document.querySelectorAll("[toast-close]")) {
+        fireEvent.click(close);
+      }
       vi.useRealTimers();
       reload.mockRestore();
       Reflect.deleteProperty(navigator, "serviceWorker");
@@ -124,6 +129,102 @@ describe("PWAUpdater", () => {
         vi.advanceTimersByTime(1000);
       });
       expect(screen.queryByText("Update available")).not.toBeInTheDocument();
+    });
+
+    /** A registration whose waiting worker the test can keep or clear. */
+    function registerWithWaitingWorker() {
+      const registration = {
+        update: vi.fn(() => Promise.resolve()),
+        waiting: { state: "installed" } as ServiceWorker | null,
+      };
+      act(() => {
+        captured.onRegisteredSW?.(
+          "/sw.js",
+          registration as unknown as ServiceWorkerRegistration,
+        );
+      });
+      return registration;
+    }
+
+    // Seen in Firefox 12-14: the browser never activated the waiting version, so
+    // each fallback reload loaded the same waiting version and showed the toast
+    // again, a reload every few seconds for as long as anyone kept tapping.
+    it("does not reload when the same version is still waiting", () => {
+      render(
+        <>
+          <PWAUpdater />
+          <Toaster />
+        </>,
+      );
+      registerWithWaitingWorker();
+      act(() => {
+        captured.onNeedRefresh?.();
+      });
+      fireEvent.click(screen.getByRole("button", { name: /reload/i }));
+
+      act(() => {
+        vi.advanceTimersByTime(RELOAD_FALLBACK_MS);
+      });
+      expect(reload).not.toHaveBeenCalled();
+      expect(screen.getByText("Update didn't install")).toBeInTheDocument();
+      expect(
+        screen.getByText(/quit and reopen the browser/i),
+      ).toBeInTheDocument();
+    });
+
+    it("reloads when the waiting version was applied elsewhere", () => {
+      render(
+        <>
+          <PWAUpdater />
+          <Toaster />
+        </>,
+      );
+      const registration = registerWithWaitingWorker();
+      act(() => {
+        captured.onNeedRefresh?.();
+      });
+      fireEvent.click(screen.getByRole("button", { name: /reload/i }));
+
+      // Another tab installed it: nothing waits any more.
+      registration.waiting = null;
+      act(() => {
+        vi.advanceTimersByTime(RELOAD_FALLBACK_MS);
+      });
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByText("Update didn't install"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("tells a wall that retries a stuck update only once", () => {
+      useDisplayStore.setState({ mode: "wall" });
+      try {
+        render(
+          <>
+            <PWAUpdater />
+            <Toaster />
+          </>,
+        );
+        registerWithWaitingWorker();
+        act(() => {
+          captured.onNeedRefresh?.();
+        });
+
+        // The wall installs by itself after every idle spell; each try fails.
+        act(() => {
+          vi.advanceTimersByTime(WALL_UPDATE_IDLE_MS + RELOAD_FALLBACK_MS);
+        });
+        fireEvent.pointerDown(window);
+        act(() => {
+          vi.advanceTimersByTime(WALL_UPDATE_IDLE_MS + RELOAD_FALLBACK_MS);
+        });
+
+        expect(updateServiceWorker).toHaveBeenCalledTimes(2);
+        expect(reload).not.toHaveBeenCalled();
+        expect(screen.getAllByText("Update didn't install")).toHaveLength(1);
+      } finally {
+        useDisplayStore.setState({ mode: "standard" });
+      }
     });
   });
 
