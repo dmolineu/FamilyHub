@@ -159,3 +159,101 @@ describe("MovieNightPicker", () => {
     expect(screen.getByRole("button", { name: /^E,/ })).toBeDisabled();
   });
 });
+
+describe("MovieNightPicker search", () => {
+  const LIBRARY = [
+    movie({ ratingKey: "1", title: "Elf" }),
+    movie({ ratingKey: "2", title: "Moana", year: 2016 }),
+    movie({ ratingKey: "3", title: "Paddington 2", year: 2017 }),
+    movie({ ratingKey: "4", title: "Amélie", year: 2001 }),
+    movie({
+      ratingKey: "5",
+      title: "Star Wars: The Empire Strikes Back",
+      year: 1980,
+    }),
+  ];
+
+  function setUpLibrary() {
+    const result = setUp();
+    server.use(
+      http.get(`${API_BASE}/movie-night/movies`, () =>
+        HttpResponse.json({ data: LIBRARY, message: "" }),
+      ),
+    );
+    return result;
+  }
+
+  async function openPicker() {
+    const { polls } = setUpLibrary();
+    const rendered = renderWithUser(<MovieNightPicker onDone={() => {}} />);
+    await screen.findByRole("button", { name: /Elf/ });
+    return {
+      ...rendered,
+      polls,
+      search: screen.getByRole("textbox", { name: "Search movies" }),
+    };
+  }
+
+  it("narrows the movies as you type", async () => {
+    const { user, search } = await openPicker();
+
+    await user.type(search, "pad");
+
+    expect(
+      screen.getByRole("button", { name: /Paddington 2/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Elf/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Moana/ })).toBeNull();
+  });
+
+  it("ignores case and accents, and takes words in any order", async () => {
+    const { user, search } = await openPicker();
+
+    await user.type(search, "AMELIE");
+    expect(screen.getByRole("button", { name: /Amélie/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Elf/ })).toBeNull();
+
+    await user.clear(search);
+    await user.type(search, "empire star");
+    expect(
+      screen.getByRole("button", { name: /Empire Strikes Back/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Amélie/ })).toBeNull();
+
+    // Every word has to match: two titles' words together find neither.
+    await user.clear(search);
+    await user.type(search, "elf moana");
+    expect(screen.queryByRole("button", { name: /Elf/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Moana/ })).toBeNull();
+  });
+
+  it("keeps movies chosen while a search hides them", async () => {
+    const { user, search, polls } = await openPicker();
+
+    await user.click(screen.getByRole("button", { name: /Elf/ }));
+    await user.type(search, "moana");
+    await user.click(screen.getByRole("button", { name: /Moana/ }));
+    expect(
+      screen.getByRole("button", { name: /Start the vote \(2\)/ }),
+    ).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(search).toHaveValue("");
+    expect(screen.getByRole("button", { name: /Elf/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(polls).toEqual([]);
+  });
+
+  it("says when no movie matches, and Clear brings them all back", async () => {
+    const { user, search } = await openPicker();
+
+    await user.type(search, "zzz");
+    expect(screen.getByText(/No movies match “zzz”/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByRole("button", { name: /Elf/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Moana/ })).toBeInTheDocument();
+  });
+});

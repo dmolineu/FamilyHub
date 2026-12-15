@@ -1,4 +1,4 @@
-import { Check, Film } from "lucide-react";
+import { Check, Film, Search, X } from "lucide-react";
 import { useState } from "react";
 import {
   useMovieAsksEnabled,
@@ -7,6 +7,7 @@ import {
 } from "@/api/hooks/use-movie-night";
 import { useCreatePoll } from "@/api/hooks/use-phase4";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { MovieNightFilter, MovieNightMovie } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { MovieNightAsks } from "./movie-night-asks";
@@ -27,6 +28,26 @@ function describe(movie: MovieNightMovie): string {
   return [movie.title, movie.year, formatLength(movie.minutes)]
     .filter(Boolean)
     .join(", ");
+}
+
+/** Lower case with accents dropped, so "amelie" finds "Amélie". */
+function fold(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+}
+
+/**
+ * True when every typed word appears somewhere in the title, in any order, so
+ * "empire star" finds "Star Wars: The Empire Strikes Back".
+ */
+export function titleMatches(title: string, query: string): boolean {
+  const folded = fold(title);
+  return fold(query)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => folded.includes(word));
 }
 
 function FilterChip({
@@ -149,7 +170,11 @@ function OurMovies({ onDone }: { onDone: () => void }) {
     holiday: false,
   });
   const [chosen, setChosen] = useState<MovieNightMovie[]>([]);
+  // Narrows the list on this device only: the library is already loaded, and
+  // the chosen movies live in `chosen`, so a search never drops a pick.
+  const [query, setQuery] = useState("");
   const movies = useMovieNightMovies(filter);
+  const shown = (movies.data ?? []).filter((m) => titleMatches(m.title, query));
   const createPoll = useCreatePoll();
 
   const toggle = (movie: MovieNightMovie) =>
@@ -184,10 +209,16 @@ function OurMovies({ onDone }: { onDone: () => void }) {
         No movies match. Try fewer filters.
       </p>
     );
+  } else if (!shown.length) {
+    body = (
+      <p className="text-sm text-muted-foreground">
+        No movies match “{query.trim()}”.
+      </p>
+    );
   } else {
     body = (
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
-        {movies.data.map((movie) => {
+        {shown.map((movie) => {
           const isChosen = chosen.some((m) => m.ratingKey === movie.ratingKey);
           return (
             <MovieTile
@@ -205,6 +236,34 @@ function OurMovies({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="relative">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          type="text"
+          aria-label="Search movies"
+          placeholder="Search by title"
+          enterKeyHint="search"
+          autoComplete="off"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className="px-9"
+        />
+        {query && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Clear search"
+            onClick={() => setQuery("")}
+            className="absolute right-1 top-1/2 h-9 w-9 -translate-y-1/2"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
       <div className="flex flex-wrap gap-2">
         <FilterChip
           label="Under 1 h 45"
