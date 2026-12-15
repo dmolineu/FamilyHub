@@ -399,6 +399,7 @@ export function SidebarMenu() {
             <ParentPinPad
               prompt="Who is opening Observatory?"
               submitLabel="Open"
+              opensOnly
               onSubmit={async () => {
                 setShowObservatoryPin(false);
                 setShowObservatory(true);

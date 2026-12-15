@@ -149,6 +149,7 @@ export function ChoreLogSheet({ isOpen, onClose }: ChoreLogSheetProps) {
           <ParentPinPad
             prompt="Who is opening the log?"
             submitLabel="Open log"
+            opensOnly
             onSubmit={unlock}
           />
         ) : (

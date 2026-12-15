@@ -410,6 +410,7 @@ export function PhotosView() {
                 prompt="Who is deleting this photo?"
                 submitLabel="Delete photo"
                 askEveryTime
+                typedPinOnly
                 onSubmit={async () => {
                   if (confirmingId) {
                     await deletePhoto.mutateAsync(confirmingId);

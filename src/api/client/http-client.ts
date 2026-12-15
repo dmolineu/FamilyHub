@@ -3,6 +3,8 @@ import { clearHomeActivity } from "@/lib/home-activity/store";
 import { clearOfflineReadCache } from "@/lib/offline/persister";
 import { queryClient } from "@/providers/query-client";
 import { useParentGraceStore } from "@/stores/parent-grace-store";
+import { usePinPromptStore } from "@/stores/pin-prompt-store";
+import { useTrustedPhoneStore } from "@/stores/trusted-phone-store";
 import {
   ApiErrorCode,
   ApiException,
@@ -41,6 +43,17 @@ function getAuthHeader(): Record<string, string> {
   return headers;
 }
 
+/** The server's reason code for a step that wants a PIN typed just now. */
+const PIN_REQUIRED = "PIN_REQUIRED";
+
+/** The pass of a PIN typed on this device in the last 5 minutes, or null. */
+function typedPass(): string | null {
+  const typed = useParentGraceStore.getState().typed;
+  return typed && typed.expiresAt > Date.now() && typed.pin.startsWith("pp_")
+    ? typed.pin
+    : null;
+}
+
 interface RequestConfig extends Omit<RequestInit, "body"> {
   params?: QueryParams;
   timeout?: number;
@@ -70,6 +83,9 @@ export async function handleUnauthorized(): Promise<void> {
   } catch {
     // localStorage might not be available
   }
+
+  // Whoever signs in next must enter a PIN of their own.
+  useTrustedPhoneStore.getState().clear();
 
   // Empty the in-memory query cache BEFORE wiping IndexedDB — mirroring
   // useLogout(). Otherwise the still-present successful account-A queries can be
@@ -140,15 +156,55 @@ export function createHttpClient(config: HttpClientConfig) {
     ? normalizedBaseUrl
     : new URL(normalizedBaseUrl, window.location.origin).toString();
 
+  /**
+   * Sends a request. On a parent's trusted phone the server still wants a typed PIN for
+   * some steps: those go again with a PIN typed in the last 5 minutes, or else the parent
+   * is asked for it first. Cancelling leaves the server's refusal to the caller.
+   */
   async function request<T>(
     endpoint: string,
-    options: RequestConfig & {
-      body?: unknown;
-      /** Sent as-is with its own type instead of as JSON (photo uploads). */
-      rawBody?: Blob;
-      /** "blob" returns the response body as a Blob (images). */
-      responseType?: "json" | "blob";
-    } = {},
+    options: RequestOptions = {},
+  ): Promise<T> {
+    try {
+      return await send<T>(endpoint, options);
+    } catch (error) {
+      let refusal = error;
+      const wantsPin = () =>
+        ApiException.isApiException(refusal) && refusal.reason === PIN_REQUIRED;
+      const sendWithTypedPin = () =>
+        send<T>(endpoint, {
+          ...options,
+          headers: { ...options.headers, "X-Parent-Pass": typedPass() ?? "" },
+        });
+      if (
+        wantsPin() &&
+        typedPass() &&
+        typedPass() !== getAuthHeader()["X-Parent-Pass"]
+      ) {
+        try {
+          return await sendWithTypedPin();
+        } catch (again) {
+          refusal = again;
+        }
+      }
+      if (wantsPin() && (await usePinPromptStore.getState().ask())) {
+        return sendWithTypedPin();
+      }
+      throw refusal;
+    }
+  }
+
+  type RequestOptions = RequestConfig & {
+    body?: unknown;
+    /** Sent as-is with its own type instead of as JSON (photo uploads). */
+    rawBody?: Blob;
+    /** "blob" returns the response body as a Blob (images). */
+    responseType?: "json" | "blob";
+  };
+
+  async function send<T>(
+    endpoint: string,
+    options: RequestOptions,
   ): Promise<T> {
     const {
       params,

@@ -2669,6 +2669,10 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
+  http.get(`${API_BASE}/family/trusted-phones`, () =>
+    HttpResponse.json(createApiResponse([])),
+  ),
+
   http.post(`${API_BASE}/rewards/manage`, async ({ request }) => {
     const body = (await request.json()) as ParentPinRequest;
     if (body.pin !== MOCK_PARENT_PIN) return wrongPin();

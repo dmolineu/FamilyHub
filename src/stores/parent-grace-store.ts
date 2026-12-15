@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { useScreensaverStore } from "./screensaver-store";
 import { useThemeStore } from "./theme-store";
+import { useTrustedPhoneStore } from "./trusted-phone-store";
 
 /**
  * How long a parent's PIN or app code holds on this device: 5 minutes from the
@@ -23,15 +24,25 @@ export interface ParentGrace {
   pin: string;
   /** When it ends (epoch ms): the pass's own end, at most 5 minutes away. */
   expiresAt: number;
+  /**
+   * The parent's own trusted phone got it without a PIN. The phone renews it, so it
+   * has none of the endings below, and the server refuses it for system changes.
+   */
+  fromPhone?: boolean;
 }
 
 interface ParentGraceState {
   grace: ParentGrace | null;
+  /**
+   * The unlock a PIN was typed for: the grace itself, or, on a trusted phone, the one
+   * beside it. Steps the phone may not do by itself use it while it lasts.
+   */
+  typed: ParentGrace | null;
   /** Why the last grace ended early, to show where a PIN is asked again; null for Lock. */
   endedBecause: string | null;
   /** Starts (or replaces) the grace and begins watching for what ends it. */
   start: (grace: ParentGrace) => void;
-  /** Ends it now, saying why (null when a parent tapped Lock). */
+  /** Ends it now, saying why (null when a parent tapped Lock, which a trusted phone remembers). */
   end: (reason: string | null) => void;
 }
 
@@ -103,15 +114,30 @@ export const useParentGraceStore = create<ParentGraceState>()((set, get) => {
   const end = (reason: string | null) => {
     stopWatching();
     stopWatching = () => {};
+    if (reason === null) useTrustedPhoneStore.getState().pause();
     if (get().grace === null && reason !== null) return;
-    set({ grace: null, endedBecause: reason });
+    set({ grace: null, typed: null, endedBecause: reason });
   };
   return {
     grace: null,
+    typed: null,
     endedBecause: null,
     start: (grace) => {
+      const now = get().grace;
+      const sameParent = now?.approverMemberId === grace.approverMemberId;
+      if (now?.fromPhone && sameParent && !grace.fromPhone) {
+        // The phone's own pass goes on; this one ends by its own expiry.
+        set({ typed: grace });
+        return;
+      }
       stopWatching();
-      set({ grace, endedBecause: null });
+      stopWatching = () => {};
+      if (grace.fromPhone) {
+        const typed = sameParent ? get().typed : null;
+        set({ grace, typed, endedBecause: null });
+        return;
+      }
+      set({ grace, typed: grace, endedBecause: null });
       stopWatching = watch(grace, end);
     },
     end,

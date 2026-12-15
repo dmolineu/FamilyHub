@@ -12,6 +12,7 @@ import { AUTH_TOKEN_STORAGE_KEY, FAMILY_STORAGE_KEY } from "@/lib/constants";
 import * as activityStore from "@/lib/home-activity/store";
 import * as offlinePersister from "@/lib/offline/persister";
 import { queryClient } from "@/providers/query-client";
+import { useTrustedPhoneStore } from "@/stores/trusted-phone-store";
 import { server } from "@/test/mocks/server";
 import { createHttpClient, handleUnauthorized } from "./http-client";
 
@@ -113,6 +114,9 @@ describe("handleUnauthorized (401 session cleanup)", () => {
   it("clears token, family storage, and offline cache before reloading", async () => {
     localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, "token-123");
     localStorage.setItem(FAMILY_STORAGE_KEY, "family-blob");
+    useTrustedPhoneStore
+      .getState()
+      .trust({ id: "p1", token: "tp_x", memberId: "mom" });
     const clearSpy = vi
       .spyOn(offlinePersister, "clearOfflineReadCache")
       .mockResolvedValue(undefined);
@@ -126,6 +130,7 @@ describe("handleUnauthorized (401 session cleanup)", () => {
 
     expect(localStorage.getItem(AUTH_TOKEN_STORAGE_KEY)).toBeNull();
     expect(localStorage.getItem(FAMILY_STORAGE_KEY)).toBeNull();
+    expect(useTrustedPhoneStore.getState().phone).toBeNull();
     expect(clearSpy).toHaveBeenCalledTimes(1);
     expect(reload).toHaveBeenCalled();
     // Offline cache must be cleared BEFORE the reload navigates away.

@@ -9,6 +9,7 @@ import type {
   PendingChoreApproval,
   RedemptionDecisionRequest,
 } from "@/lib/types";
+import { useParentGraceStore } from "@/stores";
 import {
   API_BASE,
   seedMockRewardShop,
@@ -592,5 +593,48 @@ describe("ChoreApprovalsSheet", () => {
       expect(screen.getByText("Who is approving?")).toBeInTheDocument();
       expect(screen.queryByText(/Elf Again/)).not.toBeInTheDocument();
     });
+  });
+});
+
+function onMomsPhone(pin = "pp_phone") {
+  act(() =>
+    useParentGraceStore.getState().start({
+      approverMemberId: "mom",
+      approverName: "Mom",
+      pin,
+      expiresAt: Date.now() + 300_000,
+      fromPhone: true,
+    }),
+  );
+}
+
+describe("ChoreApprovalsSheet on a parent's trusted phone", () => {
+  it("opens without a PIN, and decides with the pass in use by then", async () => {
+    seedFamilyStore({ members: MEMBERS, timezone: "America/Los_Angeles" });
+    const opened: ParentPinRequest[] = [];
+    const decided: ChoreApprovalRequest[] = [];
+    server.use(
+      http.post(`${API_BASE}/chores/approvals/pending`, async ({ request }) => {
+        opened.push((await request.json()) as ParentPinRequest);
+        return HttpResponse.json({ data: PENDING, message: "" });
+      }),
+      http.post(`${API_BASE}/chores/approvals`, async ({ request }) => {
+        decided.push((await request.json()) as ChoreApprovalRequest);
+        return HttpResponse.json({ data: { approved: 1, rejected: 0 } });
+      }),
+    );
+    onMomsPhone();
+    const { user } = renderWithUser(
+      <ChoreApprovalsSheet isOpen onClose={() => {}} />,
+    );
+
+    await screen.findByRole("list", { name: "Waiting for a parent" });
+    expect(opened).toEqual([{ approverMemberId: "mom", pin: "pp_phone" }]);
+
+    // The phone renews its pass while the list is open.
+    onMomsPhone("pp_renewed");
+    await user.click(screen.getAllByRole("button", { name: "Approve" })[0]);
+    await waitFor(() => expect(decided).toHaveLength(1));
+    expect(decided[0].pin).toBe("pp_renewed");
   });
 });

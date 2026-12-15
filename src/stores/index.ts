@@ -55,6 +55,8 @@ export {
   useParentGraceStore,
 } from "./parent-grace-store";
 export { type Photo, usePhotosStore } from "./photos-store";
+// The one PIN prompt for steps a trusted phone may not do by itself
+export { usePinPromptStore } from "./pin-prompt-store";
 // Screensaver Store - per-device delay, plus whether it is showing
 export {
   SCREENSAVER_DELAYS,
@@ -63,3 +65,9 @@ export {
 } from "./screensaver-store";
 // Theme Store - per-device look
 export { THEME_STORAGE_KEY, useThemeStore } from "./theme-store";
+// Trusted phone - a parent's own phone, unlocked without a PIN
+export {
+  TRUSTED_PHONE_STORAGE_KEY,
+  type TrustedPhone,
+  useTrustedPhoneStore,
+} from "./trusted-phone-store";

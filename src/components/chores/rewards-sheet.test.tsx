@@ -1,6 +1,8 @@
+import { act } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChorePoints, FamilyMember, RewardShop } from "@/lib/types";
+import { useParentGraceStore } from "@/stores";
 import {
   API_BASE,
   seedMockFamily,
@@ -15,6 +17,7 @@ import {
   waitFor,
   within,
 } from "@/test/test-utils";
+import { APPROVALS_AUTO_LOCK_MS } from "./chore-approvals-sheet";
 import { RewardsSheet } from "./rewards-sheet";
 
 setupMswServer();
@@ -348,5 +351,55 @@ describe("RewardsSheet", () => {
         reason: "Unloaded the dishwasher",
       },
     ]);
+  });
+});
+
+function onMomsPhone(pin = "pp_phone") {
+  act(() =>
+    useParentGraceStore.getState().start({
+      approverMemberId: "mom",
+      approverName: "Mom",
+      pin,
+      expiresAt: Date.now() + 300_000,
+      fromPhone: true,
+    }),
+  );
+}
+
+describe("RewardsSheet on a parent's trusted phone", () => {
+  it("manages without a PIN, with the pass in use by then, and doesn't lock when idle", async () => {
+    seedFamilyStore({ members: MEMBERS, timezone: "America/Los_Angeles" });
+    seedMockFamily({ id: "f", name: "F", members: MEMBERS, createdAt: "" });
+    seedMockRewardShop(SHOP);
+    const saved: Array<{ pin: string }> = [];
+    server.use(
+      http.get(`${API_BASE}/chores/points`, () =>
+        HttpResponse.json({ data: POINTS, message: "" }),
+      ),
+      http.post(`${API_BASE}/rewards/manage`, () =>
+        HttpResponse.json({ data: SHOP, message: "" }),
+      ),
+      http.post(`${API_BASE}/rewards`, async ({ request }) => {
+        saved.push((await request.json()) as { pin: string });
+        return HttpResponse.json({ data: SHOP.rewards[0], message: "" });
+      }),
+    );
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onMomsPhone();
+    const { user } = open();
+    await user.click(
+      await screen.findByRole("button", { name: "Manage rewards & points" }),
+    );
+    await screen.findByText("Changing rewards as Mom");
+
+    onMomsPhone("pp_renewed");
+    await act(() => vi.advanceTimersByTimeAsync(APPROVALS_AUTO_LOCK_MS + 1000));
+    expect(screen.getByText("Changing rewards as Mom")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add a reward" }));
+    await user.type(screen.getByLabelText("Reward"), "Ice cream");
+    await user.click(screen.getByRole("button", { name: "Save reward" }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0].pin).toBe("pp_renewed");
   });
 });

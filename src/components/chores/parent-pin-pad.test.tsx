@@ -1,10 +1,11 @@
+import { act } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FamilyMember } from "@/lib/types";
 import { useParentGraceStore } from "@/stores";
 import { API_BASE, server, setupMswServer } from "@/test/mocks/server";
 import { renderWithUser, screen, seedFamilyStore } from "@/test/test-utils";
-import { ParentPinPad } from "./parent-pin-pad";
+import { ParentPinPad, type ParentPinPadProps } from "./parent-pin-pad";
 
 setupMswServer();
 
@@ -471,5 +472,98 @@ describe("ParentPinPad passes and app codes", () => {
       expect(onSubmit).toHaveBeenCalledWith("mom", "2468"),
     );
     expect(useParentGraceStore.getState().grace?.pin).toBe("2468");
+  });
+});
+
+describe("ParentPinPad on a parent's trusted phone", () => {
+  const unlocked = (pin: string, fromPhone: boolean, name = "Mom") =>
+    useParentGraceStore.getState().start({
+      approverMemberId: name.toLowerCase(),
+      approverName: name,
+      pin,
+      expiresAt: Date.now() + 300_000,
+      fromPhone,
+    });
+
+  function renderOn(props: Partial<ParentPinPadProps>) {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    return {
+      onSubmit,
+      ...renderWithUser(
+        <ParentPinPad
+          prompt="Who is it?"
+          submitLabel="Go"
+          onSubmit={onSubmit}
+          {...props}
+        />,
+      ),
+    };
+  }
+
+  beforeEach(() => {
+    seedFamilyStore({ members: [MOM, { ...DAD, hasPin: true }, MAYA] });
+    unlocked("pp_phone", true);
+  });
+
+  it("says whose phone it is and goes ahead without a PIN", async () => {
+    const { user, onSubmit } = renderOn({});
+    expect(screen.getByText("As Mom, on this phone.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Go" }));
+    expect(onSubmit).toHaveBeenCalledWith("mom", "pp_phone");
+  });
+
+  it("doesn't ask every time, but another parent's own step still asks them", () => {
+    const first = renderOn({ askEveryTime: true, memberId: "mom" });
+    expect(screen.queryByLabelText("Mom's PIN")).not.toBeInTheDocument();
+    first.unmount();
+    renderOn({ askEveryTime: true, memberId: "dad" });
+    expect(screen.getByLabelText("Dad's PIN")).toBeInTheDocument();
+  });
+
+  it("asks for the PIN where only a typed one will do", () => {
+    renderOn({ typedPinOnly: true });
+    expect(screen.getByText("Who is it?")).toBeInTheDocument();
+    expect(screen.queryByText(/As Mom/)).not.toBeInTheDocument();
+  });
+
+  it("goes ahead with a PIN typed in the last 5 minutes where only that will do", async () => {
+    unlocked("pp_typed", false);
+    const { user, onSubmit } = renderOn({ typedPinOnly: true });
+    await user.click(screen.getByRole("button", { name: "Go" }));
+    expect(onSubmit).toHaveBeenCalledWith("mom", "pp_typed");
+  });
+
+  it("asks every time, typed or not, for a step that is both", () => {
+    unlocked("pp_typed", false);
+    renderOn({ typedPinOnly: true, askEveryTime: true });
+    expect(screen.getByText("Who is it?")).toBeInTheDocument();
+  });
+
+  it("opens a screen by itself, once", async () => {
+    const { onSubmit } = renderOn({ opensOnly: true });
+    await vi.waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith("mom", "pp_phone"),
+    );
+    act(() => unlocked("pp_phone2", true));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens nothing by itself on the wall, where somebody else may be standing", () => {
+    useParentGraceStore.getState().end("reset");
+    unlocked("pp_typed", false);
+    const { onSubmit } = renderOn({ opensOnly: true });
+    expect(screen.getByRole("button", { name: "Go" })).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("asks for the PIN, saying why, when the screen can't open by itself", async () => {
+    renderOn({
+      opensOnly: true,
+      onSubmit: vi.fn().mockRejectedValue(new Error("No connection.")),
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No connection.",
+    );
+    expect(screen.getByRole("button", { name: "Mom" })).toBeInTheDocument();
   });
 });

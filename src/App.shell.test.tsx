@@ -1,5 +1,12 @@
 import FamilyHub from "./App";
-import { useAppStore } from "./stores";
+import { trustedPhoneService } from "./api/services/trusted-phone.service";
+import {
+  useAppStore,
+  useDeviceOwnerStore,
+  useParentGraceStore,
+  usePinPromptStore,
+  useTrustedPhoneStore,
+} from "./stores";
 import {
   act,
   render,
@@ -76,6 +83,28 @@ describe("App shell", () => {
       await screen.findByRole("heading", { name: "Approvals" }),
     ).toBeInTheDocument();
     act(() => useAppStore.setState({ isApprovalsOpen: false }));
+  });
+
+  it("keeps a parent's trusted phone unlocked, and can ask for the PIN", async () => {
+    setViewportWidth(390);
+    useAppStore.setState({ activeModule: null });
+    useDeviceOwnerStore.setState({ ownerMemberId: "m1" });
+    useTrustedPhoneStore.setState({
+      phone: { id: "p1", token: "tp_x", memberId: "m1" },
+    });
+    const unlock = vi.spyOn(trustedPhoneService, "unlock").mockResolvedValue({
+      pass: "pp_phone",
+      expiresAt: new Date(Date.now() + 300_000).toISOString(),
+    });
+
+    render(<FamilyHub />);
+
+    await waitFor(() =>
+      expect(useParentGraceStore.getState().grace?.pin).toBe("pp_phone"),
+    );
+    expect(unlock).toHaveBeenCalledWith("tp_x");
+    await waitFor(() => expect(usePinPromptStore.getState().hosted).toBe(true));
+    unlock.mockRestore();
   });
 
   it("does not render the desktop rail at the 768px mobile boundary", async () => {

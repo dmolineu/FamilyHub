@@ -127,6 +127,12 @@ export function ChoreApprovalsSheet({
     });
   };
 
+  // A trusted phone renews its pass while the list is open; the newest one counts.
+  const passFor = (parent: Session) =>
+    grace?.approverMemberId === parent.approverMemberId
+      ? grace.pin
+      : parent.pin;
+
   const decideOn = async (
     ids: string[],
     kind: "approve" | "reject",
@@ -138,7 +144,7 @@ export function ChoreApprovalsSheet({
     try {
       await decide.mutateAsync({
         approverMemberId: session.approverMemberId,
-        pin: session.pin,
+        pin: passFor(session),
         ...(kind === "approve"
           ? { approve: ids }
           : { reject: ids, ...(trimmed ? { reason: trimmed } : {}) }),
@@ -215,7 +221,7 @@ export function ChoreApprovalsSheet({
     try {
       await decidePointRequests.mutateAsync({
         approverMemberId: session.approverMemberId,
-        pin: session.pin,
+        pin: passFor(session),
         ...(kind === "approve"
           ? { approve: ids }
           : { decline: ids, ...(trimmed ? { reason: trimmed } : {}) }),
@@ -249,7 +255,7 @@ export function ChoreApprovalsSheet({
     try {
       await decideRewards.mutateAsync({
         approverMemberId: session.approverMemberId,
-        pin: session.pin,
+        pin: passFor(session),
         ...(kind === "approve"
           ? { approve: [ask.id] }
           : { decline: [ask.id], ...(trimmed ? { reason: trimmed } : {}) }),
@@ -292,6 +298,7 @@ export function ChoreApprovalsSheet({
             <ParentPinPad
               prompt="Who is approving?"
               submitLabel="Open"
+              opensOnly
               onSubmit={unlock}
             />
           </>

@@ -215,45 +215,58 @@ describe("PhotosView", () => {
     );
   });
 
-  it("asks a parent's PIN to delete, every time, after asking first", async () => {
-    // User, 2026-12-14: trash shows a confirmation, and a PIN is always needed,
-    // even just after a parent unlocked something on this screen.
-    seedFamilyStore({
-      members: [
-        { id: "m1", name: "Mom", color: "coral", role: "PARENT", hasPin: true },
-      ],
-    });
-    useParentGraceStore.getState().start({
-      approverMemberId: "m1",
-      approverName: "Mom",
-      pin: "pp_mom",
-      expiresAt: Date.now() + 300_000,
-    });
-    seedMockPhotos([photo("p1"), photo("p2")]);
-    const { user } = renderWithUser(<PhotosView />);
+  it.each([
+    ["a screen a parent just unlocked", false],
+    ["a parent's trusted phone", true],
+  ])(
+    "asks a parent's PIN to delete, every time, after asking first: %s",
+    async (_, fromPhone) => {
+      // User, 2026-12-14: trash shows a confirmation, and a PIN is always needed,
+      // even just after a parent unlocked something on this screen.
+      seedFamilyStore({
+        members: [
+          {
+            id: "m1",
+            name: "Mom",
+            color: "coral",
+            role: "PARENT",
+            hasPin: true,
+          },
+        ],
+      });
+      useParentGraceStore.getState().start({
+        approverMemberId: "m1",
+        approverName: "Mom",
+        pin: "pp_mom",
+        expiresAt: Date.now() + 300_000,
+        fromPhone,
+      });
+      seedMockPhotos([photo("p1"), photo("p2")]);
+      const { user } = renderWithUser(<PhotosView />);
 
-    const deletes = await screen.findAllByRole("button", {
-      name: "Delete photo",
-    });
-    await user.click(deletes[0]);
-    const confirm = await screen.findByRole("dialog", {
-      name: "Delete this photo?",
-    });
-    // No 5-minute shortcut: the pad asks which parent, then their PIN.
-    await user.click(
-      await within(confirm).findByRole("button", { name: /Mom/ }),
-    );
-    expect(
-      await within(confirm).findByLabelText(/Mom's PIN/),
-    ).toBeInTheDocument();
-    expect(getMockPhotos()).toHaveLength(2);
+      const deletes = await screen.findAllByRole("button", {
+        name: "Delete photo",
+      });
+      await user.click(deletes[0]);
+      const confirm = await screen.findByRole("dialog", {
+        name: "Delete this photo?",
+      });
+      // No 5-minute shortcut: the pad asks which parent, then their PIN.
+      await user.click(
+        await within(confirm).findByRole("button", { name: /Mom/ }),
+      );
+      expect(
+        await within(confirm).findByLabelText(/Mom's PIN/),
+      ).toBeInTheDocument();
+      expect(getMockPhotos()).toHaveLength(2);
 
-    await user.keyboard("2468");
-    await waitFor(() =>
-      expect(getMockPhotos().map((p) => p.id)).toEqual(["p2"]),
-    );
-    useParentGraceStore.setState({ grace: null });
-  });
+      await user.keyboard("2468");
+      await waitFor(() =>
+        expect(getMockPhotos().map((p) => p.id)).toEqual(["p2"]),
+      );
+      useParentGraceStore.setState({ grace: null });
+    },
+  );
 
   it("shows a tapped photo full screen; a tap anywhere or Escape closes it", async () => {
     seedMockPhotos([photo("p1"), photo("p2")]);

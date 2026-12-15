@@ -104,6 +104,22 @@ describe("AuthenticatorSection (a parent's own profile)", () => {
     );
   });
 
+  it("asks for the PIN on a parent's trusted phone", async () => {
+    useParentGraceStore.getState().start({
+      approverMemberId: "mom",
+      approverName: "Mom",
+      pin: "pp_phone",
+      expiresAt: Date.now() + 300_000,
+      fromPhone: true,
+    });
+    const { user } = renderWithUser(<AuthenticatorSection memberId="mom" />);
+    await user.click(screen.getByRole("button", { name: "Add an app" }));
+    expect(screen.getByText("Who is adding Mom's app?")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Show the key" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("adds an app: shows the key, then turns it on with a code from it", async () => {
     unlockedAs("mom", "Mom");
     const { user } = renderWithUser(

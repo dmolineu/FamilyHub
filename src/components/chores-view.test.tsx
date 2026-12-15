@@ -939,5 +939,24 @@ describe("ChoresView", () => {
         screen.getByRole("button", { name: /archive brush teeth/i }),
       ).toBeVisible();
     });
+
+    it("opens Manage chores at once on a parent's trusted phone, whoever's chores are showing", async () => {
+      seedMockChoresBoard(sampleChoresBoard());
+      useParentGraceStore.getState().start({
+        approverMemberId: "someone-else",
+        approverName: "Mom",
+        pin: "pp_phone",
+        expiresAt: Date.now() + 300_000,
+        fromPhone: true,
+      });
+      const { user } = renderWithUser(<ChoresView />);
+      await user.click(
+        await screen.findByRole("button", { name: /manage chores/i }),
+      );
+      expect(
+        await screen.findByRole("button", { name: /add recurring chore/i }),
+      ).toBeVisible();
+      expect(screen.queryByText(/Enter a parent PIN/)).not.toBeInTheDocument();
+    });
   });
 });

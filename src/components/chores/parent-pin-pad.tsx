@@ -27,9 +27,20 @@ interface ParentPinPadProps {
   /**
    * Always ask for the PIN, even within a parent's 5 minutes on this device.
    * For a parent's own free game, so a kid can't start one as them just after
-   * they approved something (user, 2026-12-09).
+   * they approved something (user, 2026-12-09). Their own trusted phone is
+   * theirs alone, so it isn't asked there, unless `typedPinOnly` says so too.
    */
   askEveryTime?: boolean;
+  /**
+   * A trusted phone's own unlock won't do: one of the few steps that still want
+   * a PIN there (authenticator apps, deleting photos). The server refuses it too.
+   */
+  typedPinOnly?: boolean;
+  /**
+   * The step only opens a screen, so a trusted phone does it by itself instead
+   * of showing a button for it.
+   */
+  opensOnly?: boolean;
 }
 
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
@@ -88,6 +99,8 @@ function namesList(names: string[]): string {
  * goes ahead as that parent, and asks only if the server refuses. "Not Mom?"
  * ends that and shows the faces. Given a `memberId` (a parent's own profile),
  * only that parent's PIN will do. `askEveryTime` turns the 5 minutes off here.
+ * A parent's trusted phone is always unlocked as them (`useTrustedPhone`), so there
+ * the pad asks only for `typedPinOnly` steps.
  */
 export function ParentPinPad({
   prompt,
@@ -95,6 +108,8 @@ export function ParentPinPad({
   onSubmit,
   memberId,
   askEveryTime = false,
+  typedPinOnly = false,
+  opensOnly = false,
 }: ParentPinPadProps) {
   const members = useFamilyMembers();
   const unlock = useParentUnlock();
@@ -116,9 +131,18 @@ export function ParentPinPad({
   // the same PIN twice, which would count against the parent's tries.
   const checking = useRef(false);
   // Another parent's unlock does not stand in for the one parent asked for.
-  const outerSession = useParentSession();
+  const unlockedAs = useParentSession();
+  const typed = useParentGraceStore((state) => state.typed);
+  const typedStillHolds = typed !== null && typed.expiresAt > Date.now();
+  const outerSession =
+    typedPinOnly && unlockedAs?.fromPhone
+      ? typedStillHolds
+        ? typed
+        : null
+      : unlockedAs;
   const session =
-    askEveryTime || (memberId && outerSession?.approverMemberId !== memberId)
+    (askEveryTime && !outerSession?.fromPhone) ||
+    (memberId && outerSession?.approverMemberId !== memberId)
       ? null
       : outerSession;
   const [askAgain, setAskAgain] = useState(false);
@@ -242,36 +266,52 @@ export function ParentPinPad({
     return () => document.removeEventListener("keydown", onKey);
   });
 
-  if (session && goesAhead) {
-    const goAhead = async () => {
-      if (isChecking) return;
-      setChecking(true);
-      setError(null);
-      try {
-        await onSubmit(session.approverMemberId, session.pin);
-      } catch (caught) {
-        const message =
-          caught instanceof Error && caught.message
-            ? caught.message
-            : "That didn't work. Enter a PIN.";
-        setError(message);
-        if (hasUnlockEnded(message)) {
-          // The pass is no good any more on any screen; a lock around this
-          // pad shows the server's reason.
-          endGrace(message);
-          setChosenId(memberId ?? null);
-        }
-        setAskAgain(true);
-      } finally {
-        setChecking(false);
+  const goAhead = async () => {
+    if (!session || isChecking) return;
+    setChecking(true);
+    setError(null);
+    try {
+      await onSubmit(session.approverMemberId, session.pin);
+    } catch (caught) {
+      const message =
+        caught instanceof Error && caught.message
+          ? caught.message
+          : "That didn't work. Enter a PIN.";
+      setError(message);
+      if (hasUnlockEnded(message)) {
+        // The pass is no good any more on any screen; a lock around this
+        // pad shows the server's reason.
+        endGrace(message);
+        setChosenId(memberId ?? null);
       }
-    };
+      setAskAgain(true);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  // Not twice, also when the phone renews its pass while this is showing.
+  const openedItself = useRef(false);
+  const opensItself = opensOnly && goesAhead && !!session?.fromPhone;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: being unlocked opens it, not a new goAhead function.
+  useEffect(() => {
+    if (!opensItself || openedItself.current) return;
+    openedItself.current = true;
+    void goAhead();
+  }, [opensItself]);
+
+  if (opensItself) {
+    return <p className="text-sm text-muted-foreground">Opening…</p>;
+  }
+
+  if (session && goesAhead) {
     return (
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">
-            Going ahead as {session.approverName}, who unlocked in the last 5
-            minutes.
+            {session.fromPhone
+              ? `As ${session.approverName}, on this phone.`
+              : `Going ahead as ${session.approverName}, who unlocked in the last 5 minutes.`}
           </p>
           {!memberId && (
             <Button

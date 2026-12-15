@@ -15,6 +15,7 @@ import type {
   RegisterResponse,
   UsernameCheckResponse,
 } from "@/lib/types";
+import { useTrustedPhoneStore } from "@/stores/trusted-phone-store";
 import { familyKeys } from "./use-family";
 
 // ============================================================================
@@ -239,6 +240,9 @@ export function useLogout() {
 
     // Clear family data from localStorage (storage may be disabled in some webviews)
     clearStoredFamily();
+
+    // Whoever signs in next must enter a PIN of their own.
+    useTrustedPhoneStore.getState().clear();
 
     // Clear all in-memory query cache
     queryClient.clear();

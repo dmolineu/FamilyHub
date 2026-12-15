@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import type {
@@ -6,6 +7,7 @@ import type {
   ChorePoints,
   FamilyMember,
 } from "@/lib/types";
+import { useParentGraceStore } from "@/stores";
 import { API_BASE, server, setupMswServer } from "@/test/mocks/server";
 import {
   renderWithUser,
@@ -366,5 +368,34 @@ describe("ChoreLogSheet", () => {
       "Wrong PIN for Mom. 4 tries left.",
     );
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+  });
+});
+
+function onMomsPhone(pin = "pp_phone") {
+  act(() =>
+    useParentGraceStore.getState().start({
+      approverMemberId: "mom",
+      approverName: "Mom",
+      pin,
+      expiresAt: Date.now() + 300_000,
+      fromPhone: true,
+    }),
+  );
+}
+
+describe("ChoreLogSheet on a parent's trusted phone", () => {
+  it("opens without a PIN", async () => {
+    seedFamilyStore({ members: MEMBERS, timezone: "America/Los_Angeles" });
+    server.use(
+      http.get(`${API_BASE}/chores/points`, () =>
+        HttpResponse.json({ data: POINTS, message: "" }),
+      ),
+      http.post(`${API_BASE}/chores/activity`, () =>
+        HttpResponse.json({ data: ACTIVITY, message: "" }),
+      ),
+    );
+    onMomsPhone();
+    renderWithUser(<ChoreLogSheet isOpen onClose={() => {}} />);
+    expect(await screen.findAllByRole("listitem")).toHaveLength(3);
   });
 });

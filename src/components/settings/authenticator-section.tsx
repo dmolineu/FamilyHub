@@ -112,6 +112,7 @@ export function AuthenticatorSection({ memberId }: { memberId: string }) {
           <ParentPinPad
             prompt={`Who is adding ${member.name}'s app?`}
             submitLabel="Show the key"
+            typedPinOnly
             onSubmit={async (approverMemberId, pin) => {
               const result = await start.mutateAsync({
                 id: memberId,
@@ -205,6 +206,7 @@ export function AuthenticatorSection({ memberId }: { memberId: string }) {
           <ParentPinPad
             prompt={`Who is removing ${member.name}'s app?`}
             submitLabel={`Remove ${member.name}'s app`}
+            typedPinOnly
             onSubmit={async (approverMemberId, pin) => {
               await remove.mutateAsync({ id: memberId, approverMemberId, pin });
               reset();
@@ -270,6 +272,7 @@ export function AuthenticatorAppsSection() {
               <ParentPinPad
                 prompt={`Who is removing ${member.name}'s app?`}
                 submitLabel={`Remove ${member.name}'s app`}
+                typedPinOnly
                 onSubmit={async (approverMemberId, pin) => {
                   await remove.mutateAsync({
                     id: member.id,

@@ -25,6 +25,7 @@ import {
 import { useFamilyStream } from "@/hooks/use-family-stream";
 import { usePersonTheme } from "@/hooks/use-member-theme";
 import { useNotificationLinks } from "@/hooks/use-notification-links";
+import { useTrustedPhone } from "@/hooks/use-trusted-phone";
 import {
   type ModuleType,
   useAppStore,
@@ -91,6 +92,11 @@ const LoginFlow = lazy(() =>
 const ChoreApprovalsSheet = lazy(() =>
   import("@/components/chores/chore-approvals-sheet").then((m) => ({
     default: m.ChoreApprovalsSheet,
+  })),
+);
+const PinPromptHost = lazy(() =>
+  import("@/components/chores/pin-prompt-host").then((m) => ({
+    default: m.PinPromptHost,
   })),
 );
 const SettingsSheet = lazy(() =>
@@ -199,6 +205,7 @@ export default function FamilyHub() {
 
   useFamilyStream(isAuthenticated && setupComplete);
 
+  useTrustedPhone(isAuthenticated && setupComplete);
   useNotificationLinks();
   useApplyTheme();
   usePersonTheme();
@@ -301,6 +308,9 @@ export default function FamilyHub() {
           </Suspense>
         )}
       </div>
+      <Suspense fallback={null}>
+        <PinPromptHost />
+      </Suspense>
       <Toaster />
     </>
   );

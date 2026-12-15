@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toaster";
 import { useDeviceOwnerStore } from "@/stores";
+import { TrustedPhones } from "./trusted-phones";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -185,6 +186,7 @@ export function NotificationsTab() {
             </Button>
           ))}
         </div>
+        <TrustedPhones />
       </section>
 
       {/* 2. Browser / PWA Web Push on this device */}

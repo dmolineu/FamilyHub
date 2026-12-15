@@ -66,6 +66,7 @@ import { useAppStore } from "@/stores/app-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useBackStack } from "@/stores/back-stack-store";
 import { useCalendarStore } from "@/stores/calendar-store";
+import { useDeviceOwnerStore } from "@/stores/device-owner-store";
 import { useFamilyStore } from "@/stores/family-store";
 import {
   GAME_SOUND_STORAGE_KEY,
@@ -77,6 +78,7 @@ import {
 } from "@/stores/haptics-store";
 import { useParentGraceStore } from "@/stores/parent-grace-store";
 import { THEME_STORAGE_KEY, useThemeStore } from "@/stores/theme-store";
+import { useTrustedPhoneStore } from "@/stores/trusted-phone-store";
 import { resetTestQueryClient } from "@/test/test-utils";
 
 /**
@@ -86,6 +88,8 @@ import { resetTestQueryClient } from "@/test/test-utils";
 function resetAllStores(): void {
   // A parent's 5-minute unlock lives in memory; it must not carry into the next test.
   useParentGraceStore.getState().end(null);
+  useTrustedPhoneStore.setState({ phone: null, paused: false });
+  useDeviceOwnerStore.setState({ ownerMemberId: null, dismissedPrompt: false });
 
   // Reset family store (now only has hydration state)
   useFamilyStore.setState({

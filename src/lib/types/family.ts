@@ -252,6 +252,22 @@ export interface ParentPass {
   expiresAt: string;
 }
 
+/** A phone the server just trusted; its secret is sent this once. */
+export interface TrustedPhoneIssued {
+  id: string;
+  memberId: string;
+  token: string;
+}
+
+/** A parent's trusted phone, as Settings lists it. */
+export interface TrustedPhoneSummary {
+  id: string;
+  memberId: string;
+  label: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
 /** A new authenticator app's secret, shown once while the parent adds it. */
 export interface AuthenticatorSetup {
   /** Base32, for typing into the app by hand. */

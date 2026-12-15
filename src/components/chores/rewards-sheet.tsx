@@ -245,16 +245,18 @@ export function RewardsContent({
     if (managing && !grace) lock(graceEndedBecause);
   }, [managing, grace, graceEndedBecause, lock]);
 
+  // A parent's trusted phone stays unlocked; only a shared screen locks when idle.
+  const onOwnPhone = grace?.fromPhone === true;
   // biome-ignore lint/correctness/useExhaustiveDependencies: activity restarts the countdown on every tap or key.
   useEffect(() => {
-    if (!managing) return;
+    if (!managing || onOwnPhone) return;
     const timer = window.setTimeout(
       () =>
         lock("Locked after 2 minutes without a tap. Enter a PIN to carry on."),
       APPROVALS_AUTO_LOCK_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [managing, activity, lock]);
+  }, [managing, onOwnPhone, activity, lock]);
 
   // Kids first: the shop is mostly for them.
   const shoppers = [
@@ -798,10 +800,17 @@ export function RewardsContent({
       <ParentPinPad
         prompt="Who is changing the rewards?"
         submitLabel="Open"
+        opensOnly
         onSubmit={unlock}
       />
     </div>
   );
+
+  // A trusted phone renews its pass while this is open; the newest one counts.
+  const passFor = (parent: Session) =>
+    grace?.approverMemberId === parent.approverMemberId
+      ? grace.pin
+      : parent.pin;
 
   const renderManage = (session: Session) => {
     // A refused PIN (say it was locked from another screen) ends the session.
@@ -827,7 +836,7 @@ export function RewardsContent({
       }
       const body = {
         approverMemberId: session.approverMemberId,
-        pin: session.pin,
+        pin: passFor(session),
         title,
         description: draft.description.trim() || null,
         points: value,
@@ -860,7 +869,7 @@ export function RewardsContent({
       try {
         const result = await adjustPoints.mutateAsync({
           approverMemberId: session.approverMemberId,
-          pin: session.pin,
+          pin: passFor(session),
           memberId: member.id,
           points: sign * amount,
           reason: pointsDraft.reason.trim() || undefined,
@@ -1298,7 +1307,7 @@ export function RewardsContent({
                                 await archiveReward.mutateAsync({
                                   id: reward.id,
                                   approverMemberId: session.approverMemberId,
-                                  pin: session.pin,
+                                  pin: passFor(session),
                                 });
                                 setRemovingId(null);
                               } catch (e) {

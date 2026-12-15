@@ -4,6 +4,10 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as activityStore from "@/lib/home-activity/store";
 import * as offlinePersister from "@/lib/offline/persister";
+import {
+  TRUSTED_PHONE_STORAGE_KEY,
+  useTrustedPhoneStore,
+} from "@/stores/trusted-phone-store";
 import { useLogout } from "./use-auth";
 
 // `clearOfflineReadCache`'s actual IndexedDB clearing is covered in
@@ -63,6 +67,27 @@ describe("useLogout", () => {
     // shared devices.
     expect(clearSpy.mock.invocationCallOrder[0]).toBeLessThan(
       reload.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("forgets that this was a parent's trusted phone", async () => {
+    vi.spyOn(offlinePersister, "clearOfflineReadCache").mockResolvedValue(
+      undefined,
+    );
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...originalLocation, reload: vi.fn() },
+    });
+    useTrustedPhoneStore
+      .getState()
+      .trust({ id: "p1", token: "tp_x", memberId: "mom" });
+    const { result } = renderHook(() => useLogout(), {
+      wrapper: createWrapper(),
+    });
+    await result.current();
+    expect(useTrustedPhoneStore.getState().phone).toBeNull();
+    expect(localStorage.getItem(TRUSTED_PHONE_STORAGE_KEY)).not.toContain(
+      "tp_x",
     );
   });
 
