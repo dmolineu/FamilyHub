@@ -145,8 +145,9 @@ test.describe("Games", () => {
         .getByRole("button", { name: /^Mom/ }),
       isMobile,
     );
+    // An hour is the longest session since 2026-12-14 ("No time limit" is gone).
     await press(
-      page.getByRole("button", { name: "No time limit, free" }),
+      page.getByRole("button", { name: "60 minutes, free" }),
       isMobile,
     );
     await enterPin(page, "2468", isMobile);
