@@ -1,10 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { movieNightService } from "@/api/services/movie-night.service";
+import {
+  type MovieNightConfig,
+  movieNightService,
+} from "@/api/services/movie-night.service";
 import type {
   ApiResponse,
+  MovieAsk,
+  MovieAskRequest,
   MovieNightFilter,
   MovieNightMovie,
+  SeerrMovie,
 } from "@/lib/types";
 
 export const movieNightKeys = {
@@ -12,16 +18,79 @@ export const movieNightKeys = {
   config: () => [...movieNightKeys.all, "config"] as const,
   movies: (filter: MovieNightFilter) =>
     [...movieNightKeys.all, "movies", filter] as const,
+  /** The live stream's "movie-asks" topic refreshes these. */
+  asks: () => [...movieNightKeys.all, "asks"] as const,
+  search: (query: string) =>
+    [...movieNightKeys.all, "asks", "search", query] as const,
 };
+
+const CONFIG_STALE_MS = 60 * 60_000;
 
 /** Whether Movie Night is set up; it rarely changes, so it is read once an hour. */
 export function useMovieNightConfig() {
   return useQuery({
     queryKey: movieNightKeys.config(),
     queryFn: () => movieNightService.getConfig(),
-    select: (response: ApiResponse<{ enabled: boolean }>) =>
-      response.data.enabled,
-    staleTime: 60 * 60_000,
+    select: (response: ApiResponse<MovieNightConfig>) => response.data.enabled,
+    staleTime: CONFIG_STALE_MS,
+  });
+}
+
+/** Whether asking Seerr for a new movie is set up (same call as the config). */
+export function useMovieAsksEnabled() {
+  return useQuery({
+    queryKey: movieNightKeys.config(),
+    queryFn: () => movieNightService.getConfig(),
+    select: (response: ApiResponse<MovieNightConfig>) =>
+      response.data.asksEnabled === true,
+    staleTime: CONFIG_STALE_MS,
+  });
+}
+
+/** Seerr's movies for the words; nothing is asked until there are some. */
+export function useSeerrSearch(query: string) {
+  return useQuery({
+    queryKey: movieNightKeys.search(query),
+    queryFn: () => movieNightService.searchSeerr(query),
+    select: (response: ApiResponse<SeerrMovie[]>) => response.data,
+    enabled: query.length > 0,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+/** Waiting asks, then the week's sent and declined ones. */
+export function useMovieAsks() {
+  return useQuery({
+    queryKey: movieNightKeys.asks(),
+    queryFn: () => movieNightService.getAsks(),
+    select: (response: ApiResponse<MovieAsk[]>) => response.data,
+  });
+}
+
+/** Asks for a movie; the answer says whether it went to Seerr or waits. */
+export function useAskForMovie() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: MovieAskRequest) => movieNightService.ask(request),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: movieNightKeys.asks() }),
+  });
+}
+
+/** A parent approves (sends to Seerr) or declines a waiting ask. */
+export function useDecideMovieAsk() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      decision,
+    }: {
+      id: string;
+      decision: "approve" | "decline";
+    }) => movieNightService.decide(id, decision),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: movieNightKeys.asks() }),
   });
 }
 

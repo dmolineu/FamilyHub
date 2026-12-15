@@ -18,3 +18,33 @@ export interface MovieNightFilter {
   unwatched: boolean;
   holiday: boolean;
 }
+
+/** A movie found in Seerr's search, for "ask for a new movie". */
+export interface SeerrMovie {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  overview: string | null;
+  /** On Plex already, asked for already (not here yet), or neither. */
+  status: "available" | "requested" | "none";
+}
+
+/** A movie someone asked for: waiting for a parent, sent to Seerr, or declined. */
+export interface MovieAsk {
+  id: string;
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  askedByMemberId: string | null;
+  status: "WAITING" | "SENT" | "DECLINED";
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+/** What asking for a movie sends. */
+export interface MovieAskRequest {
+  tmdbId: number;
+  title: string;
+  year: number | null;
+  askedByMemberId: string | null;
+}

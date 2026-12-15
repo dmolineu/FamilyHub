@@ -1,6 +1,7 @@
 import { Check, Film } from "lucide-react";
 import { useState } from "react";
 import {
+  useMovieAsksEnabled,
   useMovieNightMovies,
   useMoviePosterUrl,
 } from "@/api/hooks/use-movie-night";
@@ -8,6 +9,7 @@ import { useCreatePoll } from "@/api/hooks/use-phase4";
 import { Button } from "@/components/ui/button";
 import type { MovieNightFilter, MovieNightMovie } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { MovieNightAsks } from "./movie-night-asks";
 
 /** "Under 1 h 45": short enough for a school night. */
 const SHORT_MINUTES = 105;
@@ -103,9 +105,44 @@ function MovieTile({
 
 /**
  * Pick tonight's movie: filter the family's Plex movies, tap two to four, and start a
- * family vote on them (it shows on Home like any poll).
+ * family vote on them (it shows on Home like any poll). Once Seerr is set up, a second
+ * tab asks for a movie the family doesn't have.
  */
 export function MovieNightPicker({ onDone }: { onDone: () => void }) {
+  const asksEnabled = useMovieAsksEnabled().data === true;
+  const [asking, setAsking] = useState(false);
+  const tabs = asksEnabled && (
+    <div className="flex gap-2">
+      <FilterChip
+        label="Our movies"
+        on={!asking}
+        onToggle={() => setAsking(false)}
+      />
+      <FilterChip
+        label="Ask for a new movie"
+        on={asking}
+        onToggle={() => setAsking(true)}
+      />
+    </div>
+  );
+  if (asksEnabled && asking) {
+    return (
+      <div className="flex flex-col gap-4">
+        {tabs}
+        <MovieNightAsks />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      {tabs}
+      <OurMovies onDone={onDone} />
+    </div>
+  );
+}
+
+/** The family's Plex movies, filtered, and the vote on two to four of them. */
+function OurMovies({ onDone }: { onDone: () => void }) {
   const [filter, setFilter] = useState<MovieNightFilter>({
     maxMinutes: null,
     unwatched: false,
