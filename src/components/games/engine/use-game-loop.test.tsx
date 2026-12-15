@@ -1,7 +1,12 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FrameStats } from "./frame-stats";
-import { frameStep, MAX_FRAME_MS, useGameLoop } from "./use-game-loop";
+import {
+  frameStep,
+  GamePausedContext,
+  MAX_FRAME_MS,
+  useGameLoop,
+} from "./use-game-loop";
 
 describe("frameStep", () => {
   it("is the time since the last frame, capped so a stall doesn't jump the game", () => {
@@ -38,6 +43,29 @@ describe("useGameLoop", () => {
     act(() => vi.advanceTimersByTime(500));
     expect(steps.length).toBe(count);
     unmount();
+  });
+
+  it("stands still while the game is paused, and goes on without a jump", () => {
+    // User, 2026-12-14: time's up pauses the game while the player adds time.
+    const steps: number[] = [];
+    let paused = true;
+    const { rerender } = renderHook(
+      () => useGameLoop((dt) => steps.push(dt), true),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <GamePausedContext.Provider value={paused}>
+            {children}
+          </GamePausedContext.Provider>
+        ),
+      },
+    );
+    act(() => vi.advanceTimersByTime(500));
+    expect(steps).toEqual([]);
+    paused = false;
+    rerender();
+    act(() => vi.advanceTimersByTime(100));
+    expect(steps.length).toBeGreaterThan(0);
+    expect(Math.max(...steps)).toBeLessThanOrEqual(MAX_FRAME_MS);
   });
 
   it("uses the newest callback without restarting the loop", () => {

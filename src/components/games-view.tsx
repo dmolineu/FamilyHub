@@ -21,19 +21,19 @@ import {
 } from "@/lib/games-agent";
 import type { GameBestScore, GameSession, GameSettings } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useAppStore } from "@/stores/app-store";
 import { useDisplayStore } from "@/stores/display-store";
 import { useThemeStore } from "@/stores/theme-store";
 import { HUB_GAMES, type HubGame } from "./games/catalog";
 import { ConsolePlayer } from "./games/console-player";
 import { GamePlayer } from "./games/game-player";
+import {
+  costOf,
+  lengthsFor,
+  MAX_PLAY_MINUTES,
+  PARENT_LENGTHS,
+} from "./games/play-time";
 
-/** What a session may cost, in points (user, 2026-11-29: as few as 2, at most 15). */
-const POINT_CHOICES = [2, 5, 10, 15];
-/**
- * What parents may pick with one tap: they play free, any length, or with no time limit
- * (user, 2026-12-01). Other lengths come from the + and − picker.
- */
-const PARENT_LENGTHS = [15, 30, 60, 90];
 /** Where the parents' other-length picker starts, and its step. */
 const OTHER_START = 45;
 const OTHER_STEP = 5;
@@ -44,8 +44,6 @@ function endOf(session: GameSession): number {
     ? new Date(session.endsAt).getTime()
     : Number.POSITIVE_INFINITY;
 }
-/** The most a kid may spend on one session when the server doesn't say. */
-const DEFAULT_MAX_POINTS = 15;
 /**
  * A session missing from the server's list with more than this left was stopped (on
  * another screen). Less than this, it is the end of the time, seen through a slightly
@@ -60,10 +58,8 @@ const STOPPED_ELSEWHERE_MS = 30_000;
 const KID_LIMIT = "KID_LIMIT";
 
 /** The PIN pad's go button for a length, or for a parent's game with no limit. */
-function startLabel(minutes: number | "unlimited"): string {
-  return minutes === "unlimited"
-    ? "Start, no time limit"
-    : `Start ${minutes} minutes`;
+function startLabel(minutes: number): string {
+  return `Start ${minutes} minutes`;
 }
 
 type Step =
@@ -73,7 +69,7 @@ type Step =
   | {
       kind: "pin";
       memberId: string;
-      minutes: number | "unlimited";
+      minutes: number;
       anyway?: boolean;
     }
   // The session just bought rides along, for a game picked before the running list
@@ -103,20 +99,6 @@ type Step =
  * within the family's most points a session (2, 5, 10 and 15 points are 4, 10, 20 and
  * 30 minutes at 1 point per 2 minutes). With none fitting, one to four blocks.
  */
-function lengthsFor(settings: GameSettings): number[] {
-  const max = settings.maxPointsPerSession ?? DEFAULT_MAX_POINTS;
-  const lengths = POINT_CHOICES.filter(
-    (points) => points % settings.pointsPerBlock === 0 && points <= max,
-  ).map((points) => (points / settings.pointsPerBlock) * settings.blockMinutes);
-  return lengths.length > 0
-    ? lengths
-    : [1, 2, 3, 4].map((blocks) => blocks * settings.blockMinutes);
-}
-
-function costOf(minutes: number, settings: GameSettings): number {
-  return (minutes / settings.blockMinutes) * settings.pointsPerBlock;
-}
-
 /** The limits that apply to kids, in a line, so nobody is surprised by a no. */
 function limitsNote(settings: GameSettings): string | null {
   const notes: string[] = [];
@@ -155,7 +137,7 @@ export function GamesView() {
   // The kid's choice a kids' limit just refused, for "Play anyway".
   const [blocked, setBlocked] = useState<{
     memberId: string;
-    minutes: number | "unlimited";
+    minutes: number;
   } | null>(null);
   const [otherMinutes, setOtherMinutes] = useState(OTHER_START);
   // Whose profile this screen shows (their face tapped in the header), and whether
@@ -247,14 +229,14 @@ export function GamesView() {
   // a parent's OK only when the family turns "A parent's PIN to start" on.
   const needsPin = (memberId: string) =>
     isKid(memberId) ? settings?.pinToStart === true : true;
-  const startOrAsk = (memberId: string, minutes: number | "unlimited") =>
+  const startOrAsk = (memberId: string, minutes: number) =>
     needsPin(memberId)
       ? setStep({ kind: "pin", memberId, minutes })
       : buy(memberId, minutes);
 
   const buy = async (
     memberId: string,
-    minutes: number | "unlimited",
+    minutes: number,
     approver?: { id: string; pin: string },
     anyway = false,
   ) => {
@@ -263,7 +245,7 @@ export function GamesView() {
     try {
       const bought = await startSession.mutateAsync({
         memberId,
-        ...(minutes === "unlimited" ? { unlimited: true } : { minutes }),
+        minutes,
         ...(approver
           ? { approverMemberId: approver.id, pin: approver.pin }
           : {}),
@@ -309,6 +291,18 @@ export function GamesView() {
             setStep({ kind: "pick", memberId: step.memberId })
           }
           onDone={backToStart}
+          onTimeUp={() => {
+            // User, 2026-12-14: when the time is over, back to the main hub page.
+            backToStart();
+            useAppStore.getState().setActiveModule(null);
+          }}
+          onExtended={(more) =>
+            setStep((current) =>
+              current.kind === "play"
+                ? { ...current, session: more, since: Date.now() }
+                : current,
+            )
+          }
         />
       );
     }
@@ -475,15 +469,6 @@ export function GamesView() {
           </div>
           {!isKid(view.memberId) && (
             <>
-              <Button
-                className="min-h-16 w-full text-lg"
-                aria-label="No time limit, free"
-                disabled={startSession.isPending}
-                onClick={() => startOrAsk(view.memberId, "unlimited")}
-              >
-                No time limit
-                <span className="text-sm font-normal opacity-80">free</span>
-              </Button>
               {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would need a form */}
               <div
                 role="group"
@@ -510,7 +495,12 @@ export function GamesView() {
                   size="icon-lg"
                   className="min-h-12 min-w-12 text-2xl"
                   aria-label={`${OTHER_STEP} more minutes`}
-                  onClick={() => setOtherMinutes((m) => m + OTHER_STEP)}
+                  disabled={otherMinutes >= MAX_PLAY_MINUTES}
+                  onClick={() =>
+                    setOtherMinutes((m) =>
+                      Math.min(MAX_PLAY_MINUTES, m + OTHER_STEP),
+                    )
+                  }
                 >
                   +
                 </Button>

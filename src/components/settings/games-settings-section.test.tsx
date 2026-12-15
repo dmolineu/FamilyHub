@@ -30,6 +30,7 @@ const SETTINGS: GameSettings = {
   choresFirst: false,
   pinToStart: false,
   maxPointsPerSession: 15,
+  addTimeEnabled: true,
 };
 
 describe("GamesSettingsSection", () => {
@@ -105,6 +106,21 @@ describe("GamesSettingsSection", () => {
       maxPointsPerSession: 10,
     });
     expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+  });
+
+  it("lets a parent switch adding time off", async () => {
+    // User, 2026-12-14: off, a game just ends when its time is up.
+    const { user } = renderUnlocked();
+    const toggle = await screen.findByRole("checkbox", {
+      name: /Add time when it runs out/,
+    });
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    await user.click(
+      screen.getByRole("button", { name: "Save games settings" }),
+    );
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ addTimeEnabled: false });
   });
 
   it("hides the limit fields until their switch is on", async () => {

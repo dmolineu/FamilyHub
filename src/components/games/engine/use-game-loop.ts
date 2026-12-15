@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { type FrameStats, fpsMeterOn, frameStats } from "./frame-stats";
 
 /** Where frames are recorded: the page's stats while the frame meter is on (`?fps=1`). */
@@ -6,6 +6,12 @@ const defaultStats =
   typeof window !== "undefined" && fpsMeterOn(window.location.search)
     ? frameStats
     : null;
+
+/**
+ * True while the game waits paused, e.g. on "Time's up! Add time?" (user, 2026-12-14).
+ * Every game's loop stands still meanwhile, without each game knowing about it.
+ */
+export const GamePausedContext = createContext(false);
 
 /**
  * The longest step one frame may take. After a stall (a busy Pi, a tab in the
@@ -31,13 +37,15 @@ export function useGameLoop(
   running: boolean,
   stats: FrameStats | null = defaultStats,
 ): void {
+  const paused = useContext(GamePausedContext);
+  const on = running && !paused;
   const latest = useRef(onFrame);
   useEffect(() => {
     latest.current = onFrame;
   });
 
   useEffect(() => {
-    if (!running) return;
+    if (!on) return;
     let handle = 0;
     let prev: number | null = null;
     const frame = (now: number) => {
@@ -52,5 +60,5 @@ export function useGameLoop(
     };
     handle = window.requestAnimationFrame(frame);
     return () => window.cancelAnimationFrame(handle);
-  }, [running, stats]);
+  }, [on, stats]);
 }

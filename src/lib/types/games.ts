@@ -13,6 +13,11 @@ export interface GameSettings {
   pinToStart: boolean;
   /** The most points a kid may spend on one session (parents unlimited); absent from older servers. */
   maxPointsPerSession?: number;
+  /**
+   * Whether a player may add time when a game's time runs out (user, 2026-12-14);
+   * absent from older servers, which counts as on.
+   */
+  addTimeEnabled?: boolean;
 }
 
 /** A parent changing settings with their PIN; fields left out keep their value. */
@@ -22,8 +27,8 @@ export type GameSettingsUpdate = Partial<GameSettings> & {
 };
 
 /**
- * Play time bought: runs until `endsAt` (an instant). A parent's session with no time
- * limit has no `endsAt` and runs until someone stops it.
+ * Play time bought: runs until `endsAt` (an instant). Sessions from before 2026-12-14
+ * may be a parent's with no time limit and no `endsAt`; new ones always have one.
  */
 export interface GameSession {
   id: string;
@@ -37,13 +42,12 @@ export interface GameSession {
 }
 
 /**
- * Buying play time: minutes, or (parents only) `unlimited`; the PIN only when the family
- * asks for one.
+ * Buying play time: at most an hour (user, 2026-12-14); the PIN for a parent's own game,
+ * and for a kid's only when the family asks for one.
  */
 export interface StartGameSessionRequest {
   memberId: string;
   minutes?: number;
-  unlimited?: boolean;
   game?: string;
   approverMemberId?: string;
   pin?: string;
@@ -52,6 +56,16 @@ export interface StartGameSessionRequest {
    * needs that parent's PIN (user, 2026-12-10). Points are still paid.
    */
   parentOverride?: boolean;
+}
+
+/**
+ * Adding time when (or before) a session runs out (user, 2026-12-14): a kid pays with
+ * their own points and sends no PIN; a parent's PIN (or unlock pass) makes it free.
+ */
+export interface ExtendGameSessionRequest {
+  minutes: number;
+  approverMemberId?: string;
+  pin?: string;
 }
 
 /** One line of the family leaderboard: a member's best in one game. */

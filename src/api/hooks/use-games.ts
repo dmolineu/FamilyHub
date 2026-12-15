@@ -6,6 +6,7 @@ import { gamesService } from "@/api/services";
 import { assertOnlineForWrite } from "@/lib/offline/read-only-guard";
 import type {
   ApiResponse,
+  ExtendGameSessionRequest,
   GameBestScore,
   GameScoreResult,
   GameSession,
@@ -54,6 +55,25 @@ export function useStartGameSession() {
     mutationFn: (request) => {
       assertOnlineForWrite();
       return gamesService.start(request);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: gameKeys.active() });
+      queryClient.invalidateQueries({ queryKey: choreKeys.points() });
+    },
+  });
+}
+
+/** Adds time to a session; balances and the running sessions refresh. */
+export function useExtendGameSession() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    ApiResponse<GameSession>,
+    ApiException,
+    { id: string; request: ExtendGameSessionRequest }
+  >({
+    mutationFn: ({ id, request }) => {
+      assertOnlineForWrite();
+      return gamesService.extend(id, request);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: gameKeys.active() });

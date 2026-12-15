@@ -83,6 +83,7 @@ export {
   gameKeys,
   useActiveGameSessions,
   useEndGameSession,
+  useExtendGameSession,
   useGameScores,
   useGameSettings,
   useStartGameSession,

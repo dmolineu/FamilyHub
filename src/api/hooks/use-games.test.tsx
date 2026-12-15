@@ -9,6 +9,7 @@ import {
   gameKeys,
   useActiveGameSessions,
   useEndGameSession,
+  useExtendGameSession,
   useGameScores,
   useGameSettings,
   useStartGameSession,
@@ -139,6 +140,33 @@ describe("game hooks", () => {
     await waitFor(() => expect(end.result.current.isSuccess).toBe(true));
     // The API ends a session only for its own player (or a parent's pass).
     expect(ended).toBe("s1 as maya");
+  });
+
+  it("adds time to a session and refreshes the running list", async () => {
+    let sent: { id: string; body: unknown } | null = null;
+    server.use(
+      http.post(
+        `${API_BASE}/games/sessions/:id/extend`,
+        async ({ params, request }) => {
+          sent = { id: String(params.id), body: await request.json() };
+          return HttpResponse.json({ data: { id: "s1" }, message: "" });
+        },
+      ),
+    );
+    queryClient.setQueryData(gameKeys.active(), { data: [] });
+    const extend = renderHook(() => useExtendGameSession(), { wrapper });
+    extend.result.current.mutate({
+      id: "s1",
+      request: { minutes: 15, approverMemberId: "mom", pin: "pp_mom" },
+    });
+    await waitFor(() => expect(extend.result.current.isSuccess).toBe(true));
+    expect(sent).toEqual({
+      id: "s1",
+      body: { minutes: 15, approverMemberId: "mom", pin: "pp_mom" },
+    });
+    expect(queryClient.getQueryState(gameKeys.active())?.isInvalidated).toBe(
+      true,
+    );
   });
 
   it("reads the family's best scores and sends a round's score, refreshing the board", async () => {

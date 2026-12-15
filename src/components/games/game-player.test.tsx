@@ -48,6 +48,8 @@ function renderPlayer(g: HubGame) {
       game={g}
       onChangeGame={() => undefined}
       onDone={() => undefined}
+      onTimeUp={() => undefined}
+      onExtended={() => undefined}
     />,
   );
 }

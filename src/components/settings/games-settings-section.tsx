@@ -183,6 +183,12 @@ export function GamesSettingsSection() {
         checked={draft.pinToStart}
         onChange={(v) => set("pinToStart", v)}
       />
+      {/* User, 2026-12-14: off, a game ends at its time and goes back to Home. */}
+      <Toggle
+        label="Add time when it runs out"
+        checked={draft.addTimeEnabled !== false}
+        onChange={(v) => set("addTimeEnabled", v)}
+      />
 
       {askPin ? (
         <ParentPinPad

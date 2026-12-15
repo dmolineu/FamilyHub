@@ -90,6 +90,7 @@ export {
   useExportAvatarPack,
   useExportBackup,
   useExportThemePack,
+  useExtendGameSession,
   useFamily,
   useFamilyData,
   useFamilyLoading,

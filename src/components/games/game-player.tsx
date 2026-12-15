@@ -1,19 +1,26 @@
 import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { useEndGameSession, useSubmitGameScore } from "@/api";
+import { useEndGameSession, useGameSettings, useSubmitGameScore } from "@/api";
 import { LazyModule } from "@/components/shared/lazy-module";
 import { Button } from "@/components/ui/button";
 import type { GameScoreResult, GameSession } from "@/lib/types";
 import { useGameSoundStore } from "@/stores/game-sound-store";
+import { AddTimePanel } from "./add-time-panel";
 import type { HubGame } from "./catalog";
 import { fpsMeterOn } from "./engine/frame-stats";
+import { GamePausedContext } from "./engine/use-game-loop";
 import { FrameMeter } from "./frame-meter";
 
 /** Warn this long before the end. */
 const WARN_MS = 2 * 60 * 1000;
-/** How long "Time's up!" shows before going back. */
+/** How long "Time's up!" shows before going back, when adding time is off. */
 const TIMES_UP_MS = 4000;
+/**
+ * How long "Time's up! Add time?" waits before the game ends anyway. The score of the
+ * round in play is still taken for 2 minutes after the end, so it waits no longer.
+ */
+const ADD_TIME_WAIT_MS = 2 * 60 * 1000;
 /** How long "New best!" (or "Score not saved") stays up. */
 const CHEER_MS = 4000;
 
@@ -36,22 +43,35 @@ interface GamePlayerProps {
   game: HubGame;
   /** Back to the game picker; the session keeps running. */
   onChangeGame: () => void;
-  /** The session is over (time up, or stopped); back to the start. */
+  /** Stopped early; back to the start. */
   onDone: () => void;
+  /** The time ran out and no more was added; back to Home (user, 2026-12-14). */
+  onTimeUp: () => void;
+  /** Time was added: the game goes on with this session. */
+  onExtended: (session: GameSession) => void;
+  /** How long the add-time offer waits; tests shorten it. */
+  addTimeWaitMs?: number;
 }
 
 /**
  * The game, full screen, under the session's countdown. The end time is the server's,
  * so a reload or another screen shows the same clock. A dialog, so the wall's
- * return-to-Home timer leaves a game alone.
+ * return-to-Home timer leaves a game alone. When the time runs out the game pauses
+ * under "Time's up! Add time?", unless a parent switched adding time off; then it ends.
  */
 export function GamePlayer({
   session,
   game,
   onChangeGame,
   onDone,
+  onTimeUp,
+  onExtended,
+  addTimeWaitMs = ADD_TIME_WAIT_MS,
 }: GamePlayerProps) {
   const end = useEndGameSession();
+  const settings = useGameSettings().data;
+  // Older servers don't say: on, like the server's default.
+  const canAddTime = settings ? settings.addTimeEnabled !== false : false;
   // A parent's session with no time limit has no end: the clock counts up instead.
   const endsAt = session.endsAt
     ? new Date(session.endsAt).getTime()
@@ -65,6 +85,7 @@ export function GamePlayer({
   const toggleSound = useGameSoundStore((s) => s.toggle);
   const left = endsAt - now;
   const timesUp = left <= 0;
+  const offerTime = timesUp && canAddTime;
 
   // The game covers the whole screen, but the browser still drew the app under it on
   // every frame: the header's blur and Home's endless animations held the wall's Pi at
@@ -79,17 +100,27 @@ export function GamePlayer({
     return () => window.clearInterval(timer);
   }, []);
 
+  // Time added: read the clock again at once, so the countdown starts at the new end.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the end time moves
+  useEffect(() => {
+    setNow(Date.now());
+  }, [session.endsAt]);
+
   useEffect(() => {
     if (!cheer) return;
     const timer = window.setTimeout(() => setCheer(null), CHEER_MS);
     return () => window.clearTimeout(timer);
   }, [cheer]);
 
+  // Time's up: back to Home after a moment, or once the add-time offer has waited.
   useEffect(() => {
     if (!timesUp) return;
-    const timer = window.setTimeout(onDone, TIMES_UP_MS);
+    const timer = window.setTimeout(
+      onTimeUp,
+      canAddTime ? addTimeWaitMs : TIMES_UP_MS,
+    );
     return () => window.clearTimeout(timer);
-  }, [timesUp, onDone]);
+  }, [timesUp, onTimeUp, canAddTime, addTimeWaitMs]);
 
   const Game = game.component;
   // Saved under this session's player; a failed save never stops the game.
@@ -209,8 +240,8 @@ export function GamePlayer({
             {cheer}
           </p>
         )}
-        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          {timesUp ? (
+        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          {timesUp && !offerTime ? (
             <div
               role="status"
               className="flex h-full flex-col items-center justify-center gap-2"
@@ -221,10 +252,22 @@ export function GamePlayer({
               </p>
             </div>
           ) : (
-            // Each game is its own download, fetched the first time it is picked.
-            <LazyModule label="games">
-              <Game onScore={onScore} playerMemberId={session.memberId} />
-            </LazyModule>
+            // Each game is its own download, fetched the first time it is picked. It
+            // stays in the same place when time runs out, so the round isn't lost: it
+            // stands still under the offer and goes on if time is added.
+            <GamePausedContext.Provider value={timesUp}>
+              <LazyModule label="games">
+                <Game onScore={onScore} playerMemberId={session.memberId} />
+              </LazyModule>
+            </GamePausedContext.Provider>
+          )}
+          {timesUp && offerTime && settings && (
+            <AddTimePanel
+              session={session}
+              settings={settings}
+              onExtended={onExtended}
+              onDone={onTimeUp}
+            />
           )}
         </main>
       </div>

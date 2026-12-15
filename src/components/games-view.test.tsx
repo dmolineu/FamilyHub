@@ -9,7 +9,7 @@ import type {
   GameSession,
   GameSettings,
 } from "@/lib/types";
-import { useScreensaverStore } from "@/stores";
+import { useAppStore, useScreensaverStore } from "@/stores";
 import { useDisplayStore } from "@/stores/display-store";
 import { useParentGraceStore } from "@/stores/parent-grace-store";
 import { API_BASE, server, setupMswServer } from "@/test/mocks/server";
@@ -306,7 +306,7 @@ describe("GamesView", () => {
     ).toBeInTheDocument();
   });
 
-  it("parents play free: 15 to 90 minutes, whatever their points", async () => {
+  it("parents play free: 15 to 60 minutes, whatever their points", async () => {
     const { user } = renderWithUser(<GamesView />);
     await user.click(await screen.findByRole("button", { name: /Mom/ }));
 
@@ -316,8 +316,8 @@ describe("GamesView", () => {
     expect(lengths).toEqual([
       "15 minutes, free",
       "30 minutes, free",
+      "45 minutes, free",
       "60 minutes, free",
-      "90 minutes, free",
     ]);
     await user.click(screen.getByRole("button", { name: "30 minutes, free" }));
     await enterMomsPin(user);
@@ -383,28 +383,27 @@ describe("GamesView", () => {
     );
   });
 
-  it("parents can play with no time limit; the clock counts up", async () => {
+  it("the other-length picker stops at an hour", async () => {
+    // User, 2026-12-14: every session is at most an hour; time is added at the end.
     const { user } = renderWithUser(<GamesView />);
     await user.click(await screen.findByRole("button", { name: /Mom/ }));
-    await user.click(
-      await screen.findByRole("button", { name: "No time limit, free" }),
-    );
-    await enterMomsPin(user);
-    await waitFor(() =>
-      expect(started).toEqual([
-        { memberId: "mom", unlimited: true, ...MOM_PASS },
-      ]),
-    );
-    expect(await screen.findByText(/no time limit/i)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Memory Match/ }));
+    const picker = await screen.findByRole("group", { name: "Other length" });
+    const more = within(picker).getByRole("button", { name: "5 more minutes" });
+    for (let i = 0; i < 5; i++) {
+      if (!(more as HTMLButtonElement).disabled) await user.click(more);
+    }
+    expect(within(picker).getByText("60 minutes")).toBeInTheDocument();
+    expect(more).toBeDisabled();
+  });
 
-    const player = await screen.findByRole("dialog", {
-      name: "Mom is playing Memory Match",
-    });
+  it("nobody gets a no-time-limit choice any more", async () => {
+    // User, 2026-12-14: a forgotten no-limit session let anyone play as a parent.
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Mom/ }));
+    await screen.findByRole("button", { name: "15 minutes, free" });
     expect(
-      within(player).getByRole("timer", { name: "Time played" }),
-    ).toHaveTextContent(/^0:0\d$/);
-    expect(within(player).queryByText("Time's up!")).not.toBeInTheDocument();
+      screen.queryByRole("button", { name: /No time limit/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("kids get no time-limit or other-length choices", async () => {
@@ -489,7 +488,10 @@ describe("GamesView", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps saying time's up when the next refresh no longer lists the session", async () => {
+  it("with adding time off, says time's up and goes back to Home", async () => {
+    // User, 2026-12-14: "If disabled the game just ends and they go back to the main hub page."
+    settings = { ...SETTINGS, addTimeEnabled: false };
+    useAppStore.setState({ activeModule: "games" });
     active = [session(15, 1500)];
     const { user } = renderWithUser(<GamesView />);
     await user.click(await screen.findByRole("button", { name: /Maya/ }));
@@ -508,8 +510,14 @@ describe("GamesView", () => {
 
     expect(screen.getByText("Time's up!")).toBeInTheDocument();
     expect(
-      await screen.findByText("Who is playing?", {}, { timeout: 6000 }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: /Add/ }),
+    ).not.toBeInTheDocument();
+    await waitFor(
+      () => expect(useAppStore.getState().activeModule).toBeNull(),
+      {
+        timeout: 6000,
+      },
+    );
   });
 
   it("goes back to the start, and says why, when another screen stops the session", async () => {

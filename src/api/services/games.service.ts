@@ -1,6 +1,7 @@
 import { httpClient } from "@/api/client";
 import type {
   ApiResponse,
+  ExtendGameSessionRequest,
   GameBestScore,
   GameScoreResult,
   GameSession,
@@ -37,6 +38,17 @@ export const gamesService = {
   ): Promise<ApiResponse<GameSession>> {
     return httpClient.post<ApiResponse<GameSession>>(
       "/games/sessions",
+      request,
+    );
+  },
+
+  /** Adds time while a session runs or just after it ran out. */
+  async extend(
+    id: string,
+    request: ExtendGameSessionRequest,
+  ): Promise<ApiResponse<GameSession>> {
+    return httpClient.post<ApiResponse<GameSession>>(
+      `/games/sessions/${id}/extend`,
       request,
     );
   },
