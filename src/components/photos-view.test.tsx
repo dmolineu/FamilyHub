@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Photo } from "@/lib/types";
 import { useScreensaverStore } from "@/stores";
+import { useParentGraceStore } from "@/stores/parent-grace-store";
 import {
   getMockPhotos,
   seedMockPhotoSource,
@@ -193,6 +194,91 @@ describe("PhotosView", () => {
     await waitFor(() =>
       expect(screen.getAllByRole("img", { name: /^Added / })).toHaveLength(1),
     );
+  });
+
+  it("asks a parent's PIN to delete, every time, after asking first", async () => {
+    // User, 2026-12-14: trash shows a confirmation, and a PIN is always needed,
+    // even just after a parent unlocked something on this screen.
+    seedFamilyStore({
+      members: [
+        { id: "m1", name: "Mom", color: "coral", role: "PARENT", hasPin: true },
+      ],
+    });
+    useParentGraceStore.getState().start({
+      approverMemberId: "m1",
+      approverName: "Mom",
+      pin: "pp_mom",
+      expiresAt: Date.now() + 300_000,
+    });
+    seedMockPhotos([photo("p1"), photo("p2")]);
+    const { user } = renderWithUser(<PhotosView />);
+
+    const deletes = await screen.findAllByRole("button", {
+      name: "Delete photo",
+    });
+    await user.click(deletes[0]);
+    const confirm = await screen.findByRole("dialog", {
+      name: "Delete this photo?",
+    });
+    // No 5-minute shortcut: the pad asks which parent, then their PIN.
+    await user.click(
+      await within(confirm).findByRole("button", { name: /Mom/ }),
+    );
+    expect(
+      await within(confirm).findByLabelText(/Mom's PIN/),
+    ).toBeInTheDocument();
+    expect(getMockPhotos()).toHaveLength(2);
+
+    await user.keyboard("2468");
+    await waitFor(() =>
+      expect(getMockPhotos().map((p) => p.id)).toEqual(["p2"]),
+    );
+    useParentGraceStore.setState({ grace: null });
+  });
+
+  it("shows a tapped photo full screen, with an X to close it", async () => {
+    seedMockPhotos([photo("p1"), photo("p2")]);
+    const { user } = renderWithUser(<PhotosView />);
+
+    const opens = await screen.findAllByRole("button", { name: /^Show photo/ });
+    await user.click(opens[1]);
+    const viewer = await screen.findByRole("dialog", { name: "Photo" });
+    expect(
+      await within(viewer).findByRole("img", { name: /2 of 2/ }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(viewer).getByRole("button", { name: "Close photo" }),
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "Photo" }),
+    ).not.toBeInTheDocument();
+
+    // Escape closes it too, and the trash button never opens it.
+    await user.click(opens[0]);
+    await screen.findByRole("dialog", { name: "Photo" });
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("dialog", { name: "Photo" }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getAllByRole("button", { name: "Delete photo" })[0],
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "Photo" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows a photo from the family's folder full screen too", async () => {
+    seedMockPhotoSource({ folder: "/photos/nas/Photos", photoCount: 1 }, [
+      "f1",
+    ]);
+    const { user } = renderWithUser(<PhotosView />);
+    const open = await screen.findAllByRole("button", { name: /^Show photo/ });
+    await user.click(open[0]);
+    expect(
+      await screen.findByRole("dialog", { name: "Photo" }),
+    ).toBeInTheDocument();
   });
 
   it("starts the slideshow on demand", async () => {

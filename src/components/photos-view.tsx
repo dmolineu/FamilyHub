@@ -1,5 +1,5 @@
 import { ImagePlus, Play, Trash2 } from "lucide-react";
-import { type ChangeEvent, useState } from "react";
+import { type ChangeEvent, useCallback, useState } from "react";
 import {
   useDeletePhoto,
   useFamilyMembers,
@@ -10,6 +10,7 @@ import {
   useUploadPhoto,
 } from "@/api";
 import { ParentPinPad } from "@/components/chores/parent-pin-pad";
+import { PhotoViewer } from "@/components/photo-viewer";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,7 +26,7 @@ import {
   type FolderPhotoItem,
   type Photo,
 } from "@/lib/types";
-import { useParentGraceStore, useScreensaverStore } from "@/stores";
+import { useScreensaverStore } from "@/stores";
 
 function photosLabel(count: number): string {
   return `${count} photo${count === 1 ? "" : "s"}`;
@@ -37,29 +38,63 @@ const ADDED_FORMAT = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
+/** A photo the viewer is showing: its id as the tiles load it, and its words. */
+interface Viewing {
+  id: string;
+  alt: string;
+}
+
+/** A thumbnail that opens the photo full screen when tapped (user, 2026-12-14). */
+function ShowPhotoButton({
+  id,
+  alt,
+  onShow,
+}: {
+  id: string;
+  alt: string;
+  onShow: (viewing: Viewing) => void;
+}) {
+  const url = usePhotoUrl(id, "thumbnail");
+  return (
+    <button
+      type="button"
+      aria-label={`Show photo, ${alt}`}
+      onClick={() => onShow({ id, alt })}
+      className="block h-full w-full"
+    >
+      {url && (
+        <img
+          src={url}
+          alt={alt}
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
+      )}
+    </button>
+  );
+}
+
 function PhotoTile({
   photo,
   position,
   total,
   onDelete,
+  onShow,
 }: {
   photo: Photo;
   position: number;
   total: number;
   onDelete: () => void;
+  onShow: (viewing: Viewing) => void;
 }) {
-  const url = usePhotoUrl(photo.id, "thumbnail");
   const added = ADDED_FORMAT.format(new Date(photo.createdAt));
   return (
     <li className="group relative aspect-[4/3] overflow-hidden rounded-xl bg-muted">
-      {url && (
-        <img
-          src={url}
-          alt={`Added ${added}, ${position} of ${total}`}
-          loading="lazy"
-          className="h-full w-full object-cover"
-        />
-      )}
+      <ShowPhotoButton
+        id={photo.id}
+        alt={`Added ${added}, ${position} of ${total}`}
+        onShow={onShow}
+      />
       <Button
         type="button"
         variant="secondary"
@@ -79,22 +114,20 @@ function FolderPhotoTile({
   photo,
   position,
   total,
+  onShow,
 }: {
   photo: FolderPhotoItem;
   position: number;
   total: number;
+  onShow: (viewing: Viewing) => void;
 }) {
-  const url = usePhotoUrl(`${FOLDER_PHOTO_PREFIX}${photo.id}`, "thumbnail");
   return (
     <li className="relative aspect-[4/3] overflow-hidden rounded-xl bg-muted">
-      {url && (
-        <img
-          src={url}
-          alt={`${photo.name}, ${position} of ${total}`}
-          loading="lazy"
-          className="h-full w-full object-cover"
-        />
-      )}
+      <ShowPhotoButton
+        id={`${FOLDER_PHOTO_PREFIX}${photo.id}`}
+        alt={`${photo.name}, ${position} of ${total}`}
+        onShow={onShow}
+      />
     </li>
   );
 }
@@ -121,17 +154,19 @@ export function PhotosView() {
   const upload = useUploadPhoto();
   const deletePhoto = useDeletePhoto();
   const members = useFamilyMembers();
-  const grace = useParentGraceStore((s) => s.grace);
   const startScreensaver = useScreensaverStore((s) => s.start);
   const [progress, setProgress] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [failures, setFailures] = useState<string[]>([]);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<Viewing | null>(null);
+  const closeViewer = useCallback(() => setViewing(null), []);
   const items = photos.data ?? [];
   const anyParentHasPin = members.some(
     (m) => (m.role ?? "PARENT") === "PARENT" && m.hasPin,
   );
-  const needsPinToDelete = anyParentHasPin && !grace;
+  // User, 2026-12-14: a parent's PIN every time, with no 5-minute shortcut.
+  const needsPinToDelete = anyParentHasPin;
 
   const addFiles = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
@@ -275,6 +310,7 @@ export function PhotosView() {
                   position={i + 1}
                   total={items.length}
                   onDelete={() => setConfirmingId(photo.id)}
+                  onShow={setViewing}
                 />
               ))}
             </ul>
@@ -305,6 +341,7 @@ export function PhotosView() {
                   photo={photo}
                   position={i + 1}
                   total={folderTotal}
+                  onShow={setViewing}
                 />
               ))}
             </ul>
@@ -325,6 +362,10 @@ export function PhotosView() {
         )}
       </div>
 
+      {viewing && (
+        <PhotoViewer id={viewing.id} alt={viewing.alt} onClose={closeViewer} />
+      )}
+
       <Dialog
         open={confirmingId !== null}
         onOpenChange={(open) => {
@@ -343,6 +384,7 @@ export function PhotosView() {
               <ParentPinPad
                 prompt="Who is deleting this photo?"
                 submitLabel="Delete photo"
+                askEveryTime
                 onSubmit={async () => {
                   if (confirmingId) {
                     await deletePhoto.mutateAsync(confirmingId);
