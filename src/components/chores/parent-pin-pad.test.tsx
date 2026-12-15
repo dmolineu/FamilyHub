@@ -544,6 +544,7 @@ describe("ParentPinPad on a parent's trusted phone", () => {
     await vi.waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith("mom", "pp_phone"),
     );
+    // The phone renewing its pass doesn't open it again.
     act(() => unlocked("pp_phone2", true));
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });

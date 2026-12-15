@@ -392,12 +392,12 @@ describe("RewardsSheet on a parent's trusted phone", () => {
     );
     await screen.findByText("Changing rewards as Mom");
 
-    onMomsPhone("pp_renewed");
-    await act(() => vi.advanceTimersByTimeAsync(APPROVALS_AUTO_LOCK_MS + 1000));
-    expect(screen.getByText("Changing rewards as Mom")).toBeInTheDocument();
-
     await user.click(screen.getByRole("button", { name: "Add a reward" }));
     await user.type(screen.getByLabelText("Reward"), "Ice cream");
+    onMomsPhone("pp_renewed");
+    await act(() => vi.advanceTimersByTimeAsync(APPROVALS_AUTO_LOCK_MS + 1000));
+    // Locking and opening again would have lost what was typed.
+    expect(screen.getByLabelText("Reward")).toHaveValue("Ice cream");
     await user.click(screen.getByRole("button", { name: "Save reward" }));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0].pin).toBe("pp_renewed");

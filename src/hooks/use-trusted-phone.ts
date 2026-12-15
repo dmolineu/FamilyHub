@@ -46,7 +46,7 @@ export function useTrustedPhone(enabled: boolean) {
   const [retry, setRetry] = useState(0);
 
   // The owner's PIN: trust the phone with it, or take the trust up again after Lock.
-  // Each typed PIN is used once, so removing the phone isn't undone by the same PIN.
+  // Each typed PIN is used once, or the phone could end up in the list twice.
   const usedPass = useRef<string | null>(null);
   const typedPass =
     typed && typed.approverMemberId === ownerId && typed.pin.startsWith("pp_")

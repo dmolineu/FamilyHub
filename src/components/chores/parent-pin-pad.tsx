@@ -290,14 +290,10 @@ export function ParentPinPad({
     }
   };
 
-  // Not twice, also when the phone renews its pass while this is showing.
-  const openedItself = useRef(false);
   const opensItself = opensOnly && goesAhead && !!session?.fromPhone;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: being unlocked opens it, not a new goAhead function.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: being unlocked opens it, not a renewed pass or a new goAhead.
   useEffect(() => {
-    if (!opensItself || openedItself.current) return;
-    openedItself.current = true;
-    void goAhead();
+    if (opensItself) void goAhead();
   }, [opensItself]);
 
   if (opensItself) {

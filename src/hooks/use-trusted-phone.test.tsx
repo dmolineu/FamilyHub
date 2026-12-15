@@ -1,4 +1,4 @@
-import { act, waitFor } from "@testing-library/react";
+import { act, configure, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FamilyMember } from "@/lib/types";
@@ -195,5 +195,26 @@ describe("useTrustedPhone", () => {
     await waitFor(() => expect(removed).toEqual(["p1"]));
     expect(trust().phone).toBeNull();
     expect(grace()).toBeNull();
+  });
+
+  it("asks the server for nothing as the old owner when the phone is someone else's now", async () => {
+    trust().trust(TRUST);
+    useDeviceOwnerStore.setState({ ownerMemberId: "dad" });
+    render(<Phone />);
+    await waitFor(() => expect(removed).toEqual(["p1"]));
+    await settle();
+    expect(unlocks).toEqual([]);
+    expect(grace()).toBeNull();
+  });
+
+  it("trusts the phone once per typed PIN, also when React runs effects twice", async () => {
+    typePin();
+    // As main.tsx does; React repeats effects only when the whole app is strict.
+    configure({ reactStrictMode: true });
+    render(<Phone />);
+    configure({ reactStrictMode: false });
+    await waitFor(() => expect(trust().phone).not.toBeNull());
+    await settle();
+    expect(trusted).toHaveLength(1);
   });
 });

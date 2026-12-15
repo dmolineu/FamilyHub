@@ -92,6 +92,26 @@ describe("a step that wants a typed PIN", () => {
     expect(passes).toHaveLength(2);
   });
 
+  it("says what went wrong when the step fails for another reason", async () => {
+    usePinPromptStore.setState({ hosted: true });
+    start("pp_typed");
+    server.use(
+      http.post(`${API_BASE}/family/members`, ({ request }) =>
+        request.headers.get("X-Parent-Pass") === "pp_typed"
+          ? HttpResponse.json(
+              { message: "That name is taken." },
+              { status: 409 },
+            )
+          : HttpResponse.json(
+              { message: "A PIN, please.", code },
+              { status: 403 },
+            ),
+      ),
+    );
+    await expect(add()).rejects.toThrow("That name is taken.");
+    expect(usePinPromptStore.getState().asking).toBe(false);
+  });
+
   it("asks again when the PIN typed earlier is refused too", async () => {
     usePinPromptStore.setState({ hosted: true });
     start("pp_old");
