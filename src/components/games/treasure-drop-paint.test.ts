@@ -117,3 +117,103 @@ describe("Treasure Drop Sibling Vs labels on the Pi", () => {
     expect(frame.filter((c) => c === "roundRect")).toHaveLength(3);
   });
 });
+
+/** A canvas context that records each call with its arguments. */
+function argsContext(calls: Array<[string, number[]]>) {
+  const ctx: Record<string, unknown> = {
+    fillStyle: "",
+    strokeStyle: "",
+    lineWidth: 1,
+    globalAlpha: 1,
+    font: "",
+    textAlign: "",
+    textBaseline: "",
+    createLinearGradient: () => ({ addColorStop: () => {} }),
+  };
+  for (const name of [
+    "fillRect",
+    "beginPath",
+    "moveTo",
+    "lineTo",
+    "quadraticCurveTo",
+    "closePath",
+    "roundRect",
+    "ellipse",
+    "fill",
+    "arc",
+    "stroke",
+    "save",
+    "restore",
+    "translate",
+    "rotate",
+    "scale",
+    "drawImage",
+    "fillText",
+  ]) {
+    ctx[name] = (...args: unknown[]) =>
+      calls.push([name, args.filter((a) => typeof a === "number")]);
+  }
+  return ctx as unknown as CanvasRenderingContext2D;
+}
+
+describe("Treasure Drop lanes and facing", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("paints a thin divider between each pair of lanes on the still layer", async () => {
+    const { paintDropStill } = await import("./treasure-drop-game");
+    const { laneDividers } = await import("./logic/treasure-drop");
+    const dividerXs = (lanes: number) => {
+      const calls: Array<[string, number[]]> = [];
+      paintDropStill(argsContext(calls), false, lanes);
+      return calls
+        .filter(([name, a]) => name === "fillRect" && a[2] < 1.5)
+        .map(([, a]) => a[0] + a[2] / 2);
+    };
+    expect(dividerXs(1)).toEqual([]);
+    const three = dividerXs(3);
+    expect(three).toHaveLength(2);
+    laneDividers(3).forEach((x, i) => {
+      expect(three[i]).toBeCloseTo(x, 5);
+    });
+  });
+
+  it("mirrors a hero's picture while they slide left, and only then", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(
+      true,
+    );
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(
+      64,
+    );
+    const { paintDropMoving } = await import("./treasure-drop-game");
+    const { moveCatcher } = await import("./logic/treasure-drop");
+    const pictured = HEROES.map((h) => ({
+      ...h,
+      poses: { run: `run-${h.slot}.png`, jump: null, oops: null },
+    })) as unknown as [KidHero, KidHero, KidHero];
+    const coop = newDropState({ activeSlots: [0, 1], mode: "coop" });
+    const mirrors = (s: DropState) => {
+      const calls: Array<[string, number[]]> = [];
+      paintDropMoving(argsContext(calls), s, pictured, true);
+      return calls.filter(
+        ([name, a]) => name === "scale" && a[0] === -1 && a[1] === 1,
+      ).length;
+    };
+    expect(mirrors(coop)).toBe(0);
+    const left = moveCatcher(coop, 1, coop.catchers[1].x - 4);
+    expect(mirrors(left)).toBe(1);
+  });
+
+  it("never mirrors the letter badge used when a hero has no picture", async () => {
+    const { paintDropMoving } = await import("./treasure-drop-game");
+    const { moveCatcher } = await import("./logic/treasure-drop");
+    const coop = newDropState({ activeSlots: [0], mode: "coop" });
+    const left = moveCatcher(coop, 0, coop.catchers[0].x - 4);
+    const calls: Array<[string, number[]]> = [];
+    paintDropMoving(argsContext(calls), left, HEROES, true);
+    expect(calls.some(([name, a]) => name === "scale" && a[0] === -1)).toBe(
+      false,
+    );
+  });
+});

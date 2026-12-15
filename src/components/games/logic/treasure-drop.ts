@@ -1,8 +1,9 @@
 /**
  * Treasure Drop: 1 to 3 players stand at the 27" touchscreen (or 1 solo on any screen)
- * dragging the three cartoon kid heroes freely across the stage for 60 seconds, with a
- * final 10-second Star Frenzy. Siblings pass smoothly through each other without
- * blocking. Catching a treasure themed to your hero earns a 2x bonus (+20), while silly
+ * dragging the three cartoon kid heroes for 60 seconds, with a final 10-second Star
+ * Frenzy. Each player has their own lane (the stage split evenly), so siblings never
+ * run into each other or reach into each other's lane; a solo player has the whole
+ * stage. Each hero faces the way they last slid. Catching a treasure themed to your hero earns a 2x bonus (+20), while silly
  * hazards trigger a 1-second comic "Oops!" wobble and -5 points (clamped at 0) without
  * ending anyone's round early.
  */
@@ -15,6 +16,13 @@ export const DROP_FRENZY_FROM_MS = 50_000;
 export const CATCHER_Y = 74;
 export const CATCHER_MIN_X = 14;
 export const CATCHER_MAX_X = 146;
+/** Hero sprite width in world units (the game draws heroes this size). */
+export const DROP_HERO_SIZE = 19;
+/**
+ * How far a hero's centre stays from a lane divider: just over half a hero, so two
+ * heroes pressed against the same divider are still a hero's width apart.
+ */
+const LANE_EDGE_MARGIN = 10;
 
 export type DropMode = "coop" | "vs";
 
@@ -22,6 +30,8 @@ export interface Catcher {
   slot: HeroSlot;
   x: number;
   homeX: number;
+  /** 1 = facing right (as drawn), -1 = facing left (drawn mirrored). */
+  facing: 1 | -1;
   score: number;
   cheerMs: number;
   oopsMs: number;
@@ -81,6 +91,7 @@ export function newDropState(opts?: {
       slot,
       x: xs[idx],
       homeX: xs[idx],
+      facing: 1,
       score: 0,
       cheerMs: 0,
       oopsMs: 0,
@@ -96,44 +107,71 @@ export function newDropState(opts?: {
   };
 }
 
-export function clampCatcherX(x: number): number {
-  return Math.max(CATCHER_MIN_X, Math.min(CATCHER_MAX_X, x));
+/** One player's strip of the stage: its edges, and where the hero's centre may go. */
+export interface DropLane {
+  left: number;
+  right: number;
+  minX: number;
+  maxX: number;
 }
 
-/** Moves one catcher freely across the stage; siblings never block each other. */
+/** Lane `index` of `count` equal lanes across the stage. */
+function laneOf(count: number, index: number): DropLane {
+  const width = DROP_WORLD.w / Math.max(1, count);
+  const left = width * index;
+  const right = left + width;
+  return {
+    left,
+    right,
+    minX: Math.max(CATCHER_MIN_X, left + LANE_EDGE_MARGIN),
+    maxX: Math.min(CATCHER_MAX_X, right - LANE_EDGE_MARGIN),
+  };
+}
+
+/** The lane of the hero in `slot` (the whole stage when it isn't playing). */
+export function catcherLane(state: DropState, slot: HeroSlot): DropLane {
+  const index = state.catchers.findIndex((c) => c.slot === slot);
+  if (index < 0) return laneOf(1, 0);
+  return laneOf(state.catchers.length, index);
+}
+
+/** The x of each line between neighbouring lanes (none for a solo player). */
+export function laneDividers(count: number): number[] {
+  const width = DROP_WORLD.w / Math.max(1, count);
+  return Array.from(
+    { length: Math.max(0, count - 1) },
+    (_, i) => width * (i + 1),
+  );
+}
+
+/**
+ * Moves one catcher within its own lane, turning it to face the way it was dragged.
+ * The direction comes from where the finger went, so a hero pushed against a divider
+ * still faces it.
+ */
 export function moveCatcher(
   state: DropState,
   slot: HeroSlot,
   x: number,
 ): DropState {
-  const clamped = clampCatcherX(x);
+  const lane = catcherLane(state, slot);
+  const clamped = Math.max(lane.minX, Math.min(lane.maxX, x));
   return {
     ...state,
-    catchers: state.catchers.map((c) =>
-      c.slot === slot ? { ...c, x: clamped } : c,
-    ),
+    catchers: state.catchers.map((c) => {
+      if (c.slot !== slot) return c;
+      const facing: 1 | -1 = x < c.x ? -1 : x > c.x ? 1 : c.facing;
+      return { ...c, x: clamped, facing };
+    }),
   };
 }
 
-/** Picks the closest active catcher not already claimed by another finger. */
-export function nearestCatcher(
-  state: DropState,
-  worldX: number,
-  claimed: ReadonlySet<HeroSlot>,
-): HeroSlot | null {
-  const free = state.catchers.filter((c) => !claimed.has(c.slot));
-  const pool = free.length > 0 ? free : state.catchers;
-  if (pool.length === 0) return null;
-  let best = pool[0];
-  let bestDist = Math.abs(pool[0].x - worldX);
-  for (let i = 1; i < pool.length; i++) {
-    const d = Math.abs(pool[i].x - worldX);
-    if (d < bestDist) {
-      best = pool[i];
-      bestDist = d;
-    }
-  }
-  return best.slot;
+/** The hero whose lane holds this point of the stage. */
+export function catcherAt(state: DropState, worldX: number): HeroSlot | null {
+  const count = state.catchers.length;
+  if (count === 0) return null;
+  const index = Math.floor((worldX / DROP_WORLD.w) * count);
+  return state.catchers[Math.max(0, Math.min(count - 1, index))].slot;
 }
 
 export function tickDrop(
@@ -163,7 +201,7 @@ export function tickDrop(
     .map((p) => ({ ...p, ageMs: p.ageMs + dtMs, y: p.y - 0.012 * dtMs }))
     .filter((p) => p.ageMs < POP_LIFE_MS);
 
-  // Spawn drops biased gently toward active players' areas so reaching across is rare & fun
+  // Each drop falls inside one player's lane, where only that player can reach it
   let sinceSpawnMs = state.sinceSpawnMs + dtMs;
   const playerFactor = 1 + 0.28 * (catchers.length - 1);
   const baseInterval = frenzy ? 310 : 620 - 150 * (elapsedMs / DROP_ROUND_MS);
@@ -174,13 +212,10 @@ export function tickDrop(
 
   while (sinceSpawnMs >= spawnEvery) {
     sinceSpawnMs -= spawnEvery;
-    const anchor =
-      catchers[Math.floor(rng() * catchers.length) % catchers.length];
-    const nearZone = rng() < 0.7;
-    const rawX = nearZone
-      ? anchor.homeX + (rng() * 2 - 1) * 24
-      : 18 + rng() * (DROP_WORLD.w - 36);
-    const x = clampCatcherX(rawX);
+    const anchorIdx = Math.floor(rng() * catchers.length) % catchers.length;
+    const anchor = catchers[anchorIdx];
+    const lane = laneOf(catchers.length, anchorIdx);
+    const x = lane.minX + rng() * (lane.maxX - lane.minX);
 
     const roll = rng();
     const hazardChance = frenzy ? 0.12 : elapsedMs < 4000 ? 0.1 : 0.22;

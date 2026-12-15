@@ -355,6 +355,8 @@ export function drawGameIcon(
 /**
  * Draws a hero sprite centered horizontally at `x` with feet resting on `feetY`.
  * Uses the imported cartoon pose image when available, else a crisp cel-shaded badge.
+ * `mirrored` flips the pose image left-to-right (a hero facing left); the letter
+ * badge is never mirrored, as a backwards letter would look wrong.
  */
 export function drawHeroSprite(
   ctx: CanvasRenderingContext2D,
@@ -364,11 +366,13 @@ export function drawHeroSprite(
   feetY: number,
   size: number,
   wobbleAngle = 0,
+  mirrored = false,
 ) {
   const img = getLoadedImage(hero.poses[pose]);
   ctx.save();
   ctx.translate(x, feetY - size / 2);
   if (wobbleAngle !== 0) ctx.rotate(wobbleAngle);
+  if (mirrored && img) ctx.scale(-1, 1);
   const disc = img ? null : fallbackDisc(hero, size);
   if (img) {
     ctx.drawImage(img, -size / 2, -size / 2, size, size);

@@ -1,29 +1,110 @@
 import { describe, expect, it } from "vitest";
+import type { HeroSlot } from "./tag-team-dash";
 import {
+  CATCHER_MAX_X,
+  CATCHER_MIN_X,
+  catcherAt,
+  catcherLane,
+  DROP_HERO_SIZE,
   DROP_ROUND_MS,
   DROP_WORLD,
   dropWinnerText,
+  laneDividers,
   moveCatcher,
-  nearestCatcher,
   newDropState,
   tickDrop,
 } from "./treasure-drop";
 
 describe("treasure-drop logic", () => {
-  it("spaces 1, 2, or 3 catchers across the 160x90 world and lets siblings pass freely through each other", () => {
+  it("spaces 1, 2, or 3 catchers across the 160x90 world, each in their own lane", () => {
     expect(DROP_WORLD).toEqual({ w: 160, h: 90 });
     const s3 = newDropState({ activeSlots: [0, 1, 2], mode: "coop" });
     expect(s3.catchers.map((c) => c.slot)).toEqual([0, 1, 2]);
     expect(s3.catchers[0].x).toBeLessThan(s3.catchers[1].x);
     expect(s3.catchers[1].x).toBeLessThan(s3.catchers[2].x);
+    for (const c of s3.catchers) {
+      const lane = catcherLane(s3, c.slot);
+      expect(c.x).toBeGreaterThanOrEqual(lane.minX);
+      expect(c.x).toBeLessThanOrEqual(lane.maxX);
+    }
+    expect(laneDividers(1)).toEqual([]);
+    expect(laneDividers(3)).toHaveLength(2);
+  });
 
-    // Move slot 0 all the way past slot 1 & slot 2 to the right side: no collision blocking!
-    const crossed = moveCatcher(s3, 0, 135);
-    expect(crossed.catchers[0].x).toBe(135);
+  it("keeps each player in their own lane so siblings never run into each other", () => {
+    for (const slots of [
+      [0, 1],
+      [0, 1, 2],
+    ] as HeroSlot[][]) {
+      const s = newDropState({ activeSlots: slots, mode: "coop" });
+      const lanes = s.catchers.map((c) => catcherLane(s, c.slot));
+      for (let i = 1; i < lanes.length; i++) {
+        // Two heroes pressed against the same divider still don't touch.
+        expect(lanes[i - 1].maxX + DROP_HERO_SIZE).toBeLessThanOrEqual(
+          lanes[i].minX,
+        );
+      }
+    }
 
-    // Nearest unclaimed catcher picks the closest free hero to a finger tap.
-    expect(nearestCatcher(s3, 35, new Set())).toBe(0);
-    expect(nearestCatcher(s3, 35, new Set([0]))).toBe(1);
+    const s3 = newDropState({ activeSlots: [0, 1, 2], mode: "coop" });
+    const pushed = moveCatcher(s3, 0, 135);
+    expect(pushed.catchers[0].x).toBe(catcherLane(s3, 0).maxX);
+    expect(pushed.catchers[0].x).toBeLessThan(s3.catchers[1].x);
+    expect(moveCatcher(s3, 2, 5).catchers[2].x).toBe(catcherLane(s3, 2).minX);
+
+    // A solo player still has the whole stage.
+    const solo = newDropState({ activeSlots: [1], mode: "coop" });
+    expect(moveCatcher(solo, 1, 0).catchers[0].x).toBe(CATCHER_MIN_X);
+    expect(moveCatcher(solo, 1, 160).catchers[0].x).toBe(CATCHER_MAX_X);
+  });
+
+  it("a finger drives the hero whose lane it touches", () => {
+    const s3 = newDropState({ activeSlots: [0, 1, 2], mode: "coop" });
+    expect(catcherAt(s3, 2)).toBe(0);
+    expect(catcherAt(s3, 80)).toBe(1);
+    expect(catcherAt(s3, 158)).toBe(2);
+    const s2 = newDropState({ activeSlots: [0, 2], mode: "vs" });
+    expect(catcherAt(s2, 79)).toBe(0);
+    expect(catcherAt(s2, 81)).toBe(2);
+    const solo = newDropState({ activeSlots: [1], mode: "coop" });
+    expect(catcherAt(solo, 150)).toBe(1);
+  });
+
+  it("drops only fall where one lane's own hero can reach them", () => {
+    let seed = 7;
+    const rng = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    let s = newDropState({ activeSlots: [0, 1, 2], mode: "coop" });
+    const lanes = s.catchers.map((c) => catcherLane(s, c.slot));
+    const seen = new Set<number>();
+    for (let i = 0; i < 400; i++) {
+      s = tickDrop(s, 50, rng);
+      for (const d of s.drops) {
+        if (seen.has(d.id)) continue;
+        seen.add(d.id);
+        expect(
+          lanes.some((l) => d.x >= l.minX && d.x <= l.maxX),
+          `drop at x=${d.x}`,
+        ).toBe(true);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(20);
+  });
+
+  it("each hero faces the way they last slid", () => {
+    let s = newDropState({ activeSlots: [0, 1], mode: "coop" });
+    expect(s.catchers.map((c) => c.facing)).toEqual([1, 1]);
+    const x0 = s.catchers[0].x;
+    s = moveCatcher(s, 0, x0 - 5);
+    expect(s.catchers[0].facing).toBe(-1);
+    expect(s.catchers[1].facing).toBe(1);
+    // Holding still (or pressed against the lane edge) keeps the last direction.
+    s = moveCatcher(s, 0, s.catchers[0].x);
+    expect(s.catchers[0].facing).toBe(-1);
+    s = moveCatcher(s, 0, s.catchers[0].x + 3);
+    expect(s.catchers[0].facing).toBe(1);
   });
 
   it("awards 2x points when the matching sibling catches their themed treasure", () => {

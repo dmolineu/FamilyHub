@@ -19,19 +19,21 @@ import {
 import type { HeroSlot } from "./logic/tag-team-dash";
 import {
   CATCHER_Y,
+  catcherAt,
+  DROP_HERO_SIZE,
   DROP_ROUND_MS,
   DROP_WORLD,
   type DropMode,
   type DropState,
   dropWinnerText,
+  laneDividers,
   moveCatcher,
-  nearestCatcher,
   newDropState,
   tickDrop,
 } from "./logic/treasure-drop";
 import { useReportScore } from "./use-report-score";
 
-const HERO_SIZE = 19;
+const HERO_SIZE = DROP_HERO_SIZE;
 const KEY_SPEED = 0.085;
 
 function secondsLeftOf(s: DropState | null): number {
@@ -40,8 +42,16 @@ function secondsLeftOf(s: DropState | null): number {
     : DROP_ROUND_MS / 1000;
 }
 
-/** Opaque sky & grassy park painted once into StillLayer (switches once for Frenzy!). */
-export function paintDropStill(ctx: CanvasRenderingContext2D, frenzy: boolean) {
+/**
+ * Opaque sky & grassy park painted once into StillLayer (switches once for Frenzy!),
+ * with a faint line between each player's lane. The lines live here, not in the
+ * per-frame paint, so they cost nothing on the wall's Pi.
+ */
+export function paintDropStill(
+  ctx: CanvasRenderingContext2D,
+  frenzy: boolean,
+  lanes = 1,
+) {
   const { w, h } = DROP_WORLD;
   const sky = ctx.createLinearGradient(0, 0, 0, CATCHER_Y);
   if (frenzy) {
@@ -70,6 +80,12 @@ export function paintDropStill(ctx: CanvasRenderingContext2D, frenzy: boolean) {
   ctx.fillRect(-w, CATCHER_Y, 3 * w, 2 * h);
   ctx.fillStyle = frenzy ? "#facc15" : "#15803d";
   ctx.fillRect(-w, CATCHER_Y, 3 * w, 1.8);
+
+  const dividerW = 0.6;
+  ctx.fillStyle = "rgba(255,255,255,0.45)";
+  for (const x of laneDividers(lanes)) {
+    ctx.fillRect(x - dividerW / 2, 0, dividerW, h);
+  }
 }
 
 const LABEL_W = 20;
@@ -133,7 +149,7 @@ export function paintDropMoving(
     drawGameIcon(ctx, d.kind, d.slot, d.x, d.y, d.kind === "star" ? 8 : 9.8);
   }
 
-  // Active catchers (free full-width movement, siblings pass smoothly past each other)
+  // Active catchers, each in their own lane, facing the way they last slid
   for (const c of s.catchers) {
     const hero = heroes[c.slot];
     const pose: HeroPose =
@@ -150,7 +166,16 @@ export function paintDropMoving(
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    drawHeroSprite(ctx, hero, pose, c.x, CATCHER_Y + hop, HERO_SIZE, wobble);
+    drawHeroSprite(
+      ctx,
+      hero,
+      pose,
+      c.x,
+      CATCHER_Y + hop,
+      HERO_SIZE,
+      wobble,
+      c.facing === -1,
+    );
 
     // In Sibling Vs mode, float each hero's live score pill right above their head
     if (s.mode === "vs") {
@@ -213,7 +238,7 @@ export function TreasureDropGame({
   );
   const { canvasRef, drawLayers, pointFrom } = usePlayfield(DROP_WORLD);
   const reduceMotion = usePrefersReducedMotion();
-  /** Active finger -> catcher slot. */
+  /** Active finger -> the catcher of the lane it first touched. */
   const pointers = useRef(new Map<number, HeroSlot>());
   const heldKeys = useRef(new Set<string>());
 
@@ -230,8 +255,8 @@ export function TreasureDropGame({
   const paint = useCallback(
     (s: DropState) =>
       drawLayers(
-        s.frenzy ? "drop-frenzy" : "drop-normal",
-        (ctx) => paintDropStill(ctx, s.frenzy),
+        `${s.frenzy ? "drop-frenzy" : "drop-normal"}-${s.catchers.length}`,
+        (ctx) => paintDropStill(ctx, s.frenzy, s.catchers.length),
         (ctx) => paintDropMoving(ctx, s, heroes, reduceMotion),
       ),
     [drawLayers, heroes, reduceMotion],
@@ -324,8 +349,7 @@ export function TreasureDropGame({
     if (!running || !state) return;
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const { x } = pointFrom(event);
-    const claimed = new Set(pointers.current.values());
-    const slot = nearestCatcher(state, x, claimed);
+    const slot = catcherAt(state, x);
     if (slot === null) return;
     pointers.current.set(event.pointerId, slot);
     change((s) => (s ? moveCatcher(s, slot, x) : s));
