@@ -1,5 +1,5 @@
 import { HttpResponse, http } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   FamilyMember,
   MovieAsk,
@@ -40,6 +40,7 @@ const FOUND: SeerrMovie[] = [
     year: 2003,
     overview: null,
     status: "available",
+    posterPath: "/elf.jpg",
   },
   {
     tmdbId: 30,
@@ -162,6 +163,34 @@ describe("MovieNightAsks", () => {
     expect(
       screen.getByRole("button", { name: "Ask for Elf Again" }),
     ).toBeInTheDocument();
+  });
+
+  it("shows each found movie's poster, and a film icon without one", async () => {
+    setUp();
+    const asked: string[] = [];
+    server.use(
+      http.get(`${API_BASE}/movie-night/asks/poster`, ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("path") ?? "");
+        return new HttpResponse(new Uint8Array([1, 2, 3]), {
+          headers: { "Content-Type": "image/jpeg" },
+        });
+      }),
+    );
+    const created = vi
+      .spyOn(URL, "createObjectURL")
+      .mockReturnValue("blob:poster");
+    const { user } = renderWithUser(<MovieNightAsks />);
+    await search(user);
+
+    const row = (await screen.findByText("Elf (2003)")).closest("li");
+    await waitFor(() =>
+      expect(row?.querySelector("img")).toHaveAttribute("src", "blob:poster"),
+    );
+    const without = screen.getByText("Elf Again (2004)").closest("li");
+    expect(without?.querySelector("img")).toBeNull();
+    expect(without?.querySelector("svg")).not.toBeNull();
+    expect(asked).toEqual(["/elf.jpg"]);
+    created.mockRestore();
   });
 
   it("a kid's ask waits for a parent", async () => {

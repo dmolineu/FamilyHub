@@ -33,6 +33,12 @@ export const movieNightService = {
     );
   },
 
+  async seerrPoster(posterPath: string): Promise<Blob> {
+    return httpClient.getBlob(
+      `/movie-night/asks/poster?path=${encodeURIComponent(posterPath)}`,
+    );
+  },
+
   async getAsks(): Promise<ApiResponse<MovieAsk[]>> {
     return httpClient.get<ApiResponse<MovieAsk[]>>("/movie-night/asks");
   },

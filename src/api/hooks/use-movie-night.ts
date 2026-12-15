@@ -110,31 +110,50 @@ export function useMovieNightMovies(filter: MovieNightFilter) {
   });
 }
 
-/** An object URL for a movie's poster, revoked when it goes away; null until loaded. */
+/** An object URL for a Plex movie's poster; null until loaded. */
 export function useMoviePosterUrl(ratingKey: string | null): string | null {
+  return useImageUrl(ratingKey, movieNightService.poster);
+}
+
+/** An object URL for the poster of a movie found in Seerr; null until loaded. */
+export function useSeerrPosterUrl(posterPath: string | null): string | null {
+  return useImageUrl(posterPath, movieNightService.seerrPoster);
+}
+
+/**
+ * Loads an image the API only gives signed-in requests (an <img> can't send the
+ * token) and makes an object URL of it, revoked when it goes away.
+ *
+ * @param key what to load, or null for nothing
+ * @param load must be the same function every time, or it loads again
+ */
+function useImageUrl(
+  key: string | null,
+  load: (key: string) => Promise<Blob>,
+): string | null {
   const [loaded, setLoaded] = useState<{ key: string; url: string } | null>(
     null,
   );
 
   useEffect(() => {
-    if (!ratingKey) return;
+    if (!key) return;
     let cancelled = false;
     let created: string | null = null;
-    movieNightService.poster(ratingKey).then(
+    load(key).then(
       (blob) => {
         if (cancelled) return;
         created = URL.createObjectURL(blob);
-        setLoaded({ key: ratingKey, url: created });
+        setLoaded({ key, url: created });
       },
       () => {
-        // No poster: the tile shows the title instead.
+        // No poster: a film icon shows instead.
       },
     );
     return () => {
       cancelled = true;
       if (created) URL.revokeObjectURL(created);
     };
-  }, [ratingKey]);
+  }, [key, load]);
 
-  return loaded && loaded.key === ratingKey ? loaded.url : null;
+  return loaded && loaded.key === key ? loaded.url : null;
 }

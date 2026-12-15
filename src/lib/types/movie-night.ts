@@ -27,6 +27,8 @@ export interface SeerrMovie {
   overview: string | null;
   /** On Plex already, asked for already (not here yet), or neither. */
   status: "available" | "requested" | "none";
+  /** The poster's name, e.g. "/abc.jpg"; absent from an older API. */
+  posterPath?: string | null;
 }
 
 /** A movie someone asked for: waiting for a parent, sent to Seerr, or declined. */
