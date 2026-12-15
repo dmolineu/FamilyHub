@@ -65,8 +65,8 @@ export function useStartGameSession() {
 /** Ends a session early (no refund). */
 export function useEndGameSession() {
   const queryClient = useQueryClient();
-  return useMutation<void, ApiException, string>({
-    mutationFn: (id) => gamesService.end(id),
+  return useMutation<void, ApiException, { id: string; memberId: string }>({
+    mutationFn: ({ id, memberId }) => gamesService.end(id, memberId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: gameKeys.active() });
     },

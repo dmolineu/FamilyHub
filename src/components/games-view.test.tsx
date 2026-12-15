@@ -79,6 +79,7 @@ describe("GamesView", () => {
   let active: GameSession[];
   let started: Array<Record<string, unknown>>;
   let scores: GameBestScore[];
+  let endedBy: string[];
 
   // A parent's own game needs that parent's PIN (user, 2026-12-09); the server's
   // unlock turns Mom's 2468 into the pass the start request carries.
@@ -100,6 +101,7 @@ describe("GamesView", () => {
     active = [];
     started = [];
     scores = [];
+    endedBy = [];
     seedFamilyStore({ members: MEMBERS, timezone: "America/Los_Angeles" });
     server.use(
       http.get(`${API_BASE}/games/settings`, () =>
@@ -138,7 +140,18 @@ describe("GamesView", () => {
               { status: 403 },
             );
       }),
-      http.post(`${API_BASE}/games/sessions/:id/end`, () => {
+      // Like the API since 2026-12-12: only the session's own player (or a parent's
+      // pass) may end it; anything else is a 403.
+      http.post(`${API_BASE}/games/sessions/:id/end`, ({ params, request }) => {
+        const own = active.find((s) => s.id === params.id);
+        const memberId = new URL(request.url).searchParams.get("memberId");
+        if (!own || memberId !== own.memberId) {
+          return HttpResponse.json(
+            { message: "A parent's PIN is needed." },
+            { status: 403 },
+          );
+        }
+        endedBy.push(memberId);
         active = [];
         return new HttpResponse(null, { status: 204 });
       }),
@@ -421,6 +434,32 @@ describe("GamesView", () => {
     );
     expect(await screen.findByText("Who is playing?")).toBeInTheDocument();
     expect(screen.queryByText(/was stopped/)).not.toBeInTheDocument();
+    // Ended as the session's own player, which is what the API asks for.
+    expect(endedBy).toEqual(["maya"]);
+  });
+
+  it("says so and stays in the game when the stop is refused", async () => {
+    // User, 2026-12-14: "Stop now" did nothing on the wall (a silent 403).
+    active = [session(15, 10 * 60_000)];
+    server.use(
+      http.post(`${API_BASE}/games/sessions/:id/end`, () =>
+        HttpResponse.json({ message: "No." }, { status: 403 }),
+      ),
+    );
+    const { user } = renderWithUser(<GamesView />);
+    await user.click(await screen.findByRole("button", { name: /Maya/ }));
+    await user.click(await screen.findByRole("button", { name: /Bubble Pop/ }));
+    await user.click(
+      await screen.findByRole("button", { name: "Stop playing" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Stop now" }));
+
+    expect(
+      await screen.findByText("Couldn't stop. Try again?"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Maya is playing Bubble Pop" }),
+    ).toBeInTheDocument();
   });
 
   it("goes straight back to the games when a kid still has time", async () => {
@@ -784,6 +823,45 @@ describe("GamesView", () => {
       expect(
         await screen.findByText(/Pick a game/, {}, { timeout: 5000 }),
       ).toBeInTheDocument();
+    });
+
+    it("Stop on the console screen ends the session as its own player", async () => {
+      useDisplayStore.setState({ mode: "wall" });
+      active = [session(30, 20 * 60_000)];
+      server.use(
+        http.get(`${AGENT_URL}/games`, () =>
+          HttpResponse.json({
+            systems: [
+              {
+                id: "snes",
+                name: "Super Nintendo",
+                games: [{ id: "snes/Bomber.sfc", title: "Super Bomber Party" }],
+              },
+            ],
+          }),
+        ),
+        http.post(`${AGENT_URL}/play`, () =>
+          HttpResponse.json({
+            title: "Super Bomber Party",
+            endsAt: active[0].endsAt,
+          }),
+        ),
+        http.get(`${AGENT_URL}/status`, () =>
+          HttpResponse.json({ playing: true }),
+        ),
+        http.post(`${AGENT_URL}/stop`, () => HttpResponse.json({})),
+      );
+      const { user } = renderWithUser(<GamesView />);
+      await user.click(await screen.findByRole("button", { name: /Maya/ }));
+      await user.click(
+        await screen.findByRole("button", { name: /Super Bomber Party/ }),
+      );
+      await screen.findByRole("dialog", {
+        name: "Maya is playing Super Bomber Party on the screen",
+      });
+      await user.click(screen.getByRole("button", { name: "Stop playing" }));
+
+      await waitFor(() => expect(endedBy).toEqual(["maya"]));
     });
 
     it("shows each console game's box art, and its title alone when there is none", async () => {

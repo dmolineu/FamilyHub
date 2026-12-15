@@ -112,8 +112,8 @@ describe("game hooks", () => {
           message: "",
         });
       }),
-      http.post(`${API_BASE}/games/sessions/:id/end`, ({ params }) => {
-        ended = String(params.id);
+      http.post(`${API_BASE}/games/sessions/:id/end`, ({ params, request }) => {
+        ended = `${params.id} as ${new URL(request.url).searchParams.get("memberId")}`;
         return new HttpResponse(null, { status: 204 });
       }),
     );
@@ -135,9 +135,10 @@ describe("game hooks", () => {
     ).toBe(true);
 
     const end = renderHook(() => useEndGameSession(), { wrapper });
-    end.result.current.mutate("s1");
+    end.result.current.mutate({ id: "s1", memberId: "maya" });
     await waitFor(() => expect(end.result.current.isSuccess).toBe(true));
-    expect(ended).toBe("s1");
+    // The API ends a session only for its own player (or a parent's pass).
+    expect(ended).toBe("s1 as maya");
   });
 
   it("reads the family's best scores and sends a round's score, refreshing the board", async () => {

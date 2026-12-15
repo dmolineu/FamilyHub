@@ -160,7 +160,12 @@ export function GamePlayer({
                 variant="destructive"
                 className="min-h-12 text-base"
                 disabled={end.isPending}
-                onClick={() => end.mutate(session.id, { onSuccess: onDone })}
+                onClick={() =>
+                  end.mutate(
+                    { id: session.id, memberId: session.memberId },
+                    { onSuccess: onDone },
+                  )
+                }
               >
                 Stop now
               </Button>
@@ -186,6 +191,14 @@ export function GamePlayer({
         {left > 0 && left <= WARN_MS && (
           <p className="shrink-0 bg-amber-100 px-3 py-2 text-center text-lg font-medium text-amber-900">
             Two minutes left. The time you stop early isn't given back.
+          </p>
+        )}
+        {end.isError && (
+          <p
+            role="alert"
+            className="shrink-0 bg-destructive px-3 py-2 text-center text-xl font-bold text-white"
+          >
+            Couldn't stop. Try again?
           </p>
         )}
         {cheer && (

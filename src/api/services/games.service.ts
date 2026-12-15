@@ -41,8 +41,15 @@ export const gamesService = {
     );
   },
 
-  async end(id: string): Promise<void> {
-    await httpClient.post<void>(`/games/sessions/${id}/end`);
+  /**
+   * Ends a session early as its own player: since 2026-12-12 the API refuses (403)
+   * anyone else without a parent's pass.
+   */
+  async end(id: string, memberId: string): Promise<void> {
+    const params = new URLSearchParams({ memberId });
+    await httpClient.post<void>(
+      `/games/sessions/${id}/end?${params.toString()}`,
+    );
   },
 
   async getScores(): Promise<ApiResponse<GameBestScore[]>> {

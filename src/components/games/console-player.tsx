@@ -58,7 +58,12 @@ export function ConsolePlayer({
 
   const stop = async () => {
     await stopConsoleGame().catch(() => undefined);
-    end.mutate(session.id, { onSuccess: onStopped, onError: onStopped });
+    // As the session's own player, which the API asks for. A refused stop still
+    // leaves this screen: the console game is already closed.
+    end.mutate(
+      { id: session.id, memberId: session.memberId },
+      { onSuccess: onStopped, onError: onStopped },
+    );
   };
 
   // Over the whole page and solid, like the touch games (see GamePlayer).
