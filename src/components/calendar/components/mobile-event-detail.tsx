@@ -21,6 +21,7 @@ import { memberColor } from "@/lib/member-color";
 import { formatRecurrenceLabel } from "@/lib/recurrence-utils";
 import type { CalendarEvent, FamilyColor } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useDisplayStore } from "@/stores/display-store";
 
 interface MobileEventDetailProps {
   event: CalendarEvent;
@@ -52,6 +53,8 @@ function MobileEventDetail({
   deleteError,
 }: MobileEventDetailProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // The wall is one window with no tabs, so an outside page there has no way back.
+  const isWall = useDisplayStore((s) => s.mode === "wall");
 
   // Reset confirmation state when closed
   useEffect(() => {
@@ -235,7 +238,7 @@ function MobileEventDetail({
           )}
 
           {/* Open in Google Calendar (conditional) */}
-          {isGoogleEvent && event.htmlLink && (
+          {isGoogleEvent && event.htmlLink && !isWall && (
             <div className="flex items-center gap-3">
               <ExternalLink className={cn("h-5 w-5 shrink-0", colors.text)} />
               <a

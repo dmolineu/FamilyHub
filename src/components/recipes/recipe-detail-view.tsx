@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { formatRecipeTag } from "@/lib/recipe-tags";
 import type { RecipeDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useDisplayStore } from "@/stores/display-store";
 
 function DetailSection({
   title,
@@ -44,6 +45,8 @@ export function RecipeDetailView({
   onOpenInMealie,
   onToggleFavorite,
 }: RecipeDetailViewProps) {
+  // The wall is one window with no tabs, so an outside page there has no way back.
+  const isWall = useDisplayStore((s) => s.mode === "wall");
   const [imgFailed, setImgFailed] = useState(false);
   return (
     <div className="space-y-4 rounded-lg border border-border bg-card p-4">
@@ -87,7 +90,7 @@ export function RecipeDetailView({
               ))}
             </div>
           ) : null}
-          {recipe.sourceUrl ? (
+          {recipe.sourceUrl && !isWall ? (
             <a
               href={recipe.sourceUrl}
               target="_blank"

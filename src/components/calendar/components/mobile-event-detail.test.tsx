@@ -1,5 +1,6 @@
 import type { CalendarEvent } from "@/lib/types";
-import { fireEvent, render, screen } from "@/test/test-utils";
+import { useDisplayStore } from "@/stores/display-store";
+import { act, fireEvent, render, screen } from "@/test/test-utils";
 import { MobileEventDetail } from "./mobile-event-detail";
 
 const mockEvent: CalendarEvent = {
@@ -27,6 +28,31 @@ describe("MobileEventDetail", () => {
       />,
     );
     expect(screen.getByText("Soccer Practice")).toBeInTheDocument();
+  });
+
+  it("links to Google Calendar, but not on the wall, which has no way back", () => {
+    render(
+      <MobileEventDetail
+        event={{
+          ...mockEvent,
+          source: "GOOGLE",
+          htmlLink: "https://calendar.google.com/event/123",
+        }}
+        member={mockMember}
+        isOpen={true}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    const link = { name: /open in google calendar/i };
+    expect(screen.getByRole("link", link)).toBeInTheDocument();
+    try {
+      act(() => useDisplayStore.setState({ mode: "wall" }));
+      expect(screen.queryByRole("link", link)).not.toBeInTheDocument();
+    } finally {
+      act(() => useDisplayStore.setState({ mode: "standard" }));
+    }
   });
 
   it("renders member name", () => {

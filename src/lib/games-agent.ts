@@ -69,8 +69,9 @@ export async function playConsoleGame(
 /**
  * Opens a Learn site for a running Learn session in its own window over the kiosk (plan
  * PLAN-2026-12-13-learn-sites.md, phase 2), with the wall's own sign-in. The helper
- * checks the session with FamilyHub and closes the window when it ends or when someone
- * holds the top-right corner for 3 seconds.
+ * checks the session with FamilyHub and closes the window when it ends, when someone taps
+ * Back to hub twice in the helper's bar on the right, or when someone holds the top-right
+ * corner for 3 seconds.
  */
 export async function openLearnSite(
   sessionId: string,

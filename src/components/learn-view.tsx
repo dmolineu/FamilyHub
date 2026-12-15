@@ -45,7 +45,7 @@ function TileFace({ site }: { site: LearnSite }) {
  * laptop a tile opens the site in a new tab. The wall screen's kiosk window has no tabs
  * and no way back from another site, so there a tile asks who is learning and the
  * wall's screen helper opens the site in its own window, kept to that site, timed, and
- * closed by holding the top-right corner (phase 2). Without the helper the tiles only
+ * closed from the bar the helper shows on the right (or by holding the top-right corner). Without the helper the tiles only
  * say where to open them. The list and settings are managed here behind the parent
  * lock, like Sports' teams.
  */

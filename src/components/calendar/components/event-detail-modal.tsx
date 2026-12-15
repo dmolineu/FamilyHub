@@ -30,6 +30,7 @@ import { formatRecurrenceLabel } from "@/lib/recurrence-utils";
 import { formatLocalDate, getEventKey } from "@/lib/time-utils";
 import type { CalendarEvent } from "@/lib/types";
 import { getFamilyMember } from "@/lib/types";
+import { useDisplayStore } from "@/stores/display-store";
 import { MobileEventDetail } from "./mobile-event-detail";
 
 interface EventDetailModalProps {
@@ -52,6 +53,8 @@ function EventDetailModal({
   deleteError,
 }: EventDetailModalProps) {
   const isMobile = useIsMobile();
+  // The wall is one window with no tabs, so an outside page there has no way back.
+  const isWall = useDisplayStore((s) => s.mode === "wall");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const familyMembers = useFamilyMembers();
   useBackHandler(isOpen, onClose);
@@ -224,7 +227,7 @@ function EventDetailModal({
             </label>
 
             {/* Open in Google Calendar (conditional) */}
-            {isGoogleEvent && event.htmlLink && (
+            {isGoogleEvent && event.htmlLink && !isWall && (
               <div className="flex items-center gap-3">
                 <ExternalLink className="w-4 h-4 shrink-0 text-muted-foreground" />
                 <a

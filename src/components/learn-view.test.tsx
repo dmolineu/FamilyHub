@@ -508,7 +508,7 @@ describe("LearnView on the wall with the screen helper", () => {
       auth: "Bearer wall-token",
     });
     expect(
-      await screen.findByText(/hold the top-right corner for 3 seconds/i),
+      await screen.findByText(/tap back to hub on the right/i),
     ).toBeInTheDocument();
   });
 

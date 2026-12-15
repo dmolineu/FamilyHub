@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { useDisplayStore } from "@/stores/display-store";
 import { testRecipeDetail } from "@/test/fixtures/recipes";
-import { fireEvent, render, screen } from "@/test/test-utils";
+import { act, fireEvent, render, screen } from "@/test/test-utils";
 import { RecipeDetailView } from "./recipe-detail-view";
 
 describe("RecipeDetailView", () => {
@@ -33,6 +34,23 @@ describe("RecipeDetailView", () => {
         name: `Favorite recipe: ${testRecipeDetail.title}`,
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it("links to the recipe's source, but not on the wall, which has no way back", () => {
+    render(
+      <RecipeDetailView
+        recipe={{ ...testRecipeDetail, sourceUrl: "https://example.com/soup" }}
+        onBack={vi.fn()}
+      />,
+    );
+    const link = { name: "View source" };
+    expect(screen.getByRole("link", link)).toBeInTheDocument();
+    try {
+      act(() => useDisplayStore.setState({ mode: "wall" }));
+      expect(screen.queryByRole("link", link)).not.toBeInTheDocument();
+    } finally {
+      act(() => useDisplayStore.setState({ mode: "standard" }));
+    }
   });
 
   it("renders all action buttons when all handlers are provided", () => {

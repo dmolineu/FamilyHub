@@ -1,6 +1,7 @@
 import { userEvent } from "@testing-library/user-event";
 import type { CalendarEvent } from "@/lib/types";
 import { useBackStack } from "@/stores";
+import { useDisplayStore } from "@/stores/display-store";
 import { act, render, screen } from "@/test/test-utils";
 import { EventDetailModal } from "./event-detail-modal";
 
@@ -92,6 +93,28 @@ describe("EventDetailModal", () => {
       "https://calendar.google.com/event/123",
     );
     expect(link).toHaveAttribute("target", "_blank");
+  });
+
+  it("has no Google Calendar link on the wall, which has no way back from it", () => {
+    useDisplayStore.setState({ mode: "wall" });
+    try {
+      render(
+        <EventDetailModal
+          {...defaultProps}
+          event={{
+            ...baseEvent,
+            source: "GOOGLE",
+            htmlLink: "https://calendar.google.com/event/123",
+          }}
+        />,
+      );
+      expect(screen.getByText("Test Event")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: /open in google calendar/i }),
+      ).not.toBeInTheDocument();
+    } finally {
+      useDisplayStore.setState({ mode: "standard" });
+    }
   });
 
   it("shows toast when clicking Edit on a Google event", async () => {

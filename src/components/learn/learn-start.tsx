@@ -86,8 +86,8 @@ export function LearnStart({
   if (openedTitle) {
     return (
       <p role="status" className="py-4 text-lg">
-        {openedTitle} is open. To come back, hold the top-right corner for 3
-        seconds.
+        {openedTitle} is open. To come back, tap Back to hub on the right, then
+        tap it again.
       </p>
     );
   }
@@ -199,8 +199,8 @@ export function LearnStart({
         Open {site.title} for {minutes} minutes
       </Button>
       <p className="text-sm text-muted-foreground">
-        Hold the top-right corner for 3 seconds to come back early; the minutes
-        you don't use stay for later.
+        To come back early, tap Back to hub on the right twice. Save your work
+        first: the site closes. The minutes you don't use stay for later.
       </p>
       {errorLine}
     </div>
