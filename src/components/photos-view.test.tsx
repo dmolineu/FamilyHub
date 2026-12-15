@@ -9,6 +9,7 @@ import {
   setupMswServer,
 } from "@/test/mocks/server";
 import {
+  fireEvent,
   renderWithUser,
   screen,
   seedFamilyStore,
@@ -40,6 +41,24 @@ function photo(id: string): Photo {
     sizeBytes: 1000,
     createdAt: "2026-10-25T20:00:00Z",
   };
+}
+
+/**
+ * One finger dragged across the open photo and lifted. Browsers may send a click
+ * after it, so this does too. Sent as MouseEvents because fireEvent.pointer* drops
+ * clientX in jsdom.
+ */
+function drag(viewer: HTMLElement, dx: number, dy = 0) {
+  const target = within(viewer).getByRole("button");
+  const at = (type: string, x: number, y: number) =>
+    fireEvent(
+      target,
+      new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }),
+    );
+  at("pointerdown", 400, 300);
+  at("pointermove", 400 + dx, 300 + dy);
+  at("pointerup", 400 + dx, 300 + dy);
+  at("click", 400 + dx, 300 + dy);
 }
 
 describe("PhotosView", () => {
@@ -236,20 +255,18 @@ describe("PhotosView", () => {
     useParentGraceStore.setState({ grace: null });
   });
 
-  it("shows a tapped photo full screen, with an X to close it", async () => {
+  it("shows a tapped photo full screen; a tap anywhere or Escape closes it", async () => {
     seedMockPhotos([photo("p1"), photo("p2")]);
     const { user } = renderWithUser(<PhotosView />);
 
     const opens = await screen.findAllByRole("button", { name: /^Show photo/ });
     await user.click(opens[1]);
     const viewer = await screen.findByRole("dialog", { name: "Photo" });
-    expect(
-      await within(viewer).findByRole("img", { name: /2 of 2/ }),
-    ).toBeInTheDocument();
+    const shown = await within(viewer).findByRole("img", { name: /2 of 2/ });
+    // No X: the photo itself is the only thing to tap (user, 2026-12-14).
+    expect(within(viewer).getAllByRole("button")).toHaveLength(1);
 
-    await user.click(
-      within(viewer).getByRole("button", { name: "Close photo" }),
-    );
+    await user.click(shown);
     expect(
       screen.queryByRole("dialog", { name: "Photo" }),
     ).not.toBeInTheDocument();
@@ -267,6 +284,82 @@ describe("PhotosView", () => {
     expect(
       screen.queryByRole("dialog", { name: "Photo" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("swipes left to the next photo and right to the previous, stopping at the ends", async () => {
+    seedMockPhotos([photo("p1"), photo("p2")]);
+    seedMockPhotoSource({ folder: "/photos/nas/Photos", photoCount: 1 }, [
+      "f1",
+    ]);
+    const { user } = renderWithUser(<PhotosView />);
+    await screen.findByRole("button", { name: /^Show photo, photo-1/ });
+    const opens = screen.getAllByRole("button", { name: /^Show photo/ });
+    await user.click(opens[0]);
+    const viewer = await screen.findByRole("dialog", { name: "Photo" });
+    const shows = async (name: RegExp) => {
+      expect(await within(viewer).findByRole("img", { name })).toBeVisible();
+      expect(within(viewer).getAllByRole("img")).toHaveLength(1);
+    };
+
+    await shows(/1 of 2/);
+    drag(viewer, 120); // already at the first
+    await shows(/1 of 2/);
+    drag(viewer, -120);
+    await shows(/2 of 2/);
+    drag(viewer, -120); // on into the family's folder
+    await shows(/photo-1\.jpg/);
+    drag(viewer, -120); // already at the last
+    await shows(/photo-1\.jpg/);
+    drag(viewer, 120);
+    await shows(/2 of 2/);
+    await user.keyboard("{ArrowLeft}");
+    await shows(/1 of 2/);
+    await user.keyboard("{ArrowRight}");
+    await shows(/2 of 2/);
+  });
+
+  it("neither closes nor moves on a short or mostly up-and-down drag", async () => {
+    seedMockPhotos([photo("p1"), photo("p2")]);
+    const { user } = renderWithUser(<PhotosView />);
+    const opens = await screen.findAllByRole("button", { name: /^Show photo/ });
+    await user.click(opens[0]);
+    const viewer = await screen.findByRole("dialog", { name: "Photo" });
+
+    drag(viewer, -30);
+    drag(viewer, -80, 200);
+    expect(
+      await within(viewer).findByRole("img", { name: /1 of 2/ }),
+    ).toBeVisible();
+
+    // A finger that wobbles a little is still a tap.
+    drag(viewer, 5);
+    expect(
+      screen.queryByRole("dialog", { name: "Photo" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("loads more of the folder while swiping near its end", async () => {
+    const ids = Array.from({ length: 70 }, (_, i) => `f${i + 1}`);
+    seedMockPhotoSource({ folder: "/photos/nas/Photos", photoCount: 70 }, ids);
+    const { user } = renderWithUser(<PhotosView />);
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("button", { name: /^Show photo/ }),
+      ).toHaveLength(60),
+    );
+    await user.click(
+      screen.getAllByRole("button", { name: /^Show photo/ })[59],
+    );
+    const viewer = await screen.findByRole("dialog", { name: "Photo" });
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("button", { name: /^Show photo/ }),
+      ).toHaveLength(70),
+    );
+    drag(viewer, -120);
+    expect(
+      await within(viewer).findByRole("img", { name: /61 of 70/ }),
+    ).toBeVisible();
   });
 
   it("shows a photo from the family's folder full screen too", async () => {

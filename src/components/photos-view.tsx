@@ -10,7 +10,7 @@ import {
   useUploadPhoto,
 } from "@/api";
 import { ParentPinPad } from "@/components/chores/parent-pin-pad";
-import { PhotoViewer } from "@/components/photo-viewer";
+import { PhotoViewer, type ViewerPhoto } from "@/components/photo-viewer";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,28 +38,43 @@ const ADDED_FORMAT = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-/** A photo the viewer is showing: its id as the tiles load it, and its words. */
-interface Viewing {
-  id: string;
-  alt: string;
+/** Photos left after the one on screen when the folder's next page is fetched. */
+const FETCH_AHEAD = 3;
+
+function ownPhotoForViewer(
+  photo: Photo,
+  position: number,
+  total: number,
+): ViewerPhoto {
+  const added = ADDED_FORMAT.format(new Date(photo.createdAt));
+  return { id: photo.id, alt: `Added ${added}, ${position} of ${total}` };
+}
+
+function folderPhotoForViewer(
+  photo: FolderPhotoItem,
+  position: number,
+  total: number,
+): ViewerPhoto {
+  return {
+    id: `${FOLDER_PHOTO_PREFIX}${photo.id}`,
+    alt: `${photo.name}, ${position} of ${total}`,
+  };
 }
 
 /** A thumbnail that opens the photo full screen when tapped (user, 2026-12-14). */
 function ShowPhotoButton({
-  id,
-  alt,
+  photo: { id, alt },
   onShow,
 }: {
-  id: string;
-  alt: string;
-  onShow: (viewing: Viewing) => void;
+  photo: ViewerPhoto;
+  onShow: (id: string) => void;
 }) {
   const url = usePhotoUrl(id, "thumbnail");
   return (
     <button
       type="button"
       aria-label={`Show photo, ${alt}`}
-      onClick={() => onShow({ id, alt })}
+      onClick={() => onShow(id)}
       className="block h-full w-full"
     >
       {url && (
@@ -76,25 +91,16 @@ function ShowPhotoButton({
 
 function PhotoTile({
   photo,
-  position,
-  total,
   onDelete,
   onShow,
 }: {
-  photo: Photo;
-  position: number;
-  total: number;
+  photo: ViewerPhoto;
   onDelete: () => void;
-  onShow: (viewing: Viewing) => void;
+  onShow: (id: string) => void;
 }) {
-  const added = ADDED_FORMAT.format(new Date(photo.createdAt));
   return (
     <li className="group relative aspect-[4/3] overflow-hidden rounded-xl bg-muted">
-      <ShowPhotoButton
-        id={photo.id}
-        alt={`Added ${added}, ${position} of ${total}`}
-        onShow={onShow}
-      />
+      <ShowPhotoButton photo={photo} onShow={onShow} />
       <Button
         type="button"
         variant="secondary"
@@ -112,22 +118,14 @@ function PhotoTile({
 /** A photo of the family's folder: shown, never deleted from here (the share is only read). */
 function FolderPhotoTile({
   photo,
-  position,
-  total,
   onShow,
 }: {
-  photo: FolderPhotoItem;
-  position: number;
-  total: number;
-  onShow: (viewing: Viewing) => void;
+  photo: ViewerPhoto;
+  onShow: (id: string) => void;
 }) {
   return (
     <li className="relative aspect-[4/3] overflow-hidden rounded-xl bg-muted">
-      <ShowPhotoButton
-        id={`${FOLDER_PHOTO_PREFIX}${photo.id}`}
-        alt={`${photo.name}, ${position} of ${total}`}
-        onShow={onShow}
-      />
+      <ShowPhotoButton photo={photo} onShow={onShow} />
     </li>
   );
 }
@@ -159,9 +157,35 @@ export function PhotosView() {
   const [result, setResult] = useState<string | null>(null);
   const [failures, setFailures] = useState<string[]>([]);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<Viewing | null>(null);
-  const closeViewer = useCallback(() => setViewing(null), []);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const closeViewer = useCallback(() => setViewingId(null), []);
   const items = photos.data ?? [];
+  const ownPhotos = items.map((photo, i) =>
+    ownPhotoForViewer(photo, i + 1, items.length),
+  );
+  const folderViewerPhotos = folderItems.map((photo, i) =>
+    folderPhotoForViewer(photo, i + 1, folderTotal),
+  );
+  // Swiping runs through the page in the order it is shown.
+  const viewerPhotos = [...ownPhotos, ...folderViewerPhotos];
+  const viewingIndex = viewerPhotos.findIndex((p) => p.id === viewingId);
+
+  /** Opens a photo, fetching the folder's next page when few are left to swipe to. */
+  const showPhoto = (id: string) => {
+    setViewingId(id);
+    const at = viewerPhotos.findIndex((p) => p.id === id);
+    if (
+      at >= viewerPhotos.length - FETCH_AHEAD &&
+      folderPhotos.hasNextPage &&
+      !folderPhotos.isFetchingNextPage
+    ) {
+      void folderPhotos.fetchNextPage();
+    }
+  };
+  const stepPhoto = (by: 1 | -1) =>
+    showPhoto(
+      (viewerPhotos[viewingIndex + by] ?? viewerPhotos[viewingIndex]).id,
+    );
   const anyParentHasPin = members.some(
     (m) => (m.role ?? "PARENT") === "PARENT" && m.hasPin,
   );
@@ -303,14 +327,12 @@ export function PhotosView() {
               </h2>
             )}
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {items.map((photo, i) => (
+              {ownPhotos.map((photo) => (
                 <PhotoTile
                   key={photo.id}
                   photo={photo}
-                  position={i + 1}
-                  total={items.length}
                   onDelete={() => setConfirmingId(photo.id)}
-                  onShow={setViewing}
+                  onShow={showPhoto}
                 />
               ))}
             </ul>
@@ -335,13 +357,11 @@ export function PhotosView() {
               aria-labelledby="folder-photos-heading"
               className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
             >
-              {folderItems.map((photo, i) => (
+              {folderViewerPhotos.map((photo) => (
                 <FolderPhotoTile
                   key={photo.id}
                   photo={photo}
-                  position={i + 1}
-                  total={folderTotal}
-                  onShow={setViewing}
+                  onShow={showPhoto}
                 />
               ))}
             </ul>
@@ -362,8 +382,13 @@ export function PhotosView() {
         )}
       </div>
 
-      {viewing && (
-        <PhotoViewer id={viewing.id} alt={viewing.alt} onClose={closeViewer} />
+      {viewingIndex >= 0 && (
+        <PhotoViewer
+          photos={viewerPhotos}
+          index={viewingIndex}
+          onStep={stepPhoto}
+          onClose={closeViewer}
+        />
       )}
 
       <Dialog
