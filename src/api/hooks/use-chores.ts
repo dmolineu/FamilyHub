@@ -425,7 +425,7 @@ export function useUncompleteChoreForCurrentPeriod(
 }
 
 /**
- * How many things wait for a parent (kids' chores and asks for rewards), for the
+ * How many things wait for a parent (kids' chores, and asks for points, rewards and movies), for the
  * "N to approve" button. Only a number: deciding them needs a parent's PIN.
  */
 export function usePendingApprovalCount() {
@@ -435,7 +435,8 @@ export function usePendingApprovalCount() {
     select: (response: ApiResponse<PendingApprovalCount>) =>
       response.data.count +
       (response.data.rewardRequests ?? 0) +
-      (response.data.pointRequests ?? 0),
+      (response.data.pointRequests ?? 0) +
+      (response.data.movieAsks ?? 0),
     staleTime: 30 * 1000,
     refetchInterval: 60 * 1000,
   });

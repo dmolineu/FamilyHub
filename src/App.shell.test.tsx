@@ -65,6 +65,19 @@ describe("App shell", () => {
     expect(screen.getByRole("button", { name: /^menu$/i })).toBeInTheDocument();
   });
 
+  it("opens Approvals on a phone started from a notification", async () => {
+    setViewportWidth(390);
+    useAppStore.setState({ activeModule: null, isApprovalsOpen: false });
+    window.history.replaceState({}, "", "/?alerts=approvals");
+
+    render(<FamilyHub />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Approvals" }),
+    ).toBeInTheDocument();
+    act(() => useAppStore.setState({ isApprovalsOpen: false }));
+  });
+
   it("does not render the desktop rail at the 768px mobile boundary", async () => {
     setViewportWidth(768);
     useAppStore.setState({ activeModule: null, isSidebarOpen: false });

@@ -12,7 +12,8 @@ const TOPIC_QUERY_KEYS: Record<string, ReadonlyArray<readonly string[]>> = {
   games: [["games"], ["alerts"]],
   alerts: [["alerts"]],
   extensions: [["extensions"]],
-  "movie-asks": [["movie-night", "asks"]],
+  // A waiting ask is also one more for the parents to approve.
+  "movie-asks": [["movie-night", "asks"], ["chores", "approvals"], ["alerts"]],
 };
 
 /**

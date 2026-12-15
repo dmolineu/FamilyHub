@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ChoreApprovalRequest,
   FamilyMember,
+  MovieAsk,
   ParentPinRequest,
   PendingChoreApproval,
   RedemptionDecisionRequest,
@@ -18,6 +19,7 @@ import {
   renderWithUser,
   screen,
   seedFamilyStore,
+  waitFor,
   within,
 } from "@/test/test-utils";
 import { ChoreApprovalsSheet } from "./chore-approvals-sheet";
@@ -453,6 +455,142 @@ describe("ChoreApprovalsSheet", () => {
       expect(await screen.findByRole("status")).toHaveTextContent(
         "Approved 5 points for Maya.",
       );
+    });
+  });
+
+  describe("movie asks", () => {
+    const ELF: MovieAsk = {
+      id: "m1",
+      tmdbId: 20,
+      title: "Elf Again",
+      year: 2004,
+      askedByMemberId: "maya",
+      status: "WAITING",
+      createdAt: "2026-10-26T18:00:00Z",
+      decidedAt: null,
+    };
+    let asks: MovieAsk[];
+    let sent: Array<{ path: string; pass: string | null }>;
+    let refusal: { status: number; message: string } | null;
+
+    beforeEach(() => {
+      asks = [
+        ELF,
+        { ...ELF, id: "m2", title: "Elf Three", year: null, status: "SENT" },
+      ];
+      sent = [];
+      refusal = null;
+      server.use(
+        http.post(`${API_BASE}/family/unlock`, () =>
+          HttpResponse.json({
+            data: { pass: "pp_mom", expiresAt: "2099-01-01T00:00:00Z" },
+            message: "",
+          }),
+        ),
+        http.post(`${API_BASE}/chores/approvals/pending`, () =>
+          HttpResponse.json({ data: PENDING, message: "" }),
+        ),
+        http.get(`${API_BASE}/movie-night/asks`, () =>
+          HttpResponse.json({ data: asks, message: "" }),
+        ),
+        http.post(
+          `${API_BASE}/movie-night/asks/:id/:decision`,
+          ({ params, request }) => {
+            sent.push({
+              path: `${params.id}/${params.decision}`,
+              pass: request.headers.get("X-Parent-Pass"),
+            });
+            if (refusal) {
+              return HttpResponse.json(
+                { message: refusal.message },
+                { status: refusal.status },
+              );
+            }
+            asks = asks.filter((ask) => ask.id !== params.id);
+            return HttpResponse.json({ data: ELF, message: "" });
+          },
+        ),
+      );
+    });
+
+    async function openMovies() {
+      const { user } = renderWithUser(
+        <ChoreApprovalsSheet isOpen onClose={() => {}} />,
+      );
+      expect(screen.queryByText(/Elf Again/)).not.toBeInTheDocument();
+      await unlock(user);
+      const list = await screen.findByRole("list", {
+        name: "Movies asked for",
+      });
+      return { user, list };
+    }
+
+    it("lists only the waiting ones after the PIN, with who asked", async () => {
+      const { list } = await openMovies();
+
+      expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+      expect(list).toHaveTextContent("Elf Again (2004)");
+      expect(list).toHaveTextContent("Maya · asked");
+    });
+
+    it("sends an approved movie to Seerr with the parent's unlock", async () => {
+      const { user, list } = await openMovies();
+
+      await user.click(
+        within(list).getByRole("button", { name: "Approve Elf Again" }),
+      );
+
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "Sent Elf Again to Seerr.",
+      );
+      expect(sent).toEqual([{ path: "m1/approve", pass: "pp_mom" }]);
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("list", { name: "Movies asked for" }),
+        ).not.toBeInTheDocument(),
+      );
+    });
+
+    it("declines a movie", async () => {
+      const { user, list } = await openMovies();
+
+      await user.click(
+        within(list).getByRole("button", { name: "Decline Elf Again" }),
+      );
+
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "Declined Elf Again.",
+      );
+      expect(sent).toEqual([{ path: "m1/decline", pass: "pp_mom" }]);
+    });
+
+    it("keeps the ask and says why when Seerr doesn't take it", async () => {
+      refusal = { status: 503, message: "Seerr didn't take the ask." };
+      const { user, list } = await openMovies();
+
+      await user.click(
+        within(list).getByRole("button", { name: "Approve Elf Again" }),
+      );
+
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "Seerr didn't take the ask.",
+      );
+      expect(list).toHaveTextContent("Elf Again");
+    });
+
+    it("locks when the unlock is refused", async () => {
+      refusal = { status: 403, message: "The unlock has ended." };
+      const { user, list } = await openMovies();
+
+      await user.click(
+        within(list).getByRole("button", { name: "Approve Elf Again" }),
+      );
+
+      expect(
+        await screen.findByText("The unlock has ended."),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Who is approving?")).toBeInTheDocument();
+      expect(screen.queryByText(/Elf Again/)).not.toBeInTheDocument();
     });
   });
 });

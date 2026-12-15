@@ -180,18 +180,23 @@ describe("ChoresView", () => {
     expect(useAppStore.getState().activeModule).toBe("rewards");
   });
 
-  it("counts asks for rewards in the number waiting for a parent", async () => {
+  it("counts asks for rewards, points and movies in the number waiting for a parent", async () => {
     server.use(
       http.get(`${API_BASE}/chores/approvals/count`, () =>
         HttpResponse.json({
-          data: { count: 2, rewardRequests: 1 },
+          data: {
+            count: 2,
+            rewardRequests: 1,
+            pointRequests: 1,
+            movieAsks: 3,
+          },
           message: "",
         }),
       ),
     );
     renderWithUser(<ChoresView />);
     expect(
-      await screen.findByRole("button", { name: "3 to approve" }),
+      await screen.findByRole("button", { name: "7 to approve" }),
     ).toBeInTheDocument();
   });
 

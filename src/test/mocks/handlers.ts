@@ -3861,6 +3861,10 @@ export const handlers = [
     HttpResponse.json(createApiResponse({ enabled: false })),
   ),
 
+  http.get(`${API_BASE}/movie-night/asks`, () =>
+    HttpResponse.json(createApiResponse([])),
+  ),
+
   // Home-lab tiles: none unless a test says otherwise.
   http.get(`${API_BASE}/extensions`, () =>
     HttpResponse.json(createApiResponse({ widgets: [], notices: [] })),

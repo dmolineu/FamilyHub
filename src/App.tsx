@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useSetupComplete } from "@/api";
 import { HomeDashboard } from "@/components/home";
 import { MealieOverlayHost } from "@/components/mealie/mealie-overlay-host";
@@ -24,6 +24,7 @@ import {
 } from "@/hooks";
 import { useFamilyStream } from "@/hooks/use-family-stream";
 import { usePersonTheme } from "@/hooks/use-member-theme";
+import { useNotificationLinks } from "@/hooks/use-notification-links";
 import {
   type ModuleType,
   useAppStore,
@@ -198,25 +199,7 @@ export default function FamilyHub() {
 
   useFamilyStream(isAuthenticated && setupComplete);
 
-  useEffect(() => {
-    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
-      return;
-    }
-    const onMessage = (event: MessageEvent) => {
-      if (event.data?.type !== "FAMILYHUB_NAVIGATE") return;
-      const url = String(event.data.url ?? "");
-      if (url.includes("alerts=approvals")) {
-        useAppStore.getState().openApprovals();
-      } else if (url.includes("chores")) {
-        useAppStore.getState().setActiveModule("chores");
-      }
-    };
-    navigator.serviceWorker.addEventListener("message", onMessage);
-    return () => {
-      navigator.serviceWorker.removeEventListener("message", onMessage);
-    };
-  }, []);
-
+  useNotificationLinks();
   useApplyTheme();
   usePersonTheme();
   useApplyDisplay();

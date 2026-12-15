@@ -12,6 +12,8 @@ import type {
   MovieNightMovie,
   SeerrMovie,
 } from "@/lib/types";
+import { alertKeys } from "./use-alerts";
+import { choreKeys } from "./use-chores";
 
 export const movieNightKeys = {
   all: ["movie-night"] as const,
@@ -60,11 +62,12 @@ export function useSeerrSearch(query: string) {
 }
 
 /** Waiting asks, then the week's sent and declined ones. */
-export function useMovieAsks() {
+export function useMovieAsks(enabled = true) {
   return useQuery({
     queryKey: movieNightKeys.asks(),
     queryFn: () => movieNightService.getAsks(),
     select: (response: ApiResponse<MovieAsk[]>) => response.data,
+    enabled,
   });
 }
 
@@ -89,8 +92,11 @@ export function useDecideMovieAsk() {
       id: string;
       decision: "approve" | "decline";
     }) => movieNightService.decide(id, decision),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: movieNightKeys.asks() }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: choreKeys.approvals() });
+      void queryClient.invalidateQueries({ queryKey: alertKeys.all });
+      return queryClient.invalidateQueries({ queryKey: movieNightKeys.asks() });
+    },
   });
 }
 

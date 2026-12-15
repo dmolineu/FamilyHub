@@ -11,17 +11,20 @@ import {
   usePointRequests,
   useRewardShop,
 } from "@/api";
+import { useDecideMovieAsk, useMovieAsks } from "@/api/hooks/use-movie-night";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
 import { formatDateTimeInZone } from "@/lib/chore-times";
 import type {
+  MovieAsk,
   PendingChoreApproval,
   PointRequest,
   Redemption,
 } from "@/lib/types";
 import { PARENT_GRACE_IDLE_MS, useParentGraceStore } from "@/stores";
+import { MovieAskApprovals } from "./movie-ask-approvals";
 import { ParentPinPad } from "./parent-pin-pad";
 
 interface ChoreApprovalsSheetProps {
@@ -49,7 +52,7 @@ function pointsLabel(item: PendingChoreApproval): string {
 }
 
 /**
- * Kids' ticked chores, and asks for rewards, waiting for a parent. One PIN opens the list for a whole
+ * Kids' ticked chores, and asks for points, rewards and movies, waiting for a parent. One PIN opens the list for a whole
  * round of approving. The unlock holds on this device for 5 minutes (user,
  * 2026-12-01), so closing and reopening the sheet offers to go ahead as that
  * parent without a PIN; two minutes without a tap, the screensaver, another
@@ -68,6 +71,9 @@ export function ChoreApprovalsSheet({
   // The asks themselves are no secret (the shop shows them); deciding needs the PIN.
   const shop = useRewardShop();
   const pointRequestsQuery = usePointRequests();
+  // Only while open: Chores and Rewards keep this sheet mounted but closed.
+  const movieAsksQuery = useMovieAsks(isOpen);
+  const decideMovie = useDecideMovieAsk();
   const members = useFamilyMembers();
   const timeZone = useFamilyData()?.timezone;
   const grace = useParentGraceStore((state) => state.grace);
@@ -164,6 +170,39 @@ export function ChoreApprovalsSheet({
   const pointRequests: PointRequest[] = session
     ? (pointRequestsQuery.data ?? [])
     : [];
+
+  const movieAsks = session
+    ? (movieAsksQuery.data ?? []).filter((ask) => ask.status === "WAITING")
+    : [];
+
+  // The parent's unlock goes along by itself (X-Parent-Pass), so no PIN here.
+  const decideOnMovie = async (
+    ask: MovieAsk,
+    decision: "approve" | "decline",
+  ) => {
+    if (!session || busy) return;
+    setBusy(true);
+    try {
+      await decideMovie.mutateAsync({ id: ask.id, decision });
+      setDecidedAny(true);
+      setStatus(
+        decision === "approve"
+          ? `Sent ${ask.title} to Seerr.`
+          : `Declined ${ask.title}.`,
+      );
+    } catch (error) {
+      if (error instanceof ApiException && error.status === 403) {
+        lock(error.message);
+        endGrace(error.message);
+      } else {
+        setStatus(
+          error instanceof Error ? error.message : "That didn't go through.",
+        );
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const decideOnPointRequests = async (
     ids: string[],
@@ -288,6 +327,7 @@ export function ChoreApprovalsSheet({
 
             {items.length === 0 &&
             pointRequests.length === 0 &&
+            movieAsks.length === 0 &&
             asks.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {decidedAny
@@ -659,6 +699,13 @@ export function ChoreApprovalsSheet({
                 </ul>
               </section>
             )}
+
+            <MovieAskApprovals
+              asks={movieAsks}
+              timeZone={timeZone}
+              busy={busy}
+              onDecide={decideOnMovie}
+            />
           </>
         )}
       </div>

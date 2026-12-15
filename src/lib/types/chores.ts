@@ -258,6 +258,8 @@ export interface PendingApprovalCount {
   rewardRequests?: number;
   /** Kid-submitted ad-hoc point requests waiting for a parent. */
   pointRequests?: number;
+  /** Movies a kid asked for; absent from servers before 2026-12-14. */
+  movieAsks?: number;
 }
 
 /** One waiting ad-hoc point request submitted by a member. */
