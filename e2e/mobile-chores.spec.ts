@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { registerFamily, seedBrowserAuth } from "./helpers/api-helpers";
+import {
+  createChoreTemplate,
+  registerFamily,
+  seedBrowserAuth,
+} from "./helpers/api-helpers";
 import { clearStorage, waitForHydration } from "./helpers/test-helpers";
 
 test.describe("Mobile Chores", () => {
@@ -173,5 +177,34 @@ test.describe("Mobile Chores", () => {
     await expect(reloadedRow.getByTestId("chore-title")).toHaveClass(
       /line-through/,
     );
+  });
+
+  test("a long chore title stays inside the screen", async ({
+    page,
+    request,
+  }) => {
+    const registration = await registerFamily(request, {
+      familyName: "Long Chore Family",
+      members: [{ name: "Leo", color: "coral" }],
+    });
+    await createChoreTemplate(request, registration.token, {
+      title: "Put every single toy back in the playroom before dinner",
+      assignedToMemberIds: [registration.family.members[0].id],
+      cadence: "DAILY",
+      activeFrom: "2026-01-01",
+      points: 1,
+    });
+    await seedBrowserAuth(page, registration);
+    await page.reload();
+    await waitForHydration(page);
+    await page
+      .getByRole("navigation", { name: /primary/i })
+      .getByRole("button", { name: "Chores" })
+      .click();
+
+    const card = page.getByRole("region", { name: "Today", exact: true });
+    await expect(card.getByText("1 left", { exact: true })).toBeVisible();
+    const right = await card.evaluate((el) => el.getBoundingClientRect().right);
+    expect(right).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
   });
 });

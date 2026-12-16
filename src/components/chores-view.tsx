@@ -495,7 +495,14 @@ export function ChoresView() {
                 onUncomplete={handleUncomplete}
               />
             ) : (
-              <div className={cn("grid gap-4", !isMobile && "lg:grid-cols-3")}>
+              // grid-cols-1, not the implicit column: that one grows to the longest
+              // chore title and pushes the card off a phone's screen.
+              <div
+                className={cn(
+                  "grid grid-cols-1 gap-4",
+                  !isMobile && "lg:grid-cols-3",
+                )}
+              >
                 {visibleScopes.map((scope) => (
                   <ChoreScopeColumn
                     key={scope.scope}

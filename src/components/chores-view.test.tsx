@@ -729,6 +729,17 @@ describe("ChoresView", () => {
     });
   });
 
+  it("keeps the phone's one column as wide as the screen, however long a chore's title is", async () => {
+    // An implicit grid column grows to its widest one-line title and runs off
+    // the screen; grid-cols-1 is minmax(0, 1fr). Measured in mobile-chores e2e.
+    viewport.isMobile = true;
+    seedMockChoresBoard(sampleChoresBoard());
+    renderWithUser(<ChoresView />);
+
+    const column = await screen.findByRole("region", { name: "Today" });
+    expect(column.parentElement).toHaveClass("grid", "grid-cols-1");
+  });
+
   describe("ChoresView create action placement", () => {
     beforeEach(() => {
       viewport.isMobile = false;
