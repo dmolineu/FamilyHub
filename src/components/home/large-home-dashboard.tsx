@@ -4,6 +4,7 @@ import { useDashboardEvents } from "@/components/home/hooks/use-dashboard-events
 import { useDashboardNow } from "@/components/home/hooks/use-hero-state";
 import { GoogleStatusBanner } from "@/components/shared/google-status-banner";
 import { ThemeHomeBanner } from "@/components/theme/theme-decor";
+import { useHeaderHasWeather } from "@/hooks";
 import { formatLocalDate, getEventKey } from "@/lib/time-utils";
 import type { CalendarEvent } from "@/lib/types";
 import { useAppStore, useThemeStore } from "@/stores";
@@ -57,6 +58,7 @@ export function LargeHomeDashboard({
   });
   const summaries = useLargeHomeSummaries({ now });
   const weather = useWeather();
+  const headerHasWeather = useHeaderHasWeather();
   const openWeather = () => useAppStore.getState().setActiveModule("weather");
   const heroState = useMemo(
     () => deriveHeroState({ todayEvents: today, now }),
@@ -132,12 +134,14 @@ export function LargeHomeDashboard({
           <FamilyPollCard />
           <MovieNightCard />
           <OnThisDayCard />
-          <WeatherCard
-            variant="large"
-            weather={weather.data?.data}
-            isLoading={weather.isLoading}
-            onOpen={openWeather}
-          />
+          {!headerHasWeather && (
+            <WeatherCard
+              variant="large"
+              weather={weather.data?.data}
+              isLoading={weather.isLoading}
+              onOpen={openWeather}
+            />
+          )}
           <ThermostatCard />
           <LargeNowHero
             state={heroState}

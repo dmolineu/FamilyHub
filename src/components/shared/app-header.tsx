@@ -5,7 +5,7 @@ import { getContextLabel } from "@/components/calendar/utils/context-label";
 import { ThemeHeaderLogo, ThemeMascots } from "@/components/theme/theme-decor";
 import { HeaderTimerPill } from "@/components/timers/header-timer-pill";
 import { Button } from "@/components/ui/button";
-import { useIsMobile, useNow } from "@/hooks";
+import { useHeaderHasWeather, useIsMobile, useNow } from "@/hooks";
 import { cn } from "@/lib/utils";
 import {
   type ModuleType,
@@ -13,6 +13,7 @@ import {
   useCalendarStore,
   useIsViewingToday,
 } from "@/stores";
+import { HeaderWeather } from "./header-weather";
 import { MemberThemeSwitcher } from "./member-theme-switcher";
 
 const MODULE_TITLES: Record<Exclude<ModuleType, "calendar">, string> = {
@@ -44,6 +45,7 @@ export function AppHeader() {
 
   // Mobile detection
   const isMobile = useIsMobile();
+  const hasWeather = useHeaderHasWeather();
   // Ticks on the minute so a wall nobody touches still shows the right time.
   const now = useNow();
 
@@ -118,8 +120,8 @@ export function AppHeader() {
     );
   }
 
-  // Desktop: one compact row — Menu, family name, date/time inline, member
-  // dots right. No weather chip until a real weather feature exists.
+  // Desktop: one compact row — Menu, family name, date/time inline, the
+  // weather where it fits, member dots right.
   return (
     <header
       className={cn(
@@ -148,6 +150,8 @@ export function AppHeader() {
           <span>{formatTime(now)}</span>
         </div>
       </div>
+
+      {hasWeather && <HeaderWeather />}
 
       <ThemeMascots className="hidden shrink-0 lg:flex" />
 

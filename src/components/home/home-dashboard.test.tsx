@@ -337,6 +337,20 @@ describe("HomeDashboard", () => {
     expect(weather).toHaveTextContent("San Diego, California");
   });
 
+  it("leaves the forecast to the header where the header has room for it (user, 2026-12-16)", async () => {
+    setViewportWidth(1280);
+    seedMockWeather(testWeather);
+
+    render(<HomeDashboard nowOverride={new Date(2026, 5, 21, 12)} />);
+
+    await screen.findByTestId("large-home-dashboard");
+    // Long enough for the forecast to have answered, were anything asking.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(
+      screen.queryByRole("region", { name: /weather/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows a compact forecast line on the mobile home", async () => {
     seedMockWeather(testWeather);
 

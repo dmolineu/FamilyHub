@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAppStore, useCalendarStore } from "@/stores";
+import { testWeather } from "@/test/fixtures/weather";
+import { seedMockWeather } from "@/test/mocks/handlers";
 import { seedMockSports, setupMswServer } from "@/test/mocks/server";
 import {
   act,
@@ -18,6 +20,19 @@ vi.mock("@/hooks", async (importOriginal) => {
 });
 
 setupMswServer();
+
+/** Answers `min-width` questions as a screen this wide would. */
+function setViewportWidth(width: number) {
+  vi.mocked(window.matchMedia).mockImplementation(
+    (query: string) =>
+      ({
+        matches: width >= Number(query.match(/min-width:\s*(\d+)px/)?.[1]),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }) as unknown as MediaQueryList,
+  );
+}
 
 describe("AppHeader (mobile)", () => {
   beforeEach(() => {
@@ -158,6 +173,7 @@ describe("AppHeader (mobile)", () => {
 
 describe("AppHeader (desktop)", () => {
   beforeEach(() => {
+    setViewportWidth(1024);
     isMobileMock.mockReturnValue(false);
     seedFamilyStore({
       name: "Test Family",
@@ -171,8 +187,26 @@ describe("AppHeader (desktop)", () => {
     expect(screen.getByTitle("Alice")).toBeInTheDocument();
   });
 
-  it("does not render the fake weather chip", () => {
+  it("shows the weather right after the time on a wide screen", async () => {
+    setViewportWidth(1280);
+    seedMockWeather(testWeather);
     render(<AppHeader />);
+
+    const weather = await screen.findByRole("button", {
+      name: /open the weather/i,
+    });
+    const time = screen.getByText(/^\d+:\d\d [AP]M$/);
+    expect(time.compareDocumentPosition(weather)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("leaves the weather to Home where the bar has no room for it", async () => {
+    setViewportWidth(1279);
+    seedMockWeather(testWeather);
+    render(<AppHeader />);
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
     expect(screen.queryByText(/72°/)).not.toBeInTheDocument();
   });
 

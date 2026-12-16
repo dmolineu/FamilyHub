@@ -5,6 +5,7 @@ export { useBackHandler } from "./use-back-handler";
 export { useDebounce } from "./use-debounce";
 export { useFitHourRows } from "./use-fit-hour-rows";
 export { useGoogleAuthReturn } from "./use-google-auth-return";
+export { useHeaderHasWeather } from "./use-header-has-weather";
 export { useInstallPrompt } from "./use-install-prompt";
 export {
   LARGE_SCREEN_BREAKPOINT,
