@@ -24,6 +24,8 @@ const MOM: FamilyMember = {
   hasPin: true,
 };
 
+const CANCEL_HOLD = "Cancel hold, follow ecobee schedule";
+
 interface Sent {
   what: string;
   body: unknown;
@@ -85,7 +87,7 @@ describe("ThermostatPanel", () => {
     expect(await screen.findByText("69°")).toBeInTheDocument();
     expect(screen.getByText("Heating to 71°")).toBeInTheDocument();
     expect(screen.getByText("55% humidity")).toBeInTheDocument();
-    expect(screen.getByText("Set by hand")).toBeInTheDocument();
+    expect(screen.getByText("On hold at 71°, set by hand")).toBeInTheDocument();
     const attic = screen.getByText("Attic").closest("li");
     expect(attic).toHaveTextContent("No reading");
   });
@@ -231,9 +233,7 @@ describe("ThermostatPanel", () => {
         "true",
       ),
     );
-    await user.click(
-      screen.getByRole("button", { name: "Back to the schedule" }),
-    );
+    await user.click(screen.getByRole("button", { name: CANCEL_HOLD }));
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent.map((s) => s.body)).toEqual([
       { preset: "away" },
@@ -248,7 +248,7 @@ describe("ThermostatPanel", () => {
       setUp();
       const { user } = renderWithUser(<ThermostatPanel />);
       await user.click(
-        await screen.findByRole("button", { name: "Back to the schedule" }),
+        await screen.findByRole("button", { name: CANCEL_HOLD }),
       );
       server.use(
         http.get(`${API_BASE}/thermostat`, () =>
@@ -264,6 +264,36 @@ describe("ThermostatPanel", () => {
       vi.useRealTimers();
     }
   });
+
+  it("says what an auto hold keeps", async () => {
+    setUp({ mode: "auto", target: null, targetLow: 66, targetHigh: 75 });
+    renderWithUser(<ThermostatPanel />);
+    expect(
+      await screen.findByText("On hold at 66–75°, set by hand"),
+    ).toBeInTheDocument();
+  });
+
+  it("has no hold to cancel while it follows the schedule", async () => {
+    setUp({ preset: "SuperOffPeak" });
+    renderWithUser(<ThermostatPanel />);
+    expect(await screen.findByText("SuperOffPeak")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: CANCEL_HOLD }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/On hold/)).not.toBeInTheDocument();
+  });
+
+  // Home, Away and Sleep can be the schedule's own or held; the reading doesn't say.
+  it.each(["temp", "vacation", "away_indefinitely", "away", null])(
+    "can cancel the hold when the setting is %s",
+    async (preset) => {
+      setUp({ preset });
+      renderWithUser(<ThermostatPanel />);
+      expect(
+        await screen.findByRole("button", { name: CANCEL_HOLD }),
+      ).toBeInTheDocument();
+    },
+  );
 
   it("offers only the modes the equipment has", async () => {
     setUp({ modes: ["heat", "off"] });

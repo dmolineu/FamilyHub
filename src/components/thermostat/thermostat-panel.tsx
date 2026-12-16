@@ -28,6 +28,25 @@ const PRESET_NAMES: Record<string, string> = {
   away_indefinitely: "Away until changed",
 };
 
+/**
+ * Whether there may be a hold to cancel. The schedule's own periods have names only the
+ * thermostat knows ("SuperOffPeak"); Home, Away and Sleep can be either, so they count.
+ */
+function mayBeHeld({ preset, presets }: Thermostat) {
+  return !preset || preset in PRESET_NAMES || presets.includes(preset);
+}
+
+/** The second line under the reading: the hold's temperature, or the setting's name. */
+function describePreset({ preset, target, targetLow, targetHigh }: Thermostat) {
+  if (preset === "temp" && targetLow !== null && targetHigh !== null) {
+    return `On hold at ${Math.round(targetLow)}–${degrees(targetHigh)}, set by hand`;
+  }
+  if (preset === "temp" && target !== null) {
+    return `On hold at ${degrees(target)}, set by hand`;
+  }
+  return preset ? (PRESET_NAMES[preset] ?? preset) : null;
+}
+
 /** One temperature with a Cooler and a Warmer button, a whole degree a tap. */
 function Stepper({
   label,
@@ -256,7 +275,7 @@ export function ThermostatPanel() {
             )}
             {preset && !thermostat.presets.includes(preset) && (
               <p className="text-sm text-muted-foreground">
-                {PRESET_NAMES[preset] ?? preset}
+                {describePreset(thermostat)}
               </p>
             )}
           </div>
@@ -319,15 +338,17 @@ export function ThermostatPanel() {
             {PRESET_NAMES[name] ?? name}
           </Button>
         ))}
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-12 flex-1"
-          disabled={busy}
-          onClick={() => ask({ kind: "preset", preset: "schedule" })}
-        >
-          Back to the schedule
-        </Button>
+        {mayBeHeld(thermostat) && (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-12 flex-1"
+            disabled={busy}
+            onClick={() => ask({ kind: "preset", preset: "schedule" })}
+          >
+            Cancel hold, follow ecobee schedule
+          </Button>
+        )}
       </div>
 
       {problem && (
