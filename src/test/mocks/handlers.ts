@@ -3869,6 +3869,11 @@ export const handlers = [
     HttpResponse.json(createApiResponse([])),
   ),
 
+  // Thermostat: none unless a test says otherwise.
+  http.get(`${API_BASE}/thermostat`, () =>
+    HttpResponse.json(createApiResponse({ enabled: false })),
+  ),
+
   // Home-lab tiles: none unless a test says otherwise.
   http.get(`${API_BASE}/extensions`, () =>
     HttpResponse.json(createApiResponse({ widgets: [], notices: [] })),

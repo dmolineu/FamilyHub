@@ -17,6 +17,7 @@ import { LargeStateStrip } from "./components/large-state-strip";
 import { LargeTodayRail } from "./components/large-today-rail";
 import { MovieNightCard } from "./components/movie-night-card";
 import { OnThisDayCard } from "./components/on-this-day-card";
+import { ThermostatCard } from "./components/thermostat-card";
 import { WeatherCard } from "./components/weather-card";
 import { useLargeHomeSummaries } from "./hooks/use-large-home-summaries";
 import { deriveHeroState } from "./lib/hero-state";
@@ -137,6 +138,7 @@ export function LargeHomeDashboard({
             isLoading={weather.isLoading}
             onOpen={openWeather}
           />
+          <ThermostatCard />
           <LargeNowHero
             state={heroState}
             member={heroMember}

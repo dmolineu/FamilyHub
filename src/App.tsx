@@ -94,6 +94,11 @@ const ChoreApprovalsSheet = lazy(() =>
     default: m.ChoreApprovalsSheet,
   })),
 );
+const ThermostatSheet = lazy(() =>
+  import("@/components/thermostat/thermostat-sheet").then((m) => ({
+    default: m.ThermostatSheet,
+  })),
+);
 const PinPromptHost = lazy(() =>
   import("@/components/chores/pin-prompt-host").then((m) => ({
     default: m.PinPromptHost,
@@ -199,6 +204,8 @@ export default function FamilyHub() {
   const setActiveModule = useAppStore((state) => state.setActiveModule);
   const isApprovalsOpen = useAppStore((state) => state.isApprovalsOpen);
   const closeApprovals = useAppStore((state) => state.closeApprovals);
+  const isThermostatOpen = useAppStore((state) => state.isThermostatOpen);
+  const closeThermostat = useAppStore((state) => state.closeThermostat);
   const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
   const settingsInitialTab = useAppStore((state) => state.settingsInitialTab);
   const closeSettings = useAppStore((state) => state.closeSettings);
@@ -294,6 +301,11 @@ export default function FamilyHub() {
               isOpen={isApprovalsOpen}
               onClose={closeApprovals}
             />
+          </Suspense>
+        )}
+        {isThermostatOpen && (
+          <Suspense fallback={null}>
+            <ThermostatSheet onClose={closeThermostat} />
           </Suspense>
         )}
         {isSettingsOpen && (

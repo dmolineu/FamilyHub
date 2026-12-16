@@ -19,7 +19,11 @@ describe("useNotificationLinks", () => {
       "navigator",
       Object.assign(Object.create(window.navigator), { serviceWorker: worker }),
     );
-    useAppStore.setState({ isApprovalsOpen: false, activeModule: null });
+    useAppStore.setState({
+      isApprovalsOpen: false,
+      isThermostatOpen: false,
+      activeModule: null,
+    });
     window.history.replaceState({}, "", "/");
   });
 
@@ -64,6 +68,21 @@ describe("useNotificationLinks", () => {
     expect(useAppStore.getState().isApprovalsOpen).toBe(false);
     tapNotification(worker, { type: "FAMILYHUB_NAVIGATE", url: "/chores" });
     expect(useAppStore.getState().activeModule).toBe("chores");
+  });
+
+  it("opens the thermostat for its alert, app closed or open", () => {
+    window.history.replaceState({}, "", "/?alerts=thermostat");
+    renderHook(() => useNotificationLinks());
+    expect(useAppStore.getState().isThermostatOpen).toBe(true);
+    expect(useAppStore.getState().isApprovalsOpen).toBe(false);
+    expect(window.location.search).toBe("");
+
+    act(() => useAppStore.getState().closeThermostat());
+    tapNotification(worker, {
+      type: "FAMILYHUB_NAVIGATE",
+      url: "/?alerts=thermostat",
+    });
+    expect(useAppStore.getState().isThermostatOpen).toBe(true);
   });
 
   it("stops listening when it goes away", () => {

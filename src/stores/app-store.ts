@@ -58,6 +58,7 @@ interface AppState {
   activeModule: ModuleType | null; // null = home dashboard (first-class surface on all screen sizes)
   isSidebarOpen: boolean;
   isApprovalsOpen: boolean;
+  isThermostatOpen: boolean;
   isSettingsOpen: boolean;
   settingsInitialTab: string | null;
   mealPlacementDraft: MealPlacementDraft | null;
@@ -79,6 +80,8 @@ interface AppState {
   toggleSidebar: () => void;
   openApprovals: () => void;
   closeApprovals: () => void;
+  openThermostat: () => void;
+  closeThermostat: () => void;
   openSettings: (tab?: string) => void;
   closeSettings: () => void;
   openListDetail: (listId: string) => void;
@@ -97,6 +100,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeModule: null,
   isSidebarOpen: false,
   isApprovalsOpen: false,
+  isThermostatOpen: false,
   isSettingsOpen: false,
   settingsInitialTab: null,
   mealPlacementDraft: null,
@@ -111,6 +115,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   setActiveModule: (module) => set({ activeModule: module }),
   openApprovals: () => set({ isApprovalsOpen: true }),
   closeApprovals: () => set({ isApprovalsOpen: false }),
+  openThermostat: () => set({ isThermostatOpen: true }),
+  closeThermostat: () => set({ isThermostatOpen: false }),
   openSettings: (tab) =>
     set({ isSettingsOpen: true, settingsInitialTab: tab ?? null }),
   closeSettings: () => set({ isSettingsOpen: false, settingsInitialTab: null }),

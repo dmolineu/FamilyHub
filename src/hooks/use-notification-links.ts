@@ -2,7 +2,15 @@ import { useEffect } from "react";
 import { useAppStore } from "@/stores";
 
 const PARAM = "alerts";
-const APPROVALS = "approvals";
+
+/** Opens what an alert is about; false for one that names nothing to open. */
+function openAlert(name: string | null): boolean {
+  const { openApprovals, openThermostat } = useAppStore.getState();
+  if (name === "approvals") openApprovals();
+  else if (name === "thermostat") openThermostat();
+  else return false;
+  return true;
+}
 
 /**
  * Follows the link of a tapped phone notification. With the app open, the
@@ -12,11 +20,10 @@ const APPROVALS = "approvals";
 export function useNotificationLinks() {
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (url.searchParams.get(PARAM) !== APPROVALS) return;
+    if (!openAlert(url.searchParams.get(PARAM))) return;
     // Dropped from the address, so a reload doesn't open the sheet again.
     url.searchParams.delete(PARAM);
     window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-    useAppStore.getState().openApprovals();
   }, []);
 
   useEffect(() => {
@@ -27,9 +34,8 @@ export function useNotificationLinks() {
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type !== "FAMILYHUB_NAVIGATE") return;
       const url = String(event.data.url ?? "");
-      if (url.includes(`${PARAM}=${APPROVALS}`)) {
-        useAppStore.getState().openApprovals();
-      } else if (url.includes("chores")) {
+      const name = new URL(url, window.location.origin).searchParams.get(PARAM);
+      if (!openAlert(name) && url.includes("chores")) {
         useAppStore.getState().setActiveModule("chores");
       }
     };

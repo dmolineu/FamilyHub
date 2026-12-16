@@ -20,5 +20,6 @@ export * from "./recipes";
 export * from "./rewards";
 export * from "./sports";
 export * from "./theme";
+export * from "./thermostat";
 export * from "./wall-messages";
 export * from "./weather";

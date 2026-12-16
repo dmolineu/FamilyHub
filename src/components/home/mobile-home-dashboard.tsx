@@ -65,6 +65,7 @@ import { HeroCard } from "./components/hero-card";
 import { MemberChipRow } from "./components/member-chip-row";
 import { OnThisDayCard } from "./components/on-this-day-card";
 import { StateLine } from "./components/state-line";
+import { ThermostatCard } from "./components/thermostat-card";
 import { TodayList } from "./components/today-list";
 import { WeatherCard } from "./components/weather-card";
 import { useActivityFeed } from "./hooks/use-activity-feed";
@@ -392,6 +393,7 @@ export function MobileHomeDashboard({
         weather={weather.data?.data}
         onOpen={() => useAppStore.getState().setActiveModule("weather")}
       />
+      <ThermostatCard className="mx-4 my-3" />
       <BirthdaysCard className="mx-4" />
       <CountdownChips className="mx-4" />
       <FamilyProgressRings className="mx-4" />
