@@ -1,4 +1,4 @@
-import type { FollowedTeam, SportsGame } from "@/lib/types";
+import type { FollowedTeam, SportsGame, SportsLeague } from "@/lib/types";
 
 /** The team's game on now, if any. */
 export function liveGame(games: SportsGame[]): SportsGame | null {
@@ -39,6 +39,44 @@ export function teamOutcome(
   if (ours === null || theirs === null) return null;
   if (ours === theirs) return "T";
   return ours > theirs ? "W" : "L";
+}
+
+/** Final games that count toward the record of the latest season the team has played in. */
+export function recordGames(games: SportsGame[]): SportsGame[] {
+  const counted = games.filter(
+    (game) => game.state === "FINAL" && game.recordSeason != null,
+  );
+  const latest = Math.max(...counted.map((game) => game.recordSeason ?? 0));
+  return counted.filter((game) => game.recordSeason === latest);
+}
+
+/**
+ * A team's wins and losses ("8–6"), with ties only when it has any ("8–6–1"), and the
+ * season they belong to. Between seasons that is the last one played. Null before the
+ * first game, rather than "0–0".
+ */
+export function seasonRecord(
+  games: SportsGame[],
+  providerTeamId: string,
+): { season: number; text: string } | null {
+  const played = recordGames(games);
+  const season = played[0]?.recordSeason;
+  if (season == null) return null;
+  const count = { W: 0, L: 0, T: 0 };
+  for (const game of played) {
+    const outcome = teamOutcome(game, providerTeamId);
+    if (outcome) count[outcome] += 1;
+  }
+  const text = `${count.W}–${count.L}${count.T > 0 ? `–${count.T}` : ""}`;
+  return { season, text };
+}
+
+/** "2026", or "2026–27" for basketball, whose seasons cross New Year midway. */
+export function seasonLabel(league: SportsLeague, season: number): string {
+  const crossesNewYear =
+    league === "NBA" || league === "MENS_COLLEGE_BASKETBALL";
+  if (!crossesNewYear) return String(season);
+  return `${season}–${String((season + 1) % 100).padStart(2, "0")}`;
 }
 
 /** "27–20": the team's score first. */

@@ -92,6 +92,12 @@ export interface SportsGame {
   situation: string[];
   /** ISO instant the server first saw the game final; its overlay card lingers 30 minutes from here. */
   finalAt: string | null;
+  /**
+   * The season whose win-loss record this game counts toward, named for the year it
+   * starts; null when it counts toward none (a playoff game, say). Missing from a
+   * server older than 2026-12-16.
+   */
+  recordSeason?: number | null;
   /** ISO instant the game was last read from its source. */
   updatedAt: string;
 }

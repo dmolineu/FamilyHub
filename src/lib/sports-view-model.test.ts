@@ -6,6 +6,8 @@ import {
   opponentLine,
   recentResults,
   remainingGames,
+  seasonLabel,
+  seasonRecord,
   teamOutcome,
   teamsForMember,
 } from "./sports-view-model";
@@ -97,6 +99,51 @@ describe("sports view model", () => {
     expect(teamOutcome(GAMES[1], BULLS)).toBe("L");
     expect(teamOutcome(GAMES[3], BULLS)).toBe("T");
     expect(teamOutcome(GAMES[5], BULLS)).toBeNull();
+  });
+
+  describe("season record", () => {
+    const counted = (g: SportsGame, recordSeason: number | null) => ({
+      ...g,
+      recordSeason,
+    });
+
+    it("counts wins and losses, home and away, and ties only when there are any", () => {
+      const played = GAMES.map((g) => counted(g, 2026));
+      expect(seasonRecord(played.slice(0, 3), BULLS)).toEqual({
+        season: 2026,
+        text: "1–1",
+      });
+      // A tie counts; the live game and the ones to come do not.
+      expect(seasonRecord(played, BULLS)?.text).toBe("1–1–1");
+    });
+
+    it("leaves out games that count toward no season, like playoffs", () => {
+      expect(
+        seasonRecord([counted(GAMES[0], 2026), counted(GAMES[1], null)], BULLS)
+          ?.text,
+      ).toBe("1–0");
+    });
+
+    it("counts only the latest season played", () => {
+      const games = [
+        counted(GAMES[0], 2025),
+        counted(GAMES[1], 2026),
+        counted(GAMES[5], 2027),
+      ];
+      expect(seasonRecord(games, BULLS)).toEqual({ season: 2026, text: "0–1" });
+    });
+
+    it("is null before any counted game, or from a server that does not say", () => {
+      expect(seasonRecord([], BULLS)).toBeNull();
+      expect(seasonRecord(GAMES, BULLS)).toBeNull();
+    });
+  });
+
+  it("names a season by its year, or both years where it crosses New Year", () => {
+    expect(seasonLabel("MLB", 2026)).toBe("2026");
+    expect(seasonLabel("NFL", 2026)).toBe("2026");
+    expect(seasonLabel("NBA", 2026)).toBe("2026–27");
+    expect(seasonLabel("MENS_COLLEGE_BASKETBALL", 2099)).toBe("2099–00");
   });
 
   it("names the opponent from the team's side", () => {

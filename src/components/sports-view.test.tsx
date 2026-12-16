@@ -9,6 +9,7 @@ import {
   setupMswServer,
 } from "@/test/mocks/server";
 import {
+  act,
   renderWithUser,
   screen,
   seedFamilyStore,
@@ -95,6 +96,7 @@ function game(
     clock: null,
     situation: [],
     finalAt: null,
+    recordSeason: 2026,
     updatedAt: at(0),
     ...extra,
   };
@@ -155,6 +157,47 @@ describe("SportsView", () => {
     expect(within(bears).getAllByText(/score hidden/i).length).toBeGreaterThan(
       0,
     );
+  });
+
+  it("shows each team's season record on its card and in its own view", async () => {
+    const { user } = renderWithUser(<SportsView />);
+    const chiefs = await screen.findByRole("article", {
+      name: "Kansas City Chiefs",
+    });
+    expect(
+      await within(chiefs).findByText("1–1 · 2026 season"),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Open Kansas City Chiefs" }),
+    );
+    expect(await screen.findByText("1–1 · 2026 season")).toBeInTheDocument();
+  });
+
+  it("keeps the record off a hidden-score team until its results are revealed", async () => {
+    // A record that changed overnight gives the result away.
+    renderWithUser(<SportsView />);
+    const bears = await screen.findByRole("article", { name: "Chicago Bears" });
+    await within(bears).findByRole("list", { name: "Recent results" });
+    expect(within(bears).queryByText("Record:")).toBeNull();
+
+    act(() => useSportsStore.setState({ revealedGameIds: ["chi-1"] }));
+    expect(
+      await within(bears).findByText("1–0 · 2026 season"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no record before the season's first game", async () => {
+    seedMockSports({
+      followed: [CHIEFS],
+      games: [game("kc-3", CHIEFS, at(3 * DAY), "SCHEDULED", null, null)],
+    });
+    renderWithUser(<SportsView />);
+    const chiefs = await screen.findByRole("article", {
+      name: "Kansas City Chiefs",
+    });
+    await within(chiefs).findByText(/vs Denver Broncos/);
+    expect(within(chiefs).queryByText("Record:")).toBeNull();
   });
 
   it("filters the teams to one member's", async () => {

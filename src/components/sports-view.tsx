@@ -18,7 +18,10 @@ import {
   nextGame,
   opponentLine,
   recentResults,
+  recordGames,
   remainingGames,
+  seasonLabel,
+  seasonRecord,
   teamOutcome,
   teamScoreLine,
   teamsForMember,
@@ -83,6 +86,30 @@ function HiddenScore({ game }: { game: SportsGame }) {
     >
       Score hidden
     </button>
+  );
+}
+
+/**
+ * "Record: 8–6 · 2026 season". Left out before the first game, and while any result in
+ * it is still hidden on this device: a record that changed overnight gives a score away.
+ */
+function TeamRecord({
+  games,
+  team,
+}: {
+  games: SportsGame[];
+  team: FollowedTeam;
+}) {
+  const scoreShown = useScoreShown();
+  const record = seasonRecord(games, team.providerTeamId);
+  if (!record || !recordGames(games).every(scoreShown)) return null;
+  return (
+    <p className="text-sm">
+      <span className="font-semibold">Record:</span>{" "}
+      <span className="tabular-nums">
+        {`${record.text} · ${seasonLabel(team.league, record.season)} season`}
+      </span>
+    </p>
   );
 }
 
@@ -240,6 +267,8 @@ function TeamCard({
 
       {live && <LiveBlock game={live} team={team} />}
 
+      <TeamRecord games={games} team={team} />
+
       <div className="text-sm">
         <span className="font-semibold">Next: </span>
         {next ? (
@@ -299,6 +328,7 @@ function TeamDetail({
         <h2 className="text-2xl font-semibold">{team.name}</h2>
         <Fans team={team} />
       </div>
+      <TeamRecord games={games} team={team} />
       {live && <LiveBlock game={live} team={team} />}
       {live && scoreShown(live) && <LiveGameDetails game={live} />}
       <section className="space-y-2">
