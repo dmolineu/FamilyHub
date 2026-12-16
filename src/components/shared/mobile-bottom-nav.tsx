@@ -5,6 +5,7 @@ import {
   Gamepad2,
   GraduationCap,
   Home,
+  Image as ImageIcon,
   ListTodo,
   type LucideIcon,
   MoreHorizontal,
@@ -29,7 +30,7 @@ import { useProfileNavBadges } from "./use-profile-remaining-chores";
 type NavModule = { id: ModuleType | null; label: string; icon: LucideIcon };
 
 // Ordered navigable modules. First PRIMARY_COUNT render in the bar; the rest
-// overflow into the "More" sheet. Photos is intentionally omitted (deferred).
+// overflow into the "More" sheet.
 // Appending a future module here makes it overflow automatically.
 const MODULES: NavModule[] = [
   { id: null, label: "Home", icon: Home },
@@ -41,6 +42,7 @@ const MODULES: NavModule[] = [
   { id: "learn", label: "Learn", icon: GraduationCap },
   { id: "games", label: "Games", icon: Gamepad2 },
   { id: "sports", label: "Sports", icon: Trophy },
+  { id: "photos", label: "Photos", icon: ImageIcon },
   { id: "weather", label: "Weather", icon: CloudSun },
 ];
 const PRIMARY_COUNT = 4;
