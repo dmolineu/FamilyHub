@@ -30,6 +30,12 @@ function describeFocus(page: import("@playwright/test").Page) {
   });
 }
 
+/** The first Friday of the month on screen: when the seeded "Family trip" starts. */
+function familyTripStart(): Date {
+  const monthStart = startOfMonth(parseLocalDate(getTodayDateString()));
+  return addDays(monthStart, (5 - monthStart.getDay() + 7) % 7);
+}
+
 test.describe("Large-screen Calendar Month", () => {
   test.beforeEach(async ({ page, request, isMobile }) => {
     test.skip(isMobile, "Large-screen only");
@@ -84,8 +90,7 @@ test.describe("Large-screen Calendar Month", () => {
     // The first Friday of the displayed month through Tuesday guarantees a
     // five-segment run crossing the Sat/Sun row edge, fully inside the Month
     // matrix regardless of today's position near month-end.
-    const daysUntilFriday = (5 - monthStart.getDay() + 7) % 7;
-    const runStart = addDays(monthStart, daysUntilFriday);
+    const runStart = familyTripStart();
     const runEnd = addDays(runStart, 4);
     await createCalendarEvent(request, reg.token, {
       title: "Family trip",
@@ -315,9 +320,20 @@ test.describe("Large-screen Calendar Month", () => {
   test("toolbar navigation dismisses the popover and keeps focus on the toolbar", async ({
     page,
   }) => {
+    // Not today: from a lower week its long popover opens upward, and in some columns it
+    // covers Next, so this failed on some dates (2026-12-16). The trip's first two days are
+    // always in the top two weeks, where a short popover opens downward.
+    const tripStart = familyTripStart();
+    const tripDate =
+      formatLocalDate(tripStart) === getTodayDateString()
+        ? addDays(tripStart, 1)
+        : tripStart;
     const busyDay = page.locator(
-      `[role="gridcell"][data-date="${getTodayDateString()}"]`,
+      `[role="gridcell"][data-date="${formatLocalDate(tripDate)}"]`,
     );
+    // Enter on a day with no events opens Day view, so wait until they are in.
+    await expect(busyDay).toBeVisible();
+    await expect(busyDay).not.toHaveAccessibleName(/no events/i);
     await busyDay.focus();
     await page.keyboard.press("Enter");
     await expect(
