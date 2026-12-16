@@ -8,7 +8,7 @@ describe("MobileBottomNav", () => {
     useAppStore.setState({ activeModule: null });
   });
 
-  it("shows four primary tabs plus More, with Photos not in the bar", () => {
+  it("shows four primary tabs plus More, and no Photos", () => {
     render(<MobileBottomNav />);
     const nav = screen.getByRole("navigation", { name: /primary/i });
     expect(nav).toBeInTheDocument();
@@ -18,7 +18,7 @@ describe("MobileBottomNav", () => {
         screen.getByRole("button", { name: new RegExp(`^${label}$`, "i") }),
       ).toBeInTheDocument();
     }
-    // Overflow modules are not in the bar.
+    // Overflow + deferred modules are not in the bar.
     expect(
       screen.queryByRole("button", { name: /^meals$/i }),
     ).not.toBeInTheDocument();
@@ -129,17 +129,6 @@ describe("MobileBottomNav", () => {
     );
     await user.click(learn);
     expect(useAppStore.getState().activeModule).toBe("learn");
-  });
-
-  it("offers Photos in the More sheet on phones, right after Sports (user, 2026-12-16)", async () => {
-    const { user } = renderWithUser(<MobileBottomNav />);
-    await user.click(screen.getByRole("button", { name: /^more$/i }));
-    const photos = await screen.findByRole("button", { name: /^photos$/i });
-    expect(photos.previousElementSibling).toBe(
-      screen.getByRole("button", { name: /^sports$/i }),
-    );
-    await user.click(photos);
-    expect(useAppStore.getState().activeModule).toBe("photos");
   });
 
   it("offers Weather in the More sheet on phones", async () => {
