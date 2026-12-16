@@ -146,13 +146,15 @@ export function GamesView() {
   const [listOpen, setListOpen] = useState(false);
   // Console games are only on the wall, where the games helper runs beside the kiosk.
   const isWall = useDisplayStore((s) => s.mode === "wall");
-  const consoleSystems =
-    useQuery({
-      queryKey: ["games", "console"],
-      queryFn: listConsoleGames,
-      enabled: isWall && step.kind === "pick",
-      staleTime: 60 * 1000,
-    }).data ?? [];
+  // Asked for as soon as the page opens: their folder can take seconds to reconnect.
+  const consoleGames = useQuery({
+    queryKey: ["games", "console"],
+    queryFn: listConsoleGames,
+    enabled: isWall,
+    staleTime: 60 * 1000,
+    retry: false, // "Try again" does it; a retry would add up to 20 more silent seconds.
+  });
+  const consoleSystems = consoleGames.data ?? [];
 
   const backToStart = useCallback(() => {
     setStep({ kind: "who" });
@@ -614,6 +616,29 @@ export function GamesView() {
               </button>
             ))}
           </div>
+          {isWall && consoleSystems.length === 0 && consoleGames.isFetching && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Getting the console games…
+            </p>
+          )}
+          {isWall &&
+            consoleSystems.length === 0 &&
+            consoleGames.isError &&
+            !consoleGames.isFetching && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p role="alert" className="text-sm text-muted-foreground">
+                  The console games didn't load.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() => consoleGames.refetch()}
+                >
+                  Try again
+                </Button>
+              </div>
+            )}
           {consoleSystems.length > 0 && (
             <div className="space-y-3">
               <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">

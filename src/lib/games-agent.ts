@@ -11,6 +11,13 @@ export const AGENT_URL = "http://127.0.0.1:8765";
 /** How long to wait for the helper before deciding there isn't one. */
 const PROBE_MS = 1500;
 
+/**
+ * How long to wait for the list of console games. Much longer than the probe: the games
+ * folder is on the NAS and lets go when idle, and reconnecting took 5.4 s on 2026-12-16,
+ * when a 1.5 s wait made the games vanish from the page.
+ */
+export const GAMES_LIST_MS = 20_000;
+
 export interface ConsoleSystem {
   id: string;
   name: string;
@@ -26,18 +33,28 @@ async function messageOf(response: Response): Promise<string> {
   }
 }
 
-/** The console games installed on this screen; empty when there is no helper. */
+/**
+ * The console games installed on this screen; empty when there is no helper.
+ *
+ * @throws when the helper is there but is too slow or can't list its games, so the page
+ *   can say so instead of showing none
+ */
 export async function listConsoleGames(): Promise<ConsoleSystem[]> {
+  let response: Response;
   try {
-    const response = await fetch(`${AGENT_URL}/games`, {
-      signal: AbortSignal.timeout(PROBE_MS),
+    response = await fetch(`${AGENT_URL}/games`, {
+      signal: AbortSignal.timeout(GAMES_LIST_MS),
     });
-    if (!response.ok) return [];
-    const body = (await response.json()) as { systems?: ConsoleSystem[] };
-    return body.systems ?? [];
-  } catch {
-    return [];
+  } catch (error) {
+    // Nothing listens there (a TypeError): this screen has no helper.
+    if (error instanceof TypeError) return [];
+    throw error;
   }
+  if (!response.ok) {
+    throw new Error(`The console games didn't load (${response.status}).`);
+  }
+  const body = (await response.json()) as { systems?: ConsoleSystem[] };
+  return body.systems ?? [];
 }
 
 /**

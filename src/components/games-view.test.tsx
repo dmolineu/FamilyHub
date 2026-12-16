@@ -833,6 +833,50 @@ describe("GamesView", () => {
       ).toBeInTheDocument();
     });
 
+    it("says it is getting the console games, then offers another try when it can't", async () => {
+      useDisplayStore.setState({ mode: "wall" });
+      active = [session(30, 20 * 60_000)];
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let works = false;
+      server.use(
+        http.get(`${AGENT_URL}/games`, async () => {
+          await held;
+          if (!works) return HttpResponse.json({}, { status: 500 });
+          return HttpResponse.json({
+            systems: [
+              {
+                id: "nes",
+                name: "NES",
+                games: [{ id: "nes/B.nes", title: "Bubble Party" }],
+              },
+            ],
+          });
+        }),
+      );
+      const { user } = renderWithUser(<GamesView />);
+      await user.click(await screen.findByRole("button", { name: /Maya/ }));
+      expect(
+        await screen.findByText("Getting the console games…"),
+      ).toBeInTheDocument();
+
+      release();
+      expect(
+        await screen.findByText("The console games didn't load."),
+      ).toBeInTheDocument();
+
+      works = true;
+      await user.click(screen.getByRole("button", { name: "Try again" }));
+      expect(
+        await screen.findByRole("button", { name: /Bubble Party/ }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText("The console games didn't load."),
+      ).not.toBeInTheDocument();
+    });
+
     it("Stop on the console screen ends the session as its own player", async () => {
       useDisplayStore.setState({ mode: "wall" });
       active = [session(30, 20 * 60_000)];

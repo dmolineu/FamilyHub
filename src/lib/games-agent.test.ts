@@ -1,11 +1,12 @@
-import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { delay, HttpResponse, http } from "msw";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTH_TOKEN_STORAGE_KEY } from "@/lib/constants";
 import { server, setupMswServer } from "@/test/mocks/server";
 import {
   AGENT_URL,
   agentStatus,
   consoleArtUrl,
+  GAMES_LIST_MS,
   listConsoleGames,
   playConsoleGame,
   stopConsoleGame,
@@ -48,6 +49,38 @@ describe("games helper client", () => {
   it("has no console games where no helper answers", async () => {
     server.use(http.get(`${AGENT_URL}/games`, () => HttpResponse.error()));
     expect(await listConsoleGames()).toEqual([]);
+  });
+
+  it("waits for a games folder that takes seconds to reconnect", async () => {
+    server.use(
+      http.get(`${AGENT_URL}/games`, async () => {
+        await delay(2500);
+        return HttpResponse.json({ systems: [] });
+      }),
+    );
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    expect(await listConsoleGames()).toEqual([]);
+    expect(timeout).toHaveBeenCalledWith(GAMES_LIST_MS);
+    timeout.mockRestore();
+  });
+
+  it("says so when the helper is there but can't list its games", async () => {
+    server.use(
+      http.get(`${AGENT_URL}/games`, () =>
+        HttpResponse.json({ message: "No folder." }, { status: 500 }),
+      ),
+    );
+    await expect(listConsoleGames()).rejects.toThrow();
+  });
+
+  it("says so when the list takes too long, rather than showing no games", async () => {
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(
+        AbortSignal.abort(new DOMException("too slow", "TimeoutError")),
+      );
+    await expect(listConsoleGames()).rejects.toThrow("too slow");
+    timeout.mockRestore();
   });
 
   it("starts a game with the session and the wall's own sign-in, and says why it won't", async () => {
