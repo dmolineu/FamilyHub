@@ -30,8 +30,11 @@ export interface Thermostat {
   preset: string | null;
   presets: string[];
   rooms: ThermostatRoom[];
-  minTarget: number;
-  maxTarget: number;
+  /** The targets the hub accepts, for heating and for cooling. */
+  heatMin: number;
+  heatMax: number;
+  coolMin: number;
+  coolMax: number;
 }
 
 /** One change; the server takes each only with a parent's unlock. */

@@ -20,8 +20,10 @@ export function aThermostat(extra: Partial<Thermostat> = {}): Thermostat {
       { name: "Bedroom", temperature: 72.1 },
       { name: "Living Room", temperature: 71.7 },
     ],
-    minTarget: 60,
-    maxTarget: 80,
+    heatMin: 55,
+    heatMax: 72,
+    coolMin: 70,
+    coolMax: 83,
     ...extra,
   };
 }

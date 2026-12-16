@@ -88,9 +88,10 @@ function TargetControl({
   busy: boolean;
   onChange: (change: ThermostatChange) => void;
 }) {
-  const { target, targetLow, targetHigh, minTarget, maxTarget } = thermostat;
+  const { mode, target, targetLow, targetHigh } = thermostat;
   const [draft, setDraft] = useState<{ low?: number; high?: number }>({});
-  const limits = { min: minTarget, max: maxTarget, disabled: busy };
+  const heating = { min: thermostat.heatMin, max: thermostat.heatMax };
+  const cooling = { min: thermostat.coolMin, max: thermostat.coolMax };
 
   if (targetLow !== null && targetHigh !== null) {
     const low = draft.low ?? targetLow;
@@ -101,13 +102,15 @@ function TargetControl({
           <Stepper
             label="Heat to"
             value={low}
-            {...limits}
+            {...heating}
+            disabled={busy}
             onChange={(value) => setDraft({ ...draft, low: value })}
           />
           <Stepper
             label="Cool to"
             value={high}
-            {...limits}
+            {...cooling}
+            disabled={busy}
             onChange={(value) => setDraft({ ...draft, high: value })}
           />
         </div>
@@ -137,7 +140,8 @@ function TargetControl({
       <Stepper
         label="Target"
         value={value}
-        {...limits}
+        {...(mode === "cool" ? cooling : heating)}
+        disabled={busy}
         onChange={(next) => setDraft({ low: next })}
       />
       {value !== target && (
@@ -158,7 +162,7 @@ function TargetControl({
  * The thermostat's readings, for anyone, and its controls, for parents (user,
  * 2026-12-15): a change asks for a parent's PIN unless one unlocked on this device in the
  * last 5 minutes or it is a parent's trusted phone. The server checks it again, and takes
- * only targets from 60 to 80 °F.
+ * only targets from 55 to 72 °F for heating and 70 to 83 °F for cooling.
  */
 export function ThermostatPanel() {
   const { data: thermostat, isError } = useThermostat();

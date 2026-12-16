@@ -94,44 +94,58 @@ describe("ThermostatPanel", () => {
     unlock();
     const sent = setUp();
     const { user } = renderWithUser(<ThermostatPanel />);
-    const warmer = await screen.findByRole("button", { name: "Warmer" });
+    const cooler = await screen.findByRole("button", { name: "Cooler" });
     expect(
       screen.queryByRole("button", { name: /^Set to/ }),
     ).not.toBeInTheDocument();
-    await user.click(warmer);
-    await user.click(warmer);
+    await user.click(cooler);
+    await user.click(cooler);
     expect(sent).toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: "Set to 73°" }));
+    await user.click(screen.getByRole("button", { name: "Set to 69°" }));
 
-    expect(await screen.findByText("Heating to 73°")).toBeInTheDocument();
+    expect(await screen.findByText("Heating to 69°")).toBeInTheDocument();
     expect(sent).toEqual([
-      { what: "target", body: { target: 73 }, pass: "pp_mom" },
+      { what: "target", body: { target: 69 }, pass: "pp_mom" },
     ]);
     expect(
       screen.queryByRole("button", { name: /^Set to/ }),
     ).not.toBeInTheDocument();
   });
 
-  it("stops at 60 and 80", async () => {
-    setUp({ target: 79.5 });
+  it.each([
+    ["heat", 71.5, "Warmer", "Set to 72°"],
+    ["heat", 55.5, "Cooler", "Set to 55°"],
+    ["cool", 82.5, "Warmer", "Set to 83°"],
+    ["cool", 70.5, "Cooler", "Set to 70°"],
+  ])("in %s at %d, %s stops at its limit", async (mode, target, way, set) => {
+    setUp({ mode, target });
     const { user } = renderWithUser(<ThermostatPanel />);
-    await user.click(await screen.findByRole("button", { name: "Warmer" }));
-    expect(
-      screen.getByRole("button", { name: "Set to 80°" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Warmer" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Cooler" })).toBeEnabled();
+    await user.click(await screen.findByRole("button", { name: way }));
+    expect(screen.getByRole("button", { name: set })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: way })).toBeDisabled();
+    const back = way === "Warmer" ? "Cooler" : "Warmer";
+    expect(screen.getByRole("button", { name: back })).toBeEnabled();
+  });
+
+  it("gives each end of auto its own limits", async () => {
+    setUp({ mode: "auto", target: null, targetLow: 72, targetHigh: 83 });
+    renderWithUser(<ThermostatPanel />);
+    const heat = await screen.findByRole("group", { name: "Heat to" });
+    const cool = screen.getByRole("group", { name: "Cool to" });
+    expect(within(heat).getByRole("button", { name: "Warmer" })).toBeDisabled();
+    expect(within(cool).getByRole("button", { name: "Warmer" })).toBeDisabled();
+    expect(within(cool).getByRole("button", { name: "Cooler" })).toBeEnabled();
   });
 
   it("comes back inside the limits when the thermostat was set outside them", async () => {
-    setUp({ target: 57 });
+    setUp({ target: 52 });
     const { user } = renderWithUser(<ThermostatPanel />);
     expect(
       await screen.findByRole("button", { name: "Cooler" }),
     ).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Warmer" }));
     expect(
-      screen.getByRole("button", { name: "Set to 60°" }),
+      screen.getByRole("button", { name: "Set to 55°" }),
     ).toBeInTheDocument();
   });
 
@@ -277,12 +291,12 @@ describe("ThermostatPanel", () => {
 
   it("says why when a change is refused", async () => {
     unlock();
-    setUp({}, "Choose a temperature from 60 to 80 °F.");
+    setUp({}, "Choose a temperature from 55 to 72 °F for heating.");
     const { user } = renderWithUser(<ThermostatPanel />);
     await user.click(await screen.findByRole("button", { name: "Warmer" }));
     await user.click(screen.getByRole("button", { name: "Set to 72°" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Choose a temperature from 60 to 80 °F.",
+      "Choose a temperature from 55 to 72 °F for heating.",
     );
   });
 
