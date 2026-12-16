@@ -97,9 +97,7 @@ describe("ThermostatPanel", () => {
     const sent = setUp();
     const { user } = renderWithUser(<ThermostatPanel />);
     const cooler = await screen.findByRole("button", { name: "Cooler" });
-    expect(
-      screen.queryByRole("button", { name: /^Set to/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Set to 71°" })).toBeDisabled();
     await user.click(cooler);
     await user.click(cooler);
     expect(sent).toHaveLength(0);
@@ -109,9 +107,7 @@ describe("ThermostatPanel", () => {
     expect(sent).toEqual([
       { what: "target", body: { target: 69 }, pass: "pp_mom" },
     ]);
-    expect(
-      screen.queryByRole("button", { name: /^Set to/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Set to 69°" })).toBeDisabled();
   });
 
   it.each([
@@ -161,6 +157,9 @@ describe("ThermostatPanel", () => {
     });
     const { user } = renderWithUser(<ThermostatPanel />);
     const heat = await screen.findByRole("group", { name: "Heat to" });
+    expect(
+      screen.getByRole("button", { name: "Set to 66–75°" }),
+    ).toBeDisabled();
     await user.click(within(heat).getByRole("button", { name: "Warmer" }));
     const cool = screen.getByRole("group", { name: "Cool to" });
     await user.click(within(cool).getByRole("button", { name: "Cooler" }));
@@ -277,9 +276,7 @@ describe("ThermostatPanel", () => {
     setUp({ preset: "SuperOffPeak" });
     renderWithUser(<ThermostatPanel />);
     expect(await screen.findByText("SuperOffPeak")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: CANCEL_HOLD }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: CANCEL_HOLD })).toBeDisabled();
     expect(screen.queryByText(/On hold/)).not.toBeInTheDocument();
   });
 
@@ -291,9 +288,18 @@ describe("ThermostatPanel", () => {
       renderWithUser(<ThermostatPanel />);
       expect(
         await screen.findByRole("button", { name: CANCEL_HOLD }),
-      ).toBeInTheDocument();
+      ).toBeEnabled();
     },
   );
+
+  it("disables Set again when the taps return to the target", async () => {
+    setUp();
+    const { user } = renderWithUser(<ThermostatPanel />);
+    await user.click(await screen.findByRole("button", { name: "Cooler" }));
+    expect(screen.getByRole("button", { name: "Set to 70°" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Warmer" }));
+    expect(screen.getByRole("button", { name: "Set to 71°" })).toBeDisabled();
+  });
 
   it("offers only the modes the equipment has", async () => {
     setUp({ modes: ["heat", "off"] });
@@ -317,6 +323,7 @@ describe("ThermostatPanel", () => {
     expect(
       screen.queryByRole("button", { name: "Warmer" }),
     ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Set" })).toBeDisabled();
   });
 
   it("says why when a change is refused", async () => {

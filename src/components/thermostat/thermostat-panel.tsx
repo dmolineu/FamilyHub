@@ -97,7 +97,10 @@ function Stepper({
   );
 }
 
-/** Picks the target; nothing is sent until "Set to", so a few taps are one change. */
+/**
+ * Picks the target; nothing is sent until "Set to", so a few taps are one change. That
+ * button is always there, disabled until the pick differs (user, 2026-12-16).
+ */
 function TargetControl({
   thermostat,
   busy,
@@ -133,24 +136,28 @@ function TargetControl({
             onChange={(value) => setDraft({ ...draft, high: value })}
           />
         </div>
-        {(low !== targetLow || high !== targetHigh) && (
-          <Button
-            type="button"
-            className="min-h-12 w-full"
-            disabled={busy}
-            onClick={() => onChange({ kind: "range", low, high })}
-          >
-            Set to {Math.round(low)}–{degrees(high)}
-          </Button>
-        )}
+        <Button
+          type="button"
+          className="min-h-12 w-full"
+          disabled={busy || (low === targetLow && high === targetHigh)}
+          onClick={() => onChange({ kind: "range", low, high })}
+        >
+          Set to {Math.round(low)}–{degrees(high)}
+        </Button>
       </div>
     );
   }
   if (target === null) {
     return (
-      <p className="text-center text-sm text-muted-foreground">
-        Choose heat, cool or auto to set a temperature.
-      </p>
+      <div className="space-y-4">
+        {/* As tall as a Stepper, so the buttons below don't move. */}
+        <p className="flex min-h-24 items-center justify-center text-center text-sm text-muted-foreground">
+          Choose heat, cool or auto to set a temperature.
+        </p>
+        <Button type="button" className="min-h-12 w-full" disabled>
+          Set
+        </Button>
+      </div>
     );
   }
   const value = draft.low ?? target;
@@ -163,16 +170,14 @@ function TargetControl({
         disabled={busy}
         onChange={(next) => setDraft({ low: next })}
       />
-      {value !== target && (
-        <Button
-          type="button"
-          className="min-h-12 w-full"
-          disabled={busy}
-          onClick={() => onChange({ kind: "target", target: value })}
-        >
-          Set to {degrees(value)}
-        </Button>
-      )}
+      <Button
+        type="button"
+        className="min-h-12 w-full"
+        disabled={busy || value === target}
+        onClick={() => onChange({ kind: "target", target: value })}
+      >
+        Set to {degrees(value)}
+      </Button>
     </div>
   );
 }
@@ -338,18 +343,16 @@ export function ThermostatPanel() {
             {PRESET_NAMES[name] ?? name}
           </Button>
         ))}
-        {mayBeHeld(thermostat) && (
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-12 flex-1"
-            disabled={busy}
-            onClick={() => ask({ kind: "preset", preset: "schedule" })}
-          >
-            Cancel hold, follow ecobee schedule
-          </Button>
-        )}
       </div>
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-12 w-full"
+        disabled={busy || !mayBeHeld(thermostat)}
+        onClick={() => ask({ kind: "preset", preset: "schedule" })}
+      >
+        Cancel hold, follow ecobee schedule
+      </Button>
 
       {problem && (
         <p role="alert" className="text-sm text-destructive">
