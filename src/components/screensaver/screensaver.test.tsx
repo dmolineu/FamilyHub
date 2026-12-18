@@ -1,4 +1,5 @@
 import { act, fireEvent, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import {
   afterEach,
   beforeAll,
@@ -8,13 +9,16 @@ import {
   it,
   vi,
 } from "vitest";
+import { AGENT_URL } from "@/lib/games-agent";
 import type { FamilyMember, Photo, WeatherData } from "@/lib/types";
 import { useScreensaverStore } from "@/stores";
+import { useDisplayStore } from "@/stores/display-store";
 import {
   seedMockBirthdayContacts,
   seedMockPhotoSource,
   seedMockPhotos,
   seedMockWeather,
+  server,
   setupMswServer,
 } from "@/test/mocks/server";
 import {
@@ -380,5 +384,77 @@ describe("Screensaver", () => {
       await screen.findByRole("region", { name: "Birthdays" }),
     ).toBeInTheDocument();
     expect(currentPhotoId()).toBeNull();
+  });
+
+  it("sleeps the wall panel during night hours and wakes it when night ends", async () => {
+    const calls: string[] = [];
+    server.use(
+      http.get(`${AGENT_URL}/status`, () =>
+        HttpResponse.json({ playing: null }),
+      ),
+      http.post(`${AGENT_URL}/sleep`, () => {
+        calls.push("sleep");
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(`${AGENT_URL}/wake`, () => {
+        calls.push("wake");
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    useDisplayStore.setState({ mode: "wall" });
+    // 12:42 PM is inside 12:00-12:45.
+    useScreensaverStore.setState({
+      night: { enabled: true, from: "12:00", to: "12:45" },
+    });
+
+    try {
+      renderWithUser(<Screensaver onDismiss={vi.fn()} shuffle={false} />);
+
+      await waitFor(() => expect(calls).toEqual(["sleep"]));
+
+      // Advance past 12:45: night ends and the panel wakes back up.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4 * 60_000);
+      });
+      await waitFor(() => expect(calls).toEqual(["sleep", "wake"]));
+    } finally {
+      useDisplayStore.setState({ mode: "standard" });
+      useScreensaverStore.setState({
+        night: { enabled: false, from: "22:00", to: "06:30" },
+      });
+    }
+  });
+
+  it("does not call the wall helper during night hours on non-wall devices", async () => {
+    const calls: string[] = [];
+    server.use(
+      http.get(`${AGENT_URL}/status`, () =>
+        HttpResponse.json({ playing: null }),
+      ),
+      http.post(`${AGENT_URL}/sleep`, () => {
+        calls.push("sleep");
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    useDisplayStore.setState({ mode: "standard" });
+    useScreensaverStore.setState({
+      night: { enabled: true, from: "12:00", to: "13:00" },
+    });
+
+    try {
+      renderWithUser(<Screensaver onDismiss={vi.fn()} shuffle={false} />);
+      expect(screen.getByTestId("screensaver")).toHaveAttribute(
+        "data-night",
+        "true",
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      expect(calls).toEqual([]);
+    } finally {
+      useScreensaverStore.setState({
+        night: { enabled: false, from: "22:00", to: "06:30" },
+      });
+    }
   });
 });

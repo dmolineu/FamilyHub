@@ -154,6 +154,16 @@ export async function sleepScreen(): Promise<void> {
 }
 
 /**
+ * Wakes the wall's screen back up (when Dark at night ends in the morning).
+ */
+export async function wakeScreen(): Promise<void> {
+  const response = await fetch(`${AGENT_URL}/wake`, { method: "POST" });
+  if (!response.ok) {
+    throw new Error(`The screen didn't wake up (${response.status}).`);
+  }
+}
+
+/**
  * Turns the wall's Pi off (it has no sleep); its own power button starts it again.
  * The helper answers before it shuts down.
  */

@@ -17,6 +17,7 @@ import {
 } from "@/api";
 import { useBirthdayContacts } from "@/api/hooks/use-birthday-contacts";
 import { ParentPinPad } from "@/components/chores/parent-pin-pad";
+import { useScreenHelper } from "@/components/shared/use-screen-helper";
 import { Button } from "@/components/ui/button";
 import {
   countdownLabel,
@@ -24,6 +25,7 @@ import {
   upcomingBirthdays,
 } from "@/lib/birthdays";
 import { formatDayInZone, formatTimeInZone } from "@/lib/chore-times";
+import { sleepScreen, wakeScreen } from "@/lib/games-agent";
 import { isNightTime } from "@/lib/night";
 import { cn } from "@/lib/utils";
 import { weatherIcon } from "@/lib/weather-icons";
@@ -224,6 +226,26 @@ export function Screensaver({
   // During this device's night hours the wall shows nothing at all; a tap still wakes it.
   const dark =
     night.enabled && isNightTime(now, timeZone, night.from, night.to);
+  const canSleepScreen = useScreenHelper();
+  const sleptByNight = useRef(false);
+
+  // On the wall, put the panel to sleep instead of lighting up a black screen
+  // during Dark at night, and wake it again when night hours end.
+  useEffect(() => {
+    if (!canSleepScreen) return;
+    if (dark) {
+      if (sleptByNight.current) return;
+      sleptByNight.current = true;
+      sleepScreen().catch((error: unknown) =>
+        console.warn("[wall] night sleep failed", error),
+      );
+    } else if (sleptByNight.current) {
+      sleptByNight.current = false;
+      wakeScreen().catch((error: unknown) =>
+        console.warn("[wall] morning wake failed", error),
+      );
+    }
+  }, [canSleepScreen, dark]);
 
   const nowIso = now.toISOString();
   const birthdaysMinute = now.getTime() % BIRTHDAYS_EVERY_MS < BIRTHDAYS_FOR_MS;
