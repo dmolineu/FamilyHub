@@ -231,12 +231,18 @@ export type Hint =
       squares: Array<[number, number]>;
       answer: [number, number];
     }
-  | { kind: "wrong"; squares: Array<[number, number]> };
+  | { kind: "wrong"; squares: Array<[number, number]> }
+  | {
+      kind: "spot";
+      squares: Array<[number, number]>;
+      answer: [number, number];
+    };
 
 /**
- * The next step-by-step hint for the board as the player has it. Their crosses are
- * ignored (they may be wrong); only their puppies count. Null when no square is forced
- * (a puzzle that isn't easy) or the board is solved.
+ * The next hint for the board as the player has it. Their crosses are ignored (they may
+ * be wrong); only their puppies count. First flags a wrong puppy, then looks for a forced
+ * single-square row/column/colour, and finally falls back to revealing one unplaced
+ * puppy square on puzzles with no forced single-square step. Null when already solved.
  */
 export function nextHint(puzzle: Puzzle, marks: Marks): Hint | null {
   const mine = puppiesOf(marks);
@@ -248,6 +254,13 @@ export function nextHint(puzzle: Puzzle, marks: Marks): Hint | null {
     const left = board.openIn(unit);
     if (left?.length === 1) {
       return { ...unit, answer: left[0] };
+    }
+  }
+  const placedRows = new Set(mine.map(([r]) => r));
+  for (let r = 0; r < puzzle.size; r++) {
+    if (!placedRows.has(r)) {
+      const target: [number, number] = [r, puzzle.solution[r]];
+      return { kind: "spot", squares: [target], answer: target };
     }
   }
   return null;
@@ -338,6 +351,15 @@ export function newEasyPupdukuPuzzle(
 /** A board with nothing on it yet. */
 export function emptyMarks(size: number): Marks {
   return Array.from({ length: size }, () => Array<Mark>(size).fill("empty"));
+}
+
+/** A board filled with the puzzle's solution puppies. */
+export function solutionMarks(puzzle: Puzzle): Marks {
+  const marks = emptyMarks(puzzle.size);
+  puzzle.solution.forEach((c, r) => {
+    marks[r][c] = "pup";
+  });
+  return marks;
 }
 
 const NEXT: Record<Mark, Mark> = { empty: "cross", cross: "pup", pup: "empty" };

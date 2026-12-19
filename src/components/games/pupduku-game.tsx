@@ -14,6 +14,7 @@ import {
   nextHint,
   type Puzzle,
   scoreFor,
+  solutionMarks,
 } from "./logic/pupduku";
 import { CLASH_COLOUR, PATCH_COLOURS } from "./logic/pupduku-colours";
 import { useReportScore } from "./use-report-score";
@@ -43,6 +44,8 @@ function hintText(hint: Hint | null): string {
       return `Row ${hint.index + 1} has just one square left.`;
     case "column":
       return `Column ${hint.index + 1} has just one square left.`;
+    case "spot":
+      return "Try putting a puppy in the highlighted square.";
   }
 }
 
@@ -74,25 +77,27 @@ export function PupdukuGame({
   const [now, setNow] = useState(0);
   // The hint on show, until the next tap (undefined: none asked for).
   const [hint, setHint] = useState<Hint | null | undefined>(undefined);
+  const [revealed, setRevealed] = useState(false);
 
-  const solved = puzzle !== null && isSolved(puzzle, marks);
+  const solved = puzzle !== null && !revealed && isSolved(puzzle, marks);
   const seconds = (now - startedAt) / 1000;
   const [solvedIn, setSolvedIn] = useState<number | null>(null);
+  const ended = solvedIn !== null || revealed;
   const score =
     solvedIn === null || !puzzle ? 0 : scoreFor(puzzle.size, solvedIn, easy);
   useReportScore(onScore, score, solvedIn !== null);
 
-  // The clock ticks while a puzzle is on, and stops at the solve.
+  // The clock ticks while a puzzle is on, and stops at the solve or reveal.
   useEffect(() => {
-    if (!puzzle || solved) return;
+    if (!puzzle || solved || revealed) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [puzzle, solved]);
+  }, [puzzle, solved, revealed]);
 
   useEffect(() => {
-    if (solved && solvedIn === null)
+    if (solved && !revealed && solvedIn === null)
       setSolvedIn((Date.now() - startedAt) / 1000);
-  }, [solved, solvedIn, startedAt]);
+  }, [solved, revealed, solvedIn, startedAt]);
 
   const clashing = useMemo(
     () => (puzzle ? clashes(puzzle, marks) : new Set<string>()),
@@ -108,7 +113,22 @@ export function PupdukuGame({
     setStartedAt(at);
     setNow(at);
     setSolvedIn(null);
+    setRevealed(false);
     setHint(undefined);
+  };
+
+  const restart = () => {
+    if (!puzzle) return;
+    setMarks(emptyMarks(puzzle.size));
+    setHint(undefined);
+  };
+
+  const revealSolution = () => {
+    if (!puzzle) return;
+    setMarks(solutionMarks(puzzle));
+    setRevealed(true);
+    setHint(undefined);
+    setNow(Date.now());
   };
 
   const showHint = () => {
@@ -158,7 +178,7 @@ export function PupdukuGame({
 
   return (
     <div className="mx-auto flex h-full min-h-0 w-full flex-col items-center gap-2 p-3 sm:gap-3 sm:p-4">
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 sm:gap-3">
         <p className="text-lg font-semibold tabular-nums text-foreground">
           ⏱ {clock(solvedIn ?? seconds)}
         </p>
@@ -178,20 +198,49 @@ export function PupdukuGame({
             >
               Size
             </Button>
-            {easy && (
-              <Button variant="outline" className="min-h-11" onClick={showHint}>
-                Hint (+{HINT_SECONDS} s)
-              </Button>
+            {!revealed && (
+              <>
+                <Button
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={showHint}
+                >
+                  Hint (+{HINT_SECONDS} s)
+                </Button>
+                <Button
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={restart}
+                >
+                  Restart
+                </Button>
+                <Button
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={revealSolution}
+                >
+                  Show solution
+                </Button>
+              </>
             )}
           </>
         )}
       </div>
-      <p className="shrink-0 text-center text-sm text-muted-foreground">
-        Tap once for ✕, twice for 🐶. One in every row, column and colour; no
-        touching.
-        {easy &&
-          " Easy: at every step, some row, column or colour has just one square left."}
-      </p>
+      {revealed ? (
+        <p
+          role="status"
+          className="shrink-0 text-center text-base font-semibold text-foreground"
+        >
+          🐶 Solution shown — puzzle ended (no score).
+        </p>
+      ) : (
+        <p className="shrink-0 text-center text-sm text-muted-foreground">
+          Tap once for ✕, twice for 🐶. One in every row, column and colour; no
+          touching.
+          {easy &&
+            " Easy: at every step, some row, column or colour has just one square left."}
+        </p>
+      )}
       {hint !== undefined && (
         <p
           aria-live="polite"
@@ -227,7 +276,7 @@ export function PupdukuGame({
                   <button
                     key={`${r}-${c}`}
                     type="button"
-                    disabled={solved}
+                    disabled={ended}
                     aria-label={`Row ${r + 1}, column ${c + 1}, ${said}${clash ? ", clashes" : ""}${lit ? ", hint" : ""}`}
                     onClick={() => {
                       setHint(undefined);

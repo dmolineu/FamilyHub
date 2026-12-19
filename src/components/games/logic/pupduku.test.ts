@@ -216,8 +216,13 @@ describe("Pupdoku hints", () => {
     });
   });
 
-  it("has nothing to say when no square is forced, or when it's solved", () => {
-    expect(nextHint(NEEDS_THINKING, withPuppies(5, [[0, 4]]))).toBeNull();
+  it("falls back to an unplaced solution square when no group is forced, and returns null when solved", () => {
+    const hint = nextHint(NEEDS_THINKING, withPuppies(5, [[0, 4]]));
+    expect(hint).toEqual({
+      kind: "spot",
+      squares: [[1, NEEDS_THINKING.solution[1]]],
+      answer: [1, NEEDS_THINKING.solution[1]],
+    });
     expect(
       nextHint(
         STEPS,

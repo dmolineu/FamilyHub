@@ -534,16 +534,31 @@ describe("Pupdoku", () => {
     expect(onScore.mock.calls[0][0]).toBeGreaterThan(240);
   });
 
-  describe("hints", () => {
-    // Easy mode only (user, 2026-12-10). PUP_PUZZLE's patch 4 is one square, (4,3).
-    it("are only for easy puzzles", async () => {
+  describe("hints, restart, and show solution", () => {
+    it("offers Hint, Restart, and Show solution on normal puzzles too", async () => {
+      const onScore = vi.fn();
       const { user } = renderWithUser(
-        <PupdukuGame makePuzzle={() => PUP_PUZZLE} />,
+        <PupdukuGame makePuzzle={() => PUP_PUZZLE} onScore={onScore} />,
       );
       await user.click(screen.getByRole("button", { name: "5 × 5" }));
       expect(
-        screen.queryByRole("button", { name: /Hint/ }),
+        screen.getByRole("button", { name: "Hint (+15 s)" }),
+      ).toBeInTheDocument();
+
+      // Place a mark, then Restart clears the board without changing the puzzle.
+      await user.click(square(1, 1));
+      expect(square(1, 1)).toHaveAccessibleName("Row 1, column 1, cross");
+      await user.click(screen.getByRole("button", { name: "Restart" }));
+      expect(square(1, 1)).toHaveAccessibleName("Row 1, column 1, empty");
+
+      // Show solution fills in all puppies, ends the puzzle, and reports no score.
+      await user.click(screen.getByRole("button", { name: "Show solution" }));
+      expect(screen.getByRole("status")).toHaveTextContent(/Solution shown/i);
+      expect(square(1, 1)).toBeDisabled();
+      expect(
+        screen.queryByRole("button", { name: "Show solution" }),
       ).not.toBeInTheDocument();
+      expect(onScore).not.toHaveBeenCalled();
     });
 
     it("light up the group with one square left, cost 15 seconds, and go on the next tap", async () => {
