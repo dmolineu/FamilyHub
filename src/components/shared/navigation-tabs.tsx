@@ -124,28 +124,27 @@ export function NavigationTabs() {
           );
         })}
 
-        <div className="mt-auto flex flex-col items-center gap-1">
-          {hasWallHelper && (
-            <button
-              type="button"
-              onClick={() => setVolumeOpen(true)}
-              aria-label="Volume"
-              className="flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <Volume2 className="h-5 w-5" />
-              <span className="text-[10px] font-medium">Volume</span>
-            </button>
-          )}
+        <button
+          type="button"
+          onClick={() => setLockOpen(true)}
+          // Lock starts the bottom rail group; Power moved to the menu (user, 2026-12-13).
+          className="mt-auto flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <Lock className="h-5 w-5" />
+          <span className="text-[10px] font-medium">Lock</span>
+        </button>
+
+        {hasWallHelper && (
           <button
             type="button"
-            onClick={() => setLockOpen(true)}
-            // Lock is the rail's bottom item; Power moved to the menu (user, 2026-12-13).
+            onClick={() => setVolumeOpen(true)}
+            aria-label="Volume"
             className="flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <Lock className="h-5 w-5" />
-            <span className="text-[10px] font-medium">Lock</span>
+            <Volume2 className="h-5 w-5" />
+            <span className="text-[10px] font-medium">Volume</span>
           </button>
-        </div>
+        )}
       </nav>
 
       {isVolumeOpen && (
