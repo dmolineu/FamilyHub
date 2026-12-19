@@ -110,6 +110,7 @@ export function useLearnToday(enabled = true) {
     select: (response: ApiResponse<LearnToday[]>) => response.data,
     enabled,
     staleTime: 15 * 1000,
+    refetchOnMount: "always",
   });
 }
 

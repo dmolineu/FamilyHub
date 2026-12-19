@@ -70,12 +70,14 @@ export interface LearnSession {
   endsAt: string;
 }
 
-/** Starting Learn time; a parent's own session carries their PIN (or unlock pass). */
+/** Starting Learn time; a parent's own session carries their PIN, or a parent override lifts a kid's daily limit. */
 export interface StartLearnSessionRequest {
   memberId: string;
   siteId: string;
   minutes: number;
   pin?: string;
+  approverMemberId?: string;
+  parentOverride?: boolean;
 }
 
 /**

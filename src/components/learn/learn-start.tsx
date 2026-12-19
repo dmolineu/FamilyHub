@@ -13,6 +13,8 @@ import type { FamilyMember, LearnSite } from "@/lib/types";
 
 /** The longest a free kid's session or a parent's opens for at once. */
 const MAX_OPEN_MINUTES = 60;
+/** Extra-time lengths a parent can grant with their PIN once a kid's daily limit is used. */
+const EXTRA_MINUTES = [15, 30, 60];
 /** The lengths a kid may buy when Learn costs points, in blocks. */
 const PAID_BLOCKS = [1, 2, 3, 4, 6];
 
@@ -46,13 +48,17 @@ export function LearnStart({
     (member) => member.id === personId && canSee(member),
   );
   const [chosenId, setChosenId] = useState<string | null>(showing?.id ?? null);
+  const [extraMinutes, setExtraMinutes] = useState<number | null>(null);
   const [openedTitle, setOpenedTitle] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const learner = members.find((member) => member.id === chosenId);
 
-  const open = async (minutes: number, pin?: string) => {
+  const open = async (
+    minutes: number,
+    auth?: { pin: string; approverMemberId?: string; parentOverride?: boolean },
+  ) => {
     if (!learner) return;
     setError(null);
     setBusy(true);
@@ -62,7 +68,11 @@ export function LearnStart({
           memberId: learner.id,
           siteId: site.id,
           minutes,
-          ...(pin ? { pin } : {}),
+          ...(auth?.pin ? { pin: auth.pin } : {}),
+          ...(auth?.approverMemberId
+            ? { approverMemberId: auth.approverMemberId }
+            : {}),
+          ...(auth?.parentOverride ? { parentOverride: true } : {}),
         })
       ).data;
       try {
@@ -77,7 +87,7 @@ export function LearnStart({
       }
     } catch (e) {
       setError(messageOf(e, `${site.title} didn't open.`));
-      if (pin) throw e;
+      if (auth?.pin) throw e;
     } finally {
       setBusy(false);
     }
@@ -127,7 +137,7 @@ export function LearnStart({
           submitLabel={`Open ${site.title}`}
           memberId={learner.id}
           askEveryTime
-          onSubmit={(_, pin) => open(MAX_OPEN_MINUTES, pin)}
+          onSubmit={(_, pin) => open(MAX_OPEN_MINUTES, { pin })}
         />
         {errorLine}
       </div>
@@ -143,10 +153,66 @@ export function LearnStart({
       ? MAX_OPEN_MINUTES
       : today.limitMinutes - today.usedMinutes;
   if (left <= 0) {
+    const extraChoices = settings.costsPoints
+      ? PAID_BLOCKS.map((n) => n * settings.blockMinutes)
+      : EXTRA_MINUTES;
     return (
-      <p className="py-4 text-lg">
-        {learner.name} has used today's Learn time. It starts again tomorrow.
-      </p>
+      <div className="space-y-4 py-4">
+        <p className="text-lg">
+          {learner.name} has used today's Learn time. It starts again tomorrow.
+        </p>
+        {extraMinutes === null ? (
+          <div className="space-y-2 border-t pt-3">
+            <p className="text-sm font-medium text-muted-foreground">
+              Parent PIN to add more time:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {extraChoices.map((minutes) => (
+                <Button
+                  key={minutes}
+                  type="button"
+                  variant="outline"
+                  className="h-12 px-4 text-base"
+                  disabled={busy}
+                  onClick={() => {
+                    setError(null);
+                    setExtraMinutes(minutes);
+                  }}
+                >
+                  +{minutes} min
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3 border-t pt-3">
+            <ParentPinPad
+              prompt={`Parent PIN to give ${learner.name} ${extraMinutes} more minutes`}
+              submitLabel={`Open ${site.title} (${extraMinutes} min)`}
+              askEveryTime
+              onSubmit={(approverMemberId, pin) =>
+                open(extraMinutes, {
+                  pin,
+                  approverMemberId,
+                  parentOverride: true,
+                })
+              }
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setError(null);
+                setExtraMinutes(null);
+              }}
+            >
+              Back
+            </Button>
+          </div>
+        )}
+        {errorLine}
+      </div>
     );
   }
 

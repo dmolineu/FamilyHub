@@ -454,6 +454,15 @@ describe("LearnView on the wall with the screen helper", () => {
           { status: 201 },
         );
       }),
+      http.post(`${API_BASE}/family/unlock`, () =>
+        HttpResponse.json({
+          data: {
+            pass: "pass-123",
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+          },
+          message: "",
+        }),
+      ),
       http.post(`${API_BASE}/learn/sessions/:id/end`, ({ params, request }) => {
         ended.push(
           `${params.id}?${new URL(request.url).searchParams.toString()}`,
@@ -530,7 +539,12 @@ describe("LearnView on the wall with the screen helper", () => {
     ).toBeInTheDocument();
   });
 
-  it("says so when the kid has used today's Learn time", async () => {
+  it("says so when the kid has used today's Learn time and lets a parent add more with PIN", async () => {
+    seedFamilyStore({
+      members: MEMBERS.map((m) =>
+        m.id === "mom" ? { ...m, hasPin: true } : m,
+      ),
+    });
     show("maya");
     today[1].usedMinutes = 30;
     const { user } = renderWithUser(<LearnView />);
@@ -542,6 +556,23 @@ describe("LearnView on the wall with the screen helper", () => {
     expect(
       screen.queryByRole("button", { name: /open scratch/i }),
     ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "+15 min" }));
+    expect(
+      await screen.findByText(/parent pin to give maya 15 more minutes/i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /mom/i }));
+    for (const d of "1234") {
+      await user.click(screen.getByRole("button", { name: d }));
+    }
+    await waitFor(() => expect(opened).toHaveLength(1));
+    expect(started[0]).toMatchObject({
+      memberId: "maya",
+      minutes: 15,
+      parentOverride: true,
+      approverMemberId: "mom",
+      pin: "pass-123",
+    });
   });
 
   it("lets the kid pick a length and shows the price when Learn costs points", async () => {
