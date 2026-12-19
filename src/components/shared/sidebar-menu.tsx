@@ -129,7 +129,7 @@ export function SidebarMenu() {
   const menuItems = [
     {
       icon: MessageSquare,
-      label: "Message the wall",
+      label: "Post a Message",
       action: () => setIsMessageOpen(true),
     },
     {

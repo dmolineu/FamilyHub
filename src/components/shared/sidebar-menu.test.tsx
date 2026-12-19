@@ -53,7 +53,7 @@ describe("SidebarMenu", () => {
     ).not.toBeNull();
   });
 
-  it("orders menu rows: Message the wall, Settings, Install app, Sign Out", () => {
+  it("orders menu rows: Post a Message, Settings, Install app, Sign Out", () => {
     renderWithUser(<SidebarMenu />);
 
     const nav = screen.getByRole("navigation");
@@ -61,7 +61,7 @@ describe("SidebarMenu", () => {
       .getAllByRole("button")
       .map((button) => button.textContent?.trim());
     expect(labels).toEqual([
-      "Message the wall",
+      "Post a Message",
       "Start a family poll",
       "Guest Wi-Fi & Caregiver",
       "Settings",

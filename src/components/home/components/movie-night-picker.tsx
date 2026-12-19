@@ -1,15 +1,25 @@
 import { Check, Film, Search, X } from "lucide-react";
 import { useState } from "react";
+import { useFamilyMembers } from "@/api";
 import {
   useMovieAsksEnabled,
   useMovieNightMovies,
   useMoviePosterUrl,
 } from "@/api/hooks/use-movie-night";
 import { useCreatePoll } from "@/api/hooks/use-phase4";
+import { ParentPinPad } from "@/components/chores/parent-pin-pad";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { MovieNightFilter, MovieNightMovie } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useParentGraceStore } from "@/stores";
 import { MovieNightAsks } from "./movie-night-asks";
 
 /** "Under 1 h 45": short enough for a school night. */
@@ -173,9 +183,15 @@ function OurMovies({ onDone }: { onDone: () => void }) {
   // Narrows the list on this device only: the library is already loaded, and
   // the chosen movies live in `chosen`, so a search never drops a pick.
   const [query, setQuery] = useState("");
+  const [showPinDialog, setShowPinDialog] = useState(false);
   const movies = useMovieNightMovies(filter);
   const shown = (movies.data ?? []).filter((m) => titleMatches(m.title, query));
   const createPoll = useCreatePoll();
+  const familyMembers = useFamilyMembers();
+  const grace = useParentGraceStore((s) => s.grace);
+  const anyParentHasPin = familyMembers.some(
+    (m) => (m.role ?? "PARENT") === "PARENT" && m.hasPin,
+  );
 
   const toggle = (movie: MovieNightMovie) =>
     setChosen((current) =>
@@ -184,7 +200,7 @@ function OurMovies({ onDone }: { onDone: () => void }) {
         : [...current, movie],
     );
 
-  const startVote = () =>
+  const submitVote = () =>
     createPoll.mutate(
       {
         question: "Movie night: which one?",
@@ -192,6 +208,14 @@ function OurMovies({ onDone }: { onDone: () => void }) {
       },
       { onSuccess: onDone },
     );
+
+  const startVote = () => {
+    if (anyParentHasPin && !grace) {
+      setShowPinDialog(true);
+      return;
+    }
+    submitVote();
+  };
 
   const full = chosen.length >= MAX_CHOICES;
   let body: React.ReactNode;
@@ -297,6 +321,25 @@ function OurMovies({ onDone }: { onDone: () => void }) {
       >
         Start the vote ({chosen.length})
       </Button>
+      <Dialog open={showPinDialog} onOpenChange={setShowPinDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Start movie night poll</DialogTitle>
+            <DialogDescription>
+              Enter a parent PIN to start a movie night vote.
+            </DialogDescription>
+          </DialogHeader>
+          <ParentPinPad
+            prompt="Who is starting the vote?"
+            submitLabel="Start the vote"
+            opensOnly
+            onSubmit={async () => {
+              setShowPinDialog(false);
+              submitVote();
+            }}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

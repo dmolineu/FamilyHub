@@ -116,7 +116,7 @@ export function WallMessageSheet({ isOpen, onClose }: WallMessageSheetProps) {
   };
 
   return (
-    <MobileSheet isOpen={isOpen} onClose={onClose} title="Message the wall">
+    <MobileSheet isOpen={isOpen} onClose={onClose} title="Post a Message">
       <div className="space-y-5 py-2">
         <div className="space-y-1">
           <Label htmlFor="wall-message-text">Message</Label>
@@ -177,13 +177,13 @@ export function WallMessageSheet({ isOpen, onClose }: WallMessageSheetProps) {
               </div>
               <canvas
                 ref={canvasRef}
-                width={520}
-                height={200}
+                width={800}
+                height={500}
                 onPointerDown={onCanvasDown}
                 onPointerMove={onCanvasMove}
                 onPointerUp={onCanvasUp}
                 onPointerCancel={onCanvasUp}
-                className="h-36 w-full touch-none rounded-lg border border-border bg-white"
+                className="h-72 sm:h-80 w-full touch-none rounded-lg border border-border bg-white"
               />
             </div>
           )}
