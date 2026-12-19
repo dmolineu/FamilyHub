@@ -71,9 +71,11 @@ const CATCH_RADIUS = 12.5;
 const POP_LIFE_MS = 700;
 
 function startPositions(count: number): number[] {
-  if (count <= 1) return [80];
-  if (count === 2) return [52, 108];
-  return [34, 80, 126];
+  const width = DROP_WORLD.w / Math.max(1, count);
+  return Array.from(
+    { length: Math.max(1, count) },
+    (_, i) => width * (i + 0.5),
+  );
 }
 
 export function newDropState(opts?: {
@@ -201,41 +203,41 @@ export function tickDrop(
     .map((p) => ({ ...p, ageMs: p.ageMs + dtMs, y: p.y - 0.012 * dtMs }))
     .filter((p) => p.ageMs < POP_LIFE_MS);
 
-  // Each drop falls inside one player's lane, where only that player can reach it
+  // Each wave drops identical items (same lane-relative x, speed, and kind) into every
+  // active lane at once, with themed treasures matched to each lane's own hero for fairness.
   let sinceSpawnMs = state.sinceSpawnMs + dtMs;
-  const playerFactor = 1 + 0.28 * (catchers.length - 1);
-  const baseInterval = frenzy ? 310 : 620 - 150 * (elapsedMs / DROP_ROUND_MS);
-  const spawnEvery = baseInterval / playerFactor;
+  const spawnEvery = frenzy ? 310 : 620 - 150 * (elapsedMs / DROP_ROUND_MS);
   const drops = state.drops
     .map((d) => ({ ...d, y: d.y + d.vy * dtMs }))
     .filter((d) => d.y < DROP_WORLD.h + 10);
 
   while (sinceSpawnMs >= spawnEvery) {
     sinceSpawnMs -= spawnEvery;
-    const anchorIdx = Math.floor(rng() * catchers.length) % catchers.length;
-    const anchor = catchers[anchorIdx];
-    const lane = laneOf(catchers.length, anchorIdx);
-    const x = lane.minX + rng() * (lane.maxX - lane.minX);
+    const laneWidth = DROP_WORLD.w / Math.max(1, catchers.length);
+    const laneOffset =
+      CATCHER_MIN_X + rng() * Math.max(0, laneWidth - 2 * CATCHER_MIN_X);
 
     const roll = rng();
     const hazardChance = frenzy ? 0.12 : elapsedMs < 4000 ? 0.1 : 0.22;
     let kind: FallingDrop["kind"] = "star";
-    let slot: HeroSlot = anchor.slot;
     if (roll < hazardChance) {
       kind = "hazard";
-      slot = (Math.floor(rng() * 3) % 3) as HeroSlot;
     } else if (roll < hazardChance + 0.48) {
       kind = "themed";
-      // Pick from active heroes 80% of the time so 2x callouts happen often!
-      if (rng() < 0.8) {
-        slot =
-          catchers[Math.floor(rng() * catchers.length) % catchers.length].slot;
-      } else {
-        slot = (Math.floor(rng() * 3) % 3) as HeroSlot;
-      }
     }
     const vy = (frenzy ? 0.044 : 0.032) + rng() * 0.015;
-    drops.push({ id: nextId++, x, y: -5, vy, kind, slot });
+
+    for (let i = 0; i < catchers.length; i++) {
+      const lane = laneOf(catchers.length, i);
+      drops.push({
+        id: nextId++,
+        x: lane.left + laneOffset,
+        y: -5,
+        vy,
+        kind,
+        slot: catchers[i].slot,
+      });
+    }
   }
 
   // Catch & hazard checks

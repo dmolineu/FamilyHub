@@ -93,6 +93,48 @@ describe("treasure-drop logic", () => {
     expect(seen.size).toBeGreaterThan(20);
   });
 
+  it("drops identical waves in the exact same relative spot and speed for every player", () => {
+    let seed = 42;
+    const rng = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    let s = newDropState({ activeSlots: [0, 1, 2], mode: "vs" });
+    const lanes = s.catchers.map((c) => catcherLane(s, c.slot));
+    const seen = new Set<number>();
+    let waves = 0;
+    let sawThemed = false;
+
+    for (let i = 0; i < 300; i++) {
+      s = tickDrop(s, 50, rng);
+      const fresh = s.drops.filter((d) => !seen.has(d.id));
+      for (const d of fresh) seen.add(d.id);
+      if (fresh.length === 0) continue;
+
+      expect(fresh.length % 3).toBe(0);
+      for (let w = 0; w < fresh.length; w += 3) {
+        waves++;
+        const [d0, d1, d2] = fresh.slice(w, w + 3);
+        // Same lane-relative horizontal offset, vertical position, speed, and kind
+        expect(d1.x - lanes[1].left).toBeCloseTo(d0.x - lanes[0].left, 6);
+        expect(d2.x - lanes[2].left).toBeCloseTo(d0.x - lanes[0].left, 6);
+        expect(d1.y).toBe(d0.y);
+        expect(d2.y).toBe(d0.y);
+        expect(d1.vy).toBe(d0.vy);
+        expect(d2.vy).toBe(d0.vy);
+        expect(d1.kind).toBe(d0.kind);
+        expect(d2.kind).toBe(d0.kind);
+        if (d0.kind === "themed") {
+          sawThemed = true;
+          // Each lane gets its own hero's 2x themed treasure
+          expect([d0.slot, d1.slot, d2.slot]).toEqual([0, 1, 2]);
+        }
+      }
+    }
+    expect(waves).toBeGreaterThan(15);
+    expect(sawThemed).toBe(true);
+  });
+
   it("each hero faces the way they last slid", () => {
     let s = newDropState({ activeSlots: [0, 1], mode: "coop" });
     expect(s.catchers.map((c) => c.facing)).toEqual([1, 1]);

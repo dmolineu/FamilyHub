@@ -20,6 +20,7 @@ import type { HeroSlot } from "./logic/tag-team-dash";
 import {
   CATCHER_Y,
   catcherAt,
+  catcherLane,
   DROP_HERO_SIZE,
   DROP_ROUND_MS,
   DROP_WORLD,
@@ -88,39 +89,52 @@ export function paintDropStill(
   }
 }
 
-const LABEL_W = 20;
-const LABEL_H = 5.2;
+const LABEL_W = 24;
+const LABEL_H = 6;
+const LABEL_TOP_Y = 2.2;
 /** Pixels per world unit in the cached labels: sharp on the wall's 2560-wide panel. */
 const LABEL_PX_PER_UNIT = 16;
-/** One label per hero slot: its text and image, replaced when the score changes. */
+/** One label per hero slot: its cache key and image, replaced when the score or color changes. */
 const labelCache = new Map<
   HeroSlot,
-  { text: string; canvas: HTMLCanvasElement | null }
+  { key: string; canvas: HTMLCanvasElement | null }
 >();
 
-/** A Sibling Vs score label (dark rounded box, white text) with its top-left at (0, 0). */
-function paintScoreLabel(ctx: CanvasRenderingContext2D, text: string) {
-  ctx.fillStyle = "rgba(15,23,42,0.75)";
+/** A lane score pill (dark rounded box, hero-colored border, white text) with its top-left at (0, 0). */
+function paintScoreLabel(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  colorHex: string,
+) {
+  ctx.fillStyle = "rgba(15,23,42,0.78)";
+  ctx.strokeStyle = colorHex;
+  ctx.lineWidth = 0.55;
   ctx.beginPath();
-  ctx.roundRect(0, 0, LABEL_W, LABEL_H, 2);
+  ctx.roundRect(0.3, 0.3, LABEL_W - 0.6, LABEL_H - 0.6, 2.2);
   ctx.fill();
+  ctx.stroke();
   ctx.font = "bold 4px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(text, LABEL_W / 2, 2.6);
+  ctx.fillText(text, LABEL_W / 2, LABEL_H / 2 + 0.1);
 }
 
 /**
- * The hero's score label as a cached image, redrawn only when its text changes.
+ * The hero's lane score label as a cached image, redrawn only when its text or color changes.
  *
  * Why: on the wall's Pi, three rounded boxes with text drawn fresh every frame held
  * Sibling Vs at 38 fps while Team Co-op ran at 60 (measured on hubpi 2026-12-13).
  * Null where no canvas can be made (the caller then draws directly).
  */
-function scoreLabel(slot: HeroSlot, text: string): HTMLCanvasElement | null {
+function scoreLabel(
+  slot: HeroSlot,
+  text: string,
+  colorHex: string,
+): HTMLCanvasElement | null {
+  const key = `${colorHex}|${text}`;
   const hit = labelCache.get(slot);
-  if (hit && hit.text === text) return hit.canvas;
+  if (hit && hit.key === key) return hit.canvas;
   let canvas: HTMLCanvasElement | null = null;
   if (typeof document !== "undefined") {
     const c = document.createElement("canvas");
@@ -129,11 +143,11 @@ function scoreLabel(slot: HeroSlot, text: string): HTMLCanvasElement | null {
     const g = c.getContext("2d");
     if (g) {
       g.scale(LABEL_PX_PER_UNIT, LABEL_PX_PER_UNIT);
-      paintScoreLabel(g, text);
+      paintScoreLabel(g, text, colorHex);
       canvas = c;
     }
   }
-  labelCache.set(slot, { text, canvas });
+  labelCache.set(slot, { key, canvas });
   return canvas;
 }
 
@@ -177,18 +191,19 @@ export function paintDropMoving(
       c.facing === -1,
     );
 
-    // In Sibling Vs mode, float each hero's live score pill right above their head
-    if (s.mode === "vs") {
+    // When 2+ kids play, show each player's live score centered at the top of their lane
+    if (s.catchers.length >= 2) {
+      const lane = catcherLane(s, c.slot);
       const text = `${hero.name.slice(0, 6)} ${c.score}`;
-      const left = c.x - LABEL_W / 2;
-      const top = CATCHER_Y - HERO_SIZE - 5.5;
-      const label = scoreLabel(c.slot, text);
+      const left = (lane.left + lane.right) / 2 - LABEL_W / 2;
+      const top = LABEL_TOP_Y;
+      const label = scoreLabel(c.slot, text, hero.colorHex);
       if (label) {
         ctx.drawImage(label, left, top, LABEL_W, LABEL_H);
       } else {
         ctx.save();
         ctx.translate(left, top);
-        paintScoreLabel(ctx, text);
+        paintScoreLabel(ctx, text, hero.colorHex);
         ctx.restore();
       }
     }
