@@ -206,6 +206,9 @@ export function tickBridge(
       );
       heroX = (gap?.x0 ?? heroX) - 6;
       readyMs = BRIDGE_READY_MS;
+      for (let i = 0; i < juice.length; i++) {
+        juice[i] = BRIDGE_JUICE_MS;
+      }
     }
   } else if (readyMs > 0) {
     readyMs = Math.max(0, readyMs - dtMs);

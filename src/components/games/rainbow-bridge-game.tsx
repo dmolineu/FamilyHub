@@ -317,6 +317,7 @@ export function RainbowBridgeGame({
           {state.players.map((slot, i) => {
             const hero = heroes[slot];
             const held = state.held[i];
+            const isNext = holderIndex === i && !over;
             const full = Math.max(
               0,
               Math.min(100, (state.juice[i] / BRIDGE_JUICE_MS) * 100),
@@ -330,22 +331,30 @@ export function RainbowBridgeGame({
                 disabled={over}
                 onPointerDown={(e) => {
                   e.preventDefault();
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
                   press(i, true);
                 }}
                 onPointerUp={() => press(i, false)}
                 onPointerCancel={() => press(i, false)}
-                onPointerLeave={() => press(i, false)}
                 onContextMenu={(e) => e.preventDefault()}
                 className={cn(
                   "flex min-h-20 flex-1 touch-none select-none items-center gap-3 rounded-2xl border-4 px-3 text-left text-white transition-transform",
-                  held ? "scale-[0.98] border-white" : "border-transparent",
+                  held
+                    ? "scale-[0.98] border-white"
+                    : isNext
+                      ? "border-amber-300 ring-4 ring-amber-300/70"
+                      : "border-transparent opacity-70",
                 )}
                 style={{ backgroundColor: hero.colorHex }}
               >
                 <HeroPortrait hero={hero} />
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="text-lg font-bold lg:text-2xl">
-                    {held ? `${hero.name}: holding!` : `Hold, ${hero.name}`}
+                    {held
+                      ? `${hero.name}: holding!`
+                      : isNext
+                        ? `👉 Hold, ${hero.name}!`
+                        : hero.name}
                   </span>
                   <span className="h-3 w-full overflow-hidden rounded-full bg-black/30">
                     <span

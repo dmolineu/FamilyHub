@@ -127,6 +127,16 @@ describe("rainbow-bridge logic", () => {
     expect(holdPad(s, 0, true).held[0]).toBe(false);
   });
 
+  it("refills every pad's rainbow juice when the hero respawns after a fall", () => {
+    let s = {
+      ...oneGap(newBridgeState({ players: [0, 1] }), 0),
+      juice: [0, 400],
+    };
+    s = walk(s, 1200 + BRIDGE_FALL_MS);
+    expect(s.hearts).toBe(2);
+    expect(s.juice).toEqual([BRIDGE_JUICE_MS, BRIDGE_JUICE_MS]);
+  });
+
   it("walks faster the longer the team keeps going", () => {
     const early = tickBridge(newBridgeState({ players: [0] }), 100, mid);
     const lateStart = {
