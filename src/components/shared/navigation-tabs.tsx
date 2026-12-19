@@ -12,8 +12,10 @@ import {
   Star,
   Trophy,
   UtensilsCrossed,
+  Volume2,
 } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { hasScreenHelper } from "@/lib/games-agent";
 import { cn } from "@/lib/utils";
 import { type ModuleType, navModuleOf, useAppStore } from "@/stores";
 import { useProfileNavBadges } from "./use-profile-remaining-chores";
@@ -21,6 +23,12 @@ import { useProfileNavBadges } from "./use-profile-remaining-chores";
 const ScreenLockSheet = lazy(() =>
   import("@/components/screensaver/screen-lock-sheet").then((m) => ({
     default: m.ScreenLockSheet,
+  })),
+);
+
+const WallVolumeSheet = lazy(() =>
+  import("./wall-volume-sheet").then((m) => ({
+    default: m.WallVolumeSheet,
   })),
 );
 
@@ -52,6 +60,18 @@ export function NavigationTabs() {
   const setActiveModule = useAppStore((state) => state.setActiveModule);
   const { choresLeft, stars } = useProfileNavBadges();
   const [isLockOpen, setLockOpen] = useState(false);
+  const [isVolumeOpen, setVolumeOpen] = useState(false);
+  const [hasWallHelper, setHasWallHelper] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    hasScreenHelper().then((ok) => {
+      if (!cancelled) setHasWallHelper(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <>
@@ -104,16 +124,35 @@ export function NavigationTabs() {
           );
         })}
 
-        <button
-          type="button"
-          onClick={() => setLockOpen(true)}
-          // Lock is the rail's bottom item; Power moved to the menu (user, 2026-12-13).
-          className="mt-auto flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <Lock className="h-5 w-5" />
-          <span className="text-[10px] font-medium">Lock</span>
-        </button>
+        <div className="mt-auto flex flex-col items-center gap-1">
+          {hasWallHelper && (
+            <button
+              type="button"
+              onClick={() => setVolumeOpen(true)}
+              aria-label="Volume"
+              className="flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Volume2 className="h-5 w-5" />
+              <span className="text-[10px] font-medium">Volume</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setLockOpen(true)}
+            // Lock is the rail's bottom item; Power moved to the menu (user, 2026-12-13).
+            className="flex flex-col items-center gap-1 px-2 py-2 rounded-xl w-16 transition-colors text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <Lock className="h-5 w-5" />
+            <span className="text-[10px] font-medium">Lock</span>
+          </button>
+        </div>
       </nav>
+
+      {isVolumeOpen && (
+        <Suspense fallback={null}>
+          <WallVolumeSheet isOpen onClose={() => setVolumeOpen(false)} />
+        </Suspense>
+      )}
 
       {isLockOpen && (
         <Suspense fallback={null}>

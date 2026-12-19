@@ -173,3 +173,38 @@ export async function shutDownScreen(): Promise<void> {
     throw new Error(`The screen didn't turn off (${response.status}).`);
   }
 }
+
+export interface ScreenVolume {
+  volume: number;
+  muted: boolean;
+}
+
+/** Reads the wall Pi's current system volume (0–100) and mute state. */
+export async function getScreenVolume(): Promise<ScreenVolume> {
+  const response = await fetch(`${AGENT_URL}/volume`, {
+    signal: AbortSignal.timeout(PROBE_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`Couldn't read volume (${response.status}).`);
+  }
+  return (await response.json()) as ScreenVolume;
+}
+
+/** Adjusts the wall Pi's system volume or mute state and returns the updated state. */
+export async function setScreenVolume(opts: {
+  volume?: number;
+  delta?: number;
+  muted?: boolean;
+  toggleMute?: boolean;
+  maxVolume?: number;
+}): Promise<ScreenVolume> {
+  const response = await fetch(`${AGENT_URL}/volume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(opts),
+  });
+  if (!response.ok) {
+    throw new Error(`Couldn't change volume (${response.status}).`);
+  }
+  return (await response.json()) as ScreenVolume;
+}
