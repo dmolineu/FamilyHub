@@ -1,7 +1,22 @@
 import type { FamilyColor } from "./family";
 
-/** AFTER_DONE comes back `repeatEveryDays` after it was last done (a shower every 2 days). */
-export type ChoreCadence = "DAILY" | "WEEKLY" | "MONTHLY" | "AFTER_DONE";
+/**
+ * AFTER_DONE comes back `repeatEveryDays` after it was last done (a shower every 2 days);
+ * EVERY_N_DAYS is due every `repeatEveryDays` days from its start, done or not (trash
+ * every other day); ONCE is a one-off job, due until it is done.
+ */
+export type ChoreCadence =
+  | "DAILY"
+  | "WEEKLY"
+  | "MONTHLY"
+  | "AFTER_DONE"
+  | "EVERY_N_DAYS"
+  | "ONCE";
+
+/** Cadences that take a number of days (`repeatEveryDays`). */
+export function cadenceTakesAGap(cadence: ChoreCadence): boolean {
+  return cadence === "AFTER_DONE" || cadence === "EVERY_N_DAYS";
+}
 
 /** java.time.DayOfWeek names, as the API sends them (ISO order, Monday first). */
 export type DayOfWeek =
@@ -40,7 +55,7 @@ export interface ChoreBoardItem {
   status?: ChoreCompletionStatus | null;
   /** The chore's points; null for chores made before points existed. */
   points?: number | null;
-  /** AFTER_DONE only: days from one completion until it is due again. */
+  /** AFTER_DONE: days from one completion until due again; EVERY_N_DAYS: days apart. */
   repeatEveryDays?: number | null;
   /** "HH:mm" when in the day it is meant to be done; null for any time. */
   timeOfDay?: string | null;
@@ -94,7 +109,7 @@ export interface CreateChoreTemplateRequest {
   activeFrom: string;
   /** 1 to 100; the form always asks for it. */
   points?: number;
-  /** AFTER_DONE only, and required for it: 1 to 60. */
+  /** AFTER_DONE and EVERY_N_DAYS only, and required for them: 1 to 60. */
   repeatEveryDays?: number;
   /** "HH:mm"; omitted for any time. */
   timeOfDay?: string;

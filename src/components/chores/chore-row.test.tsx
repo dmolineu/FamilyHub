@@ -261,4 +261,37 @@ describe("ChoreRow icons, times and after-done chores", () => {
     );
     expect(screen.getByText("The day after done")).toBeInTheDocument();
   });
+
+  it("says every other day for a fixed two-day schedule", () => {
+    render(
+      <ChoreRow
+        chore={{ ...baseChore, cadence: "EVERY_N_DAYS", repeatEveryDays: 2 }}
+        activeScope="TODAY"
+        onComplete={() => {}}
+      />,
+    );
+    expect(screen.getByText("Every other day")).toBeInTheDocument();
+  });
+
+  it("says every N days for a longer fixed schedule", () => {
+    render(
+      <ChoreRow
+        chore={{ ...baseChore, cadence: "EVERY_N_DAYS", repeatEveryDays: 3 }}
+        activeScope="TODAY"
+        onComplete={() => {}}
+      />,
+    );
+    expect(screen.getByText("Every 3 days")).toBeInTheDocument();
+  });
+
+  it("marks a one-time chore", () => {
+    render(
+      <ChoreRow
+        chore={{ ...baseChore, cadence: "ONCE" }}
+        activeScope="TODAY"
+        onComplete={() => {}}
+      />,
+    );
+    expect(screen.getByText("One time")).toBeInTheDocument();
+  });
 });

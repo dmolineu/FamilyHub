@@ -185,6 +185,61 @@ describe("ChoreForm", () => {
     );
   });
 
+  it("repeats a chore every few days on a fixed schedule", async () => {
+    const { user } = renderWithUser(
+      <ChoreForm onSubmit={onSubmit} onCancel={onCancel} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Every few days" }));
+    await typeAndWait(user, screen.getByLabelText(/chore name/i), "Trash");
+    await typeAndWait(user, screen.getByLabelText(/days apart/i), "2");
+    await typeAndWait(user, screen.getByLabelText("Points"), "1");
+    await user.click(screen.getByRole("button", { name: /save chore/i }));
+
+    await waitFor(
+      () => {
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Trash",
+            cadence: "EVERY_N_DAYS",
+            repeatEveryDays: 2,
+            daysOfWeek: [],
+          }),
+        );
+      },
+      { timeout: TEST_TIMEOUTS.FORM_SUBMIT },
+    );
+  });
+
+  it("makes a one-time chore with no days and no gap", async () => {
+    const { user } = renderWithUser(
+      <ChoreForm onSubmit={onSubmit} onCancel={onCancel} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "One time" }));
+    expect(screen.queryByLabelText(/days apart/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: /days of the week/i }),
+    ).not.toBeInTheDocument();
+    await typeAndWait(user, screen.getByLabelText(/chore name/i), "Garage");
+    await typeAndWait(user, screen.getByLabelText("Points"), "20");
+    await user.click(screen.getByRole("button", { name: /save chore/i }));
+
+    await waitFor(
+      () => {
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Garage",
+            cadence: "ONCE",
+            repeatEveryDays: undefined,
+            daysOfWeek: [],
+          }),
+        );
+      },
+      { timeout: TEST_TIMEOUTS.FORM_SUBMIT },
+    );
+  });
+
   it("repeats a chore a number of days after it's done", async () => {
     const { user } = renderWithUser(
       <ChoreForm onSubmit={onSubmit} onCancel={onCancel} />,

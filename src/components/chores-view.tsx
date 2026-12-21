@@ -41,7 +41,12 @@ import { Button } from "@/components/ui/button";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
 import { toast } from "@/components/ui/toaster";
 import { useIsLargeScreen, useIsMobile } from "@/hooks";
-import type { ChoreBoardItem, ChoreScopeBoard, ChoresBoard } from "@/lib/types";
+import {
+  type ChoreBoardItem,
+  type ChoreScopeBoard,
+  type ChoresBoard,
+  cadenceTakesAGap,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { ChoreFormData } from "@/lib/validations";
 import { useAppStore, useParentGraceStore, useThemeStore } from "@/stores";
@@ -256,7 +261,7 @@ export function ChoresView() {
           daysOfWeek:
             values.cadence === "WEEKLY" ? (values.daysOfWeek ?? []) : [],
           points: values.points,
-          ...(values.cadence === "AFTER_DONE" && values.repeatEveryDays
+          ...(cadenceTakesAGap(values.cadence) && values.repeatEveryDays
             ? { repeatEveryDays: values.repeatEveryDays }
             : {}),
           ...(values.timeOfDay

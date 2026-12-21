@@ -123,6 +123,33 @@ describe("choreFormSchema", () => {
     }
   });
 
+  it("needs a gap of 1 to 60 for a fixed every-few-days chore", () => {
+    const ok = choreFormSchema.safeParse({
+      ...base,
+      cadence: "EVERY_N_DAYS",
+      repeatEveryDays: "2",
+    });
+    expect(ok.success && ok.data.repeatEveryDays).toBe(2);
+    expect(
+      choreFormSchema.safeParse({
+        ...base,
+        cadence: "EVERY_N_DAYS",
+        repeatEveryDays: "",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("takes a one-time chore with no gap and no days", () => {
+    const result = choreFormSchema.safeParse({
+      ...base,
+      cadence: "ONCE",
+      repeatEveryDays: "3",
+      daysOfWeek: ["MONDAY"],
+    });
+    expect(result.success && result.data.repeatEveryDays).toBeUndefined();
+    expect(result.success && result.data.daysOfWeek).toEqual([]);
+  });
+
   it("drops the gap for any other cadence", () => {
     const result = choreFormSchema.safeParse({
       ...base,

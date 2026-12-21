@@ -7,7 +7,12 @@ import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MemberMultiSelect } from "@/components/ui/member-multi-select";
-import { type ChoreCadence, DAYS_OF_WEEK, type DayOfWeek } from "@/lib/types";
+import {
+  type ChoreCadence,
+  cadenceTakesAGap,
+  DAYS_OF_WEEK,
+  type DayOfWeek,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
   type ChoreFormData,
@@ -156,7 +161,9 @@ export function ChoreForm({
     { value: "DAILY", label: "Daily" },
     { value: "WEEKLY", label: "Weekly" },
     { value: "MONTHLY", label: "Monthly" },
+    { value: "EVERY_N_DAYS", label: "Every few days" },
     { value: "AFTER_DONE", label: "After it's done" },
+    { value: "ONCE", label: "One time" },
   ];
 
   return (
@@ -202,7 +209,7 @@ export function ChoreForm({
 
       <div className="space-y-2">
         <Label>Repeats</Label>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {cadenceOptions.map((option) => (
             <Button
               key={option.value}
@@ -218,7 +225,7 @@ export function ChoreForm({
                 if (option.value !== "WEEKLY") {
                   setValue("daysOfWeek", [], { shouldDirty: true });
                 }
-                if (option.value !== "AFTER_DONE") {
+                if (!cadenceTakesAGap(option.value)) {
                   setValue("repeatEveryDays", "", { shouldDirty: true });
                 }
               }}
@@ -229,6 +236,36 @@ export function ChoreForm({
           ))}
         </div>
         <FormError message={errors.cadence?.message} />
+        {cadence === "EVERY_N_DAYS" && (
+          <div className="space-y-1 pt-2">
+            <Label htmlFor="chore-gap" className="text-xs font-normal">
+              Days apart
+            </Label>
+            <Input
+              id="chore-gap"
+              type="text"
+              inputMode="numeric"
+              maxLength={2}
+              placeholder="2"
+              {...register("repeatEveryDays")}
+              className={cn(
+                "w-24 bg-input",
+                errors.repeatEveryDays && "border-destructive",
+              )}
+              aria-invalid={!!errors.repeatEveryDays}
+            />
+            <p className="text-xs text-muted-foreground">
+              Counted from the day it starts and kept even when a day is missed:
+              2 is every other day.
+            </p>
+            <FormError message={errors.repeatEveryDays?.message} />
+          </div>
+        )}
+        {cadence === "ONCE" && (
+          <p className="pt-2 text-xs text-muted-foreground">
+            Stays on today's chores until it's done, then it's gone.
+          </p>
+        )}
         {cadence === "AFTER_DONE" && (
           <div className="space-y-1 pt-2">
             <Label htmlFor="chore-gap" className="text-xs font-normal">

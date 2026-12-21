@@ -53,6 +53,12 @@ function cadenceLabel(chore: ChoreBoardItem): string {
     const gap = chore.repeatEveryDays ?? 1;
     return gap === 1 ? "The day after done" : `Every ${gap} days after done`;
   }
+  if (chore.cadence === "EVERY_N_DAYS") {
+    const gap = chore.repeatEveryDays ?? 1;
+    if (gap === 1) return "Daily";
+    return gap === 2 ? "Every other day" : `Every ${gap} days`;
+  }
+  if (chore.cadence === "ONCE") return "One time";
   return "Monthly";
 }
 
@@ -62,6 +68,8 @@ const IMPLIED_BY: Record<ChoreCadence, ChoreScope> = {
   MONTHLY: "THIS_MONTH",
   // Due on the days after its gap, but never implied: the gap is worth reading.
   AFTER_DONE: "TODAY" as ChoreScope,
+  EVERY_N_DAYS: "TODAY" as ChoreScope,
+  ONCE: "TODAY" as ChoreScope,
 };
 
 export function ChoreRow({
@@ -76,7 +84,10 @@ export function ChoreRow({
   onUncomplete,
 }: ChoreRowProps) {
   const showCadence =
-    chore.cadence === "AFTER_DONE" || IMPLIED_BY[chore.cadence] !== activeScope;
+    chore.cadence === "AFTER_DONE" ||
+    chore.cadence === "EVERY_N_DAYS" ||
+    chore.cadence === "ONCE" ||
+    IMPLIED_BY[chore.cadence] !== activeScope;
   const timeLabel = chore.timeOfDay ? format24hTo12h(chore.timeOfDay) : null;
   // A kid's tick that a parent has not approved yet: done, but no points yet.
   const isPending = chore.completed && chore.status === "PENDING";

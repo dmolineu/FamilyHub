@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cadenceTakesAGap } from "@/lib/types/chores";
 
 const dayOfWeekSchema = z.enum([
   "MONDAY",
@@ -27,9 +28,12 @@ export const choreFormSchema = z
       ),
     // Empty means the chore is for anyone; whoever completes it gets the credit.
     assignedToMemberIds: z.array(z.string().min(1)).default([]),
-    cadence: z.enum(["DAILY", "WEEKLY", "MONTHLY", "AFTER_DONE"], {
-      message: "Cadence is required",
-    }),
+    cadence: z.enum(
+      ["DAILY", "WEEKLY", "MONTHLY", "AFTER_DONE", "EVERY_N_DAYS", "ONCE"],
+      {
+        message: "Cadence is required",
+      },
+    ),
     // Only weekly chores can be pinned to days; anything else sends none.
     daysOfWeek: z.array(dayOfWeekSchema).default([]),
     // Required, with no default: a parent decides what each chore is worth.
@@ -38,7 +42,7 @@ export const choreFormSchema = z
       .int(POINTS_MESSAGE)
       .min(1, POINTS_MESSAGE)
       .max(100, POINTS_MESSAGE),
-    // AFTER_DONE only: typed as text, checked below once the cadence is known.
+    // AFTER_DONE and EVERY_N_DAYS only: typed as text, checked below once the cadence is known.
     repeatEveryDays: z.string().optional(),
     // "HH:mm" from a time input; empty for any time.
     timeOfDay: z
@@ -53,7 +57,7 @@ export const choreFormSchema = z
       .optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.cadence !== "AFTER_DONE") return;
+    if (!cadenceTakesAGap(data.cadence)) return;
     const gap = Number(data.repeatEveryDays);
     if (
       !data.repeatEveryDays?.trim() ||
@@ -71,8 +75,9 @@ export const choreFormSchema = z
   .transform(({ repeatEveryDays, timeOfDay, icon, ...data }) => ({
     ...data,
     daysOfWeek: data.cadence === "WEEKLY" ? data.daysOfWeek : [],
-    repeatEveryDays:
-      data.cadence === "AFTER_DONE" ? Number(repeatEveryDays) : undefined,
+    repeatEveryDays: cadenceTakesAGap(data.cadence)
+      ? Number(repeatEveryDays)
+      : undefined,
     timeOfDay: timeOfDay || undefined,
     icon: icon || undefined,
   }));
