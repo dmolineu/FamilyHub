@@ -908,7 +908,9 @@ describe("ChoresView", () => {
 
       renderWithUser(<ChoresView />);
 
-      expect(await screen.findByText("Showing Leo's chores")).toBeVisible();
+      expect(
+        await screen.findByRole("region", { name: "Leo's view" }),
+      ).toHaveTextContent("Leo's chores and the ones anyone can do");
       expect(await screen.findByText("Brush teeth")).toBeVisible();
       // Maya's chores are hidden while Leo's profile is loaded.
       expect(screen.queryByText("Sweep kitchen")).not.toBeInTheDocument();

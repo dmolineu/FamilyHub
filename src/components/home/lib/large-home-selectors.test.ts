@@ -177,6 +177,46 @@ describe("large home selectors", () => {
     expect(peek.isTomorrow).toBe(true);
   });
 
+  it("counts the person shown and the chores anyone can take", () => {
+    const group = (
+      member: { id: string; name: string } | null,
+      remaining: number,
+      total: number,
+    ) => ({
+      member,
+      summary: { total, completed: total - remaining, remaining },
+      chores: [],
+    });
+    const board = choresBoard(9, 12);
+    board.today.assignees = [
+      group(null, 2, 2),
+      group({ id: "ari", name: "Ari" }, 3, 4),
+      group({ id: "mia", name: "Mia" }, 4, 6),
+    ] as ChoresBoard["today"]["assignees"];
+    const base = { board, isLoading: false, isError: false };
+
+    expect(
+      deriveChoresSummary({ ...base, person: { id: "ari", name: "Ari" } }),
+    ).toMatchObject({
+      kind: "remaining",
+      label: "3 left for Ari, 2 for anyone",
+    });
+
+    board.today.assignees[0] = group(null, 0, 2) as never;
+    expect(
+      deriveChoresSummary({ ...base, person: { id: "ari", name: "Ari" } }),
+    ).toMatchObject({ kind: "remaining", label: "3 left for Ari" });
+
+    board.today.assignees[1] = group({ id: "ari", name: "Ari" }, 0, 4) as never;
+    expect(
+      deriveChoresSummary({ ...base, person: { id: "ari", name: "Ari" } }),
+    ).toMatchObject({ kind: "done", label: "Ari's chores done" });
+
+    expect(
+      deriveChoresSummary({ ...base, person: { id: "zev", name: "Zev" } }),
+    ).toMatchObject({ kind: "empty", label: "No chores for Zev today" });
+  });
+
   it("derives chores remaining, done, empty, and unavailable states", () => {
     expect(
       deriveChoresSummary({

@@ -1,5 +1,11 @@
-import { useChoresBoard, useLists, useMealsBoard } from "@/api";
+import {
+  useChoresBoard,
+  useFamilyMemberMap,
+  useLists,
+  useMealsBoard,
+} from "@/api";
 import { formatLocalDate, getWeekStartSunday } from "@/lib/time-utils";
+import { useThemeStore } from "@/stores";
 import {
   deriveChoresSummary,
   deriveListsSummary,
@@ -15,12 +21,16 @@ export function useLargeHomeSummaries({
   const chores = useChoresBoard();
   const meals = useMealsBoard(weekStart);
   const lists = useLists();
+  // The person shown in the header narrows the chores line to them.
+  const personId = useThemeStore((s) => s.person?.memberId ?? null);
+  const person = useFamilyMemberMap().get(personId ?? "") ?? null;
 
   return {
     chores: deriveChoresSummary({
       board: chores.data?.data ?? null,
       isLoading: chores.isLoading,
       isError: chores.isError,
+      person,
     }),
     meals: deriveMealsSummary({
       board: meals.data?.data ?? null,

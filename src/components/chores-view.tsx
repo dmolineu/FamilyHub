@@ -5,7 +5,6 @@ import {
   Plus,
   Settings2,
   ShieldCheck,
-  X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -36,6 +35,7 @@ import {
   FloatingActionButton,
   MOBILE_FAB_SCROLL_PADDING,
   OfflineUnavailable,
+  PersonViewNote,
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { MobileSheet } from "@/components/ui/mobile-sheet";
@@ -160,7 +160,6 @@ export function ChoresView() {
   const activeMemberId = useThemeStore(
     (state) => state.person?.memberId ?? null,
   );
-  const showPerson = useThemeStore((state) => state.showPerson);
   const setActiveModule = useAppStore((state) => state.setActiveModule);
   const grace = useParentGraceStore((state) => state.grace);
   const endGrace = useParentGraceStore((state) => state.end);
@@ -423,23 +422,10 @@ export function ChoresView() {
             </div>
           </div>
 
-          {activeMember && (
-            <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/50 px-3.5 py-2 text-sm">
-              <span className="font-medium text-foreground">
-                Showing {activeMember.name}&apos;s chores
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-9 gap-1 px-2.5"
-                onClick={() => showPerson(null)}
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                Show everyone
-              </Button>
-            </div>
-          )}
+          <PersonViewNote
+            className="mb-4"
+            detail={(name) => `${name}'s chores and the ones anyone can do`}
+          />
 
           {board && !activeMember && (
             <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">

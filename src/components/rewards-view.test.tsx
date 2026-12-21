@@ -62,8 +62,8 @@ describe("RewardsView", () => {
     const { user } = renderWithUser(<RewardsView />);
 
     expect(
-      await screen.findByText("Showing Maya's stars & rewards"),
-    ).toBeInTheDocument();
+      await screen.findByRole("region", { name: "Maya's view" }),
+    ).toHaveTextContent("Maya's points and the rewards Maya can get");
     expect(
       await screen.findByText("Maya has 25 points to spend"),
     ).toBeInTheDocument();

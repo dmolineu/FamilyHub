@@ -1,10 +1,10 @@
-import { ClipboardList, ShieldCheck, Star, X } from "lucide-react";
+import { ClipboardList, ShieldCheck, Star } from "lucide-react";
 import { useState } from "react";
 import { useFamilyMemberMap, usePendingApprovalCount } from "@/api";
 import { ChoreApprovalsSheet } from "@/components/chores/chore-approvals-sheet";
 import { ChoreLogSheet } from "@/components/chores/chore-log-sheet";
 import { RewardsContent } from "@/components/chores/rewards-sheet";
-import { MOBILE_FAB_SCROLL_PADDING } from "@/components/shared";
+import { MOBILE_FAB_SCROLL_PADDING, PersonViewNote } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks";
 import { useThemeStore } from "@/stores";
@@ -15,7 +15,6 @@ export function RewardsView() {
   const activeMemberId = useThemeStore(
     (state) => state.person?.memberId ?? null,
   );
-  const showPerson = useThemeStore((state) => state.showPerson);
   const activeMember = activeMemberId
     ? memberMap.get(activeMemberId)
     : undefined;
@@ -66,23 +65,11 @@ export function RewardsView() {
             </div>
           </div>
 
-          {activeMember && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/50 px-3.5 py-2 text-sm">
-              <span className="font-medium text-foreground">
-                Showing {activeMember.name}&apos;s stars &amp; rewards
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-9 gap-1 px-2.5"
-                onClick={() => showPerson(null)}
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                Show everyone
-              </Button>
-            </div>
-          )}
+          <PersonViewNote
+            detail={(name) =>
+              `${name}'s points and the rewards ${name} can get`
+            }
+          />
 
           <RewardsContent
             isOpen

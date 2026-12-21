@@ -107,14 +107,21 @@ export function selectTomorrowPeek(
 }
 
 /** Summaries always carry a routing target, even when loading or unavailable. */
+/**
+ * Today's chores as one line for Home. With a person shown in the header it
+ * counts their own chores and the unassigned ones anyone can take, not the
+ * whole family's.
+ */
 export function deriveChoresSummary({
   board,
   isLoading,
   isError,
+  person,
 }: {
   board: ChoresBoard | null | undefined;
   isLoading: boolean;
   isError: boolean;
+  person?: { id: string; name: string } | null;
 }): HomeStateSummary {
   if (isLoading) {
     return {
@@ -132,6 +139,8 @@ export function deriveChoresSummary({
       target: { module: "chores" },
     };
   }
+
+  if (person) return personChoresSummary(board, person);
 
   const { total, remaining } = board.today.summary;
   if (total === 0) {
@@ -156,6 +165,46 @@ export function deriveChoresSummary({
     kind: "remaining",
     label: `${remaining} chore${remaining === 1 ? "" : "s"} left`,
     target: { module: "chores" },
+  };
+}
+
+function personChoresSummary(
+  board: ChoresBoard,
+  person: { id: string; name: string },
+): HomeStateSummary {
+  const groups = board.today.assignees;
+  const mine = groups.find((g) => g.member?.id === person.id)?.summary;
+  const anyone = groups.find((g) => g.member === null)?.summary.remaining ?? 0;
+  const target = { module: "chores" } as const;
+  if (!mine || mine.total === 0) {
+    return anyone > 0
+      ? {
+          module: "chores",
+          kind: "remaining",
+          label: `${anyone} for anyone`,
+          target,
+        }
+      : {
+          module: "chores",
+          kind: "empty",
+          label: `No chores for ${person.name} today`,
+          target,
+        };
+  }
+  if (mine.remaining === 0) {
+    return {
+      module: "chores",
+      kind: "done",
+      label: `${person.name}'s chores done`,
+      target,
+    };
+  }
+  const own = `${mine.remaining} left for ${person.name}`;
+  return {
+    module: "chores",
+    kind: "remaining",
+    label: anyone > 0 ? `${own}, ${anyone} for anyone` : own,
+    target,
   };
 }
 
