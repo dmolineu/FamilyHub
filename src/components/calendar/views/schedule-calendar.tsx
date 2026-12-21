@@ -416,7 +416,7 @@ function ScheduleCalendarLarge({
               >
                 <p
                   className={cn(
-                    "text-sm font-bold uppercase tracking-wide",
+                    "text-sm font-bold",
                     sameDate(row.date, today)
                       ? "text-primary"
                       : "text-muted-foreground",

@@ -26,9 +26,7 @@ export function MovieAskApprovals({
   if (asks.length === 0) return null;
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-        Movies
-      </h3>
+      <h3 className="text-sm font-semibold text-muted-foreground">Movies</h3>
       <ul aria-label="Movies asked for" className="space-y-2">
         {asks.map((ask) => {
           const asker = members.find((m) => m.id === ask.askedByMemberId);

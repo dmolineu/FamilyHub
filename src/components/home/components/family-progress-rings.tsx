@@ -38,7 +38,7 @@ export function FamilyProgressRings({ className }: { className?: string }) {
       )}
     >
       <div className="mb-2.5 flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="text-xs font-semibold text-muted-foreground">
           Today&apos;s Progress
         </h2>
         <button

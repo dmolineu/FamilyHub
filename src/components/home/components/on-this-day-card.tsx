@@ -19,7 +19,7 @@ export function OnThisDayCard({ className }: { className?: string }) {
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           <Sparkles className="h-4 w-4 text-amber-500" />
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h2 className="text-xs font-semibold text-muted-foreground">
             On This Day
           </h2>
         </div>

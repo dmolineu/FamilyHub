@@ -44,9 +44,7 @@ export function MemberHatSection({ memberId }: MemberHatSectionProps) {
 
   return (
     <section className="space-y-3">
-      <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-        Hat
-      </h3>
+      <h3 className="text-sm font-semibold text-muted-foreground">Hat</h3>
       <div
         role="radiogroup"
         aria-label={`${member.name}'s hat`}

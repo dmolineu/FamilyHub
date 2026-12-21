@@ -117,7 +117,7 @@ function LiveBlock({ game, team }: { game: SportsGame; team: FollowedTeam }) {
   const shown = useScoreShown()(game);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-red-500/10 px-3 py-2">
-      <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-red-600 dark:text-red-400">
+      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-red-600 dark:text-red-400">
         <span aria-hidden="true" className="h-2 w-2 rounded-full bg-red-500" />
         Live
       </span>
@@ -332,7 +332,7 @@ function TeamDetail({
       {live && <LiveBlock game={live} team={team} />}
       {live && scoreShown(live) && <LiveGameDetails game={live} />}
       <section className="space-y-2">
-        <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+        <h3 className="text-sm font-semibold text-muted-foreground">
           Schedule
         </h3>
         {upcoming.length === 0 ? (
@@ -351,9 +351,7 @@ function TeamDetail({
         )}
       </section>
       <section className="space-y-2">
-        <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          Results
-        </h3>
+        <h3 className="text-sm font-semibold text-muted-foreground">Results</h3>
         {results.length === 0 ? (
           <p className="text-sm text-muted-foreground">No games played yet.</p>
         ) : (

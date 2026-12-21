@@ -14,7 +14,7 @@ export function MealieScreenSection() {
   if (!config.data?.data.enabled) return null;
   return (
     <section className="space-y-3">
-      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+      <h3 className="text-sm font-semibold text-muted-foreground">
         Mealie recipes
       </h3>
       <Label htmlFor="mealie-return">Go back to FamilyHub after</Label>

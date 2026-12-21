@@ -86,7 +86,7 @@ export function MealSlotCard({
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="truncate text-xs font-semibold text-muted-foreground">
               {label}
             </p>
             {draft ? (
@@ -167,9 +167,7 @@ export function MealSlotCard({
       onClick={() => onSelectSlot(slot)}
     >
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {label}
-        </p>
+        <p className="text-xs font-semibold text-muted-foreground">{label}</p>
         <p className="mt-1 text-sm font-semibold text-foreground">Add meal</p>
       </div>
       <Plus className="h-4 w-4 text-primary" />

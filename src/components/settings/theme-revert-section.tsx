@@ -24,7 +24,7 @@ export function ThemeRevertSection() {
 
   return (
     <section className="space-y-4">
-      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+      <h3 className="text-sm font-semibold text-muted-foreground">
         Personal themes
       </h3>
       <div className="space-y-2">

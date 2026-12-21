@@ -184,9 +184,7 @@ export function ScreenTab() {
     <>
       {/* Display: this device only */}
       <section className="space-y-3">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-          Display
-        </h3>
+        <h3 className="text-sm font-semibold text-muted-foreground">Display</h3>
         <Label
           htmlFor="wall-display"
           className="flex min-h-11 items-center justify-between gap-3"
@@ -212,7 +210,7 @@ export function ScreenTab() {
 
       {/* Screensaver: this device only */}
       <section className="space-y-3">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+        <h3 className="text-sm font-semibold text-muted-foreground">
           Screensaver
         </h3>
         <Label htmlFor="screensaver-delay">Start the screensaver after</Label>
@@ -289,7 +287,7 @@ export function ScreenTab() {
 
       {/* Appearance Section — per device, stored in this browser only */}
       <section className="space-y-4">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+        <h3 className="text-sm font-semibold text-muted-foreground">
           Appearance
         </h3>
         <p className="text-xs text-muted-foreground">
@@ -442,7 +440,7 @@ export function ScreenTab() {
       Chrome/Edge/Firefox (which define a no-op navigator.vibrate). */}
       {hapticsSupported && (
         <section className="space-y-4">
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+          <h3 className="text-sm font-semibold text-muted-foreground">
             Haptics
           </h3>
           <Label

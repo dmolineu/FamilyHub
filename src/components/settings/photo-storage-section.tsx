@@ -41,7 +41,7 @@ export function PhotoStorageSection() {
   return (
     <section className="space-y-4 pt-4 border-t border-border">
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+        <h3 className="text-sm font-semibold text-muted-foreground">
           Photo storage
         </h3>
         <p className="text-sm text-muted-foreground">

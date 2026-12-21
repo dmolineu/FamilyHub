@@ -464,7 +464,7 @@ export function ChoreApprovalsSheet({
             {pointRequests.length > 0 && (
               <section className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                  <h3 className="text-sm font-semibold text-muted-foreground">
                     Point requests
                   </h3>
                   {pointRequests.length > 1 && (
@@ -598,7 +598,7 @@ export function ChoreApprovalsSheet({
 
             {asks.length > 0 && (
               <section className="space-y-2">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                <h3 className="text-sm font-semibold text-muted-foreground">
                   Rewards
                 </h3>
                 <ul aria-label="Rewards asked for" className="space-y-2">

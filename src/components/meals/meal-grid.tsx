@@ -115,7 +115,7 @@ export function MealGrid({
             >
               <span
                 className={cn(
-                  "rotate-180 text-xs font-semibold uppercase tracking-widest [writing-mode:vertical-rl]",
+                  "rotate-180 text-xs font-semibold [writing-mode:vertical-rl]",
                   mealTypeRailClasses(mealType),
                 )}
               >

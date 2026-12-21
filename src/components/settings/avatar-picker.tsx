@@ -187,7 +187,7 @@ export function AvatarPicker({
             <div className="space-y-5">
               {groupedCharacters.map(({ id, group, characters }) => (
                 <section key={id} aria-label={group}>
-                  <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <h4 className="mb-2 text-xs font-semibold text-muted-foreground">
                     {group}
                   </h4>
                   <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">

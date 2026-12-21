@@ -281,7 +281,7 @@ export function MealEditorSheet({
         ) : (
           <div className="space-y-5">
             <div className="rounded-lg border border-border bg-card p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="text-xs font-semibold text-muted-foreground">
                 {hasPrimary ? "Primary" : "Extras"}
               </p>
               <h2 className="mt-1 text-xl font-semibold text-foreground">
@@ -339,7 +339,7 @@ export function MealEditorSheet({
               ) : isEditingNote ? (
                 <div className="mt-3 space-y-2">
                   <label className="block space-y-1">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Meal note
                     </span>
                     <textarea

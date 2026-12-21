@@ -87,7 +87,7 @@ export function FlashcardsSection({ personId }: FlashcardsSectionProps) {
 
   return (
     <section className="space-y-3" aria-label="Flashcards">
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+      <h2 className="text-sm font-semibold text-muted-foreground">
         Flashcards{member && !personId ? ` · ${member.name}` : ""}
       </h2>
       {body}

@@ -90,7 +90,7 @@ function FamilyNameSection({ onDirtyChange }: FamilyTabProps) {
 
   return (
     <section className="space-y-4">
-      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+      <h3 className="text-sm font-semibold text-muted-foreground">
         Family Name
       </h3>
       <form
@@ -149,7 +149,7 @@ function FamilyTimezoneSection() {
 
   return (
     <section className="space-y-4">
-      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+      <h3 className="text-sm font-semibold text-muted-foreground">
         Family Timezone
       </h3>
       <div className="space-y-2">
@@ -232,7 +232,7 @@ function FamilyMembersSection() {
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+        <h3 className="text-sm font-semibold text-muted-foreground">
           Family Members
         </h3>
         {canAddMore && (

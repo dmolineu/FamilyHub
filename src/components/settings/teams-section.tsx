@@ -361,9 +361,7 @@ export function TeamsSection() {
   return (
     <section className="space-y-4 pt-4 border-t border-border">
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-          Teams
-        </h3>
+        <h3 className="text-sm font-semibold text-muted-foreground">Teams</h3>
         <p className="text-sm text-muted-foreground">
           Follow teams to put their games on the calendar, with live scores
           while they play.

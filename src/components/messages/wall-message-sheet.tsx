@@ -236,7 +236,7 @@ export function WallMessageSheet({ isOpen, onClose }: WallMessageSheetProps) {
 
         {messages.length > 0 && (
           <section className="space-y-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="text-sm font-semibold text-muted-foreground">
               On the wall now
             </h3>
             <ul aria-label="On the wall now" className="space-y-2">

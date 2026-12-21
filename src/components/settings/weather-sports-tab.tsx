@@ -56,9 +56,7 @@ export function WeatherSportsTab({
   return (
     <>
       <section className="space-y-4">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-          Weather
-        </h3>
+        <h3 className="text-sm font-semibold text-muted-foreground">Weather</h3>
         <div className="space-y-2">
           <Label htmlFor="weather-location">Weather location</Label>
           <Input

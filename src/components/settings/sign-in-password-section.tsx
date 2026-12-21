@@ -75,7 +75,7 @@ export function SignInPasswordSection({
 
   return (
     <section className="space-y-4 pt-4 border-t border-border">
-      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+      <h3 className="text-sm font-semibold text-muted-foreground">
         Sign-in password
       </h3>
       <p className="text-sm text-muted-foreground">

@@ -239,7 +239,7 @@ export function WeeklyCalendar({
             >
               <span
                 className={cn(
-                  "text-xs font-medium uppercase tracking-wide",
+                  "text-xs font-medium",
                   dayIsToday ? "text-primary" : "text-muted-foreground",
                 )}
               >

@@ -217,7 +217,7 @@ export function ChoreLogSheet({ isOpen, onClose }: ChoreLogSheetProps) {
                   aria-label={day.label}
                   className="space-y-2"
                 >
-                  <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                  <h3 className="text-sm font-semibold text-muted-foreground">
                     {day.label}
                   </h3>
                   <ol className="space-y-2">

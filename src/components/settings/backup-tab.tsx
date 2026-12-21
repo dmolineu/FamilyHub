@@ -124,9 +124,7 @@ export function BackupTab({ onFamilyReset }: BackupTabProps) {
   return (
     <>
       <section className="space-y-4">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-          Backup
-        </h3>
+        <h3 className="text-sm font-semibold text-muted-foreground">Backup</h3>
         <p className="text-sm text-muted-foreground">
           Download a file with everything in Family Hub, or restore from one.
           Restoring replaces what is here now.
@@ -177,7 +175,7 @@ export function BackupTab({ onFamilyReset }: BackupTabProps) {
       {/* Reset — the only action here, so the heading names it rather than
         using a jargon warning label. The consequence copy sits below. */}
       <section className="space-y-4 pt-4 border-t border-border">
-        <h3 className="text-sm font-semibold text-destructive uppercase tracking-wider">
+        <h3 className="text-sm font-semibold text-destructive">
           Reset this family
         </h3>
         <div className="p-4 rounded-lg border border-destructive/30 bg-destructive/5">

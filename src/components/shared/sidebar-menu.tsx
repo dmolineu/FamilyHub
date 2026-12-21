@@ -221,7 +221,7 @@ export function SidebarMenu() {
 
         {/* Family Members */}
         <div className="p-4 border-b border-border">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+          <h3 className="text-xs font-semibold text-muted-foreground mb-3">
             Family Members
           </h3>
           <div className="space-y-2">

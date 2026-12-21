@@ -242,7 +242,7 @@ export function AuthenticatorAppsSection() {
 
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+      <h3 className="text-sm font-semibold text-muted-foreground">
         Authenticator apps
       </h3>
       {withApp.length === 0 && (

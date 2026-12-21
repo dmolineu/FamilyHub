@@ -94,7 +94,7 @@ export function LearnView() {
   } else {
     body = groupByCategory(shown).map((group) => (
       <section key={group.category} className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+        <h2 className="text-sm font-semibold text-muted-foreground">
           {group.category}
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

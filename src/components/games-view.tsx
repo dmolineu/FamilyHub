@@ -641,7 +641,7 @@ export function GamesView() {
             )}
           {consoleSystems.length > 0 && (
             <div className="space-y-3">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+              <h3 className="text-sm font-semibold text-muted-foreground">
                 Console games (with a controller)
               </h3>
               {consoleSystems.map((system) => (

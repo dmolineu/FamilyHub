@@ -17,8 +17,7 @@ import { missingStarterSites } from "@/lib/learn-sites";
 import type { LearnSettings, LearnSite, LearnSiteInput } from "@/lib/types";
 import { FlashcardsManage } from "./flashcards-manage";
 
-const HEADING =
-  "text-sm font-semibold uppercase tracking-wider text-muted-foreground";
+const HEADING = "text-sm font-semibold text-muted-foreground";
 
 function messageOf(e: unknown, fallback: string): string {
   return e instanceof Error && e.message ? e.message : fallback;

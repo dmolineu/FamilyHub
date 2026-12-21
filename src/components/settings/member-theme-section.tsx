@@ -102,9 +102,7 @@ export function MemberThemeSection({ memberId }: MemberThemeSectionProps) {
 
   return (
     <section className="space-y-3">
-      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-        Theme
-      </h3>
+      <h3 className="text-sm font-semibold text-muted-foreground">Theme</h3>
       <p className="text-sm text-muted-foreground">
         Tapping {member.name}'s picture at the top of a screen, or their name in
         the menu, shows this look on that screen.

@@ -643,7 +643,7 @@ export function RewardsContent({
 
         {(mine.length > 0 || myPointRequests.length > 0) && (
           <section className="space-y-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="text-sm font-semibold text-muted-foreground">
               Waiting for a parent
             </h3>
             <ul aria-label="Waiting for a parent" className="space-y-2">
@@ -731,7 +731,7 @@ export function RewardsContent({
             {affordable.length > 0 && (
               <section className="space-y-2">
                 {savingUp.length > 0 && (
-                  <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                  <h3 className="text-sm font-semibold text-muted-foreground">
                     Can get now
                   </h3>
                 )}
@@ -742,7 +742,7 @@ export function RewardsContent({
             )}
             {savingUp.length > 0 && (
               <section className="space-y-2">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                <h3 className="text-sm font-semibold text-muted-foreground">
                   Saving up for
                 </h3>
                 <ul
@@ -890,7 +890,7 @@ export function RewardsContent({
       >
         <h3
           id="points-by-hand"
-          className="text-sm font-semibold uppercase tracking-wider text-muted-foreground"
+          className="text-sm font-semibold text-muted-foreground"
         >
           Give or take away points
         </h3>

@@ -76,7 +76,7 @@ export function DevicesSection() {
   return (
     <section className="space-y-4">
       <div>
-        <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+        <h3 className="text-sm font-semibold text-muted-foreground">
           Paired Devices
         </h3>
         <p className="mt-1 text-xs text-muted-foreground">

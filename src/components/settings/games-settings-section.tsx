@@ -55,9 +55,7 @@ export function GamesSettingsSection() {
 
   return (
     <section className="space-y-4">
-      <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-        Games
-      </h3>
+      <h3 className="text-sm font-semibold text-muted-foreground">Games</h3>
       <Toggle
         label="Games are on"
         checked={draft.enabled}

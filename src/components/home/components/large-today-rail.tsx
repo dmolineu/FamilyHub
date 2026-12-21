@@ -68,7 +68,7 @@ export function LargeTodayRail({
   return (
     <aside
       aria-label="Today and coming up"
-      className="flex min-h-0 flex-col gap-6 rounded-lg border border-border/70 bg-card px-5 py-5 shadow-sm"
+      className="flex min-h-0 flex-col gap-6 rounded-lg border border-border/70 bg-card px-5 py-5"
     >
       <section>
         <div className="mb-4 flex items-baseline justify-between gap-3">

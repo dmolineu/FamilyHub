@@ -123,7 +123,7 @@ export function GuestWifiSheet({
 
             {data.caregiverNotes && (
               <div className="rounded-xl border border-border bg-muted/40 p-3.5 text-left">
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <p className="mb-1 text-xs font-semibold text-muted-foreground">
                   Caregiver Notes
                 </p>
                 <p className="whitespace-pre-wrap text-sm text-foreground">
