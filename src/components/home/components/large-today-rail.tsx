@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import type { ReactNode } from "react";
 import { memberColor } from "@/lib/member-color";
 import { getEventKey } from "@/lib/time-utils";
 import type { CalendarEvent, FamilyMember } from "@/lib/types";
@@ -53,6 +54,7 @@ export function LargeTodayRail({
   isTomorrow = true,
   members,
   onSelect,
+  children,
 }: {
   currentDate: Date;
   todayItems: CalendarEvent[];
@@ -60,9 +62,14 @@ export function LargeTodayRail({
   isTomorrow?: boolean;
   members: FamilyMember[];
   onSelect: (event: CalendarEvent) => void;
+  /** Further time-based blocks (countdowns, birthdays) below today and tomorrow. */
+  children?: ReactNode;
 }) {
   return (
-    <aside className="flex min-h-0 flex-col gap-6 rounded-lg border border-border/70 bg-card px-5 py-5 shadow-sm">
+    <aside
+      aria-label="Today and coming up"
+      className="flex min-h-0 flex-col gap-6 rounded-lg border border-border/70 bg-card px-5 py-5 shadow-sm"
+    >
       <section>
         <div className="mb-4 flex items-baseline justify-between gap-3">
           <h3 className="text-2xl font-semibold leading-8 text-foreground">
@@ -106,6 +113,12 @@ export function LargeTodayRail({
             ))}
           </div>
         </section>
+      )}
+
+      {children && (
+        <div className="flex flex-col gap-4 border-t border-border/70 pt-5 empty:hidden">
+          {children}
+        </div>
       )}
     </aside>
   );

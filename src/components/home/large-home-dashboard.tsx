@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useFamilyMembers, useFamilyName, useWeather } from "@/api";
+import { useFamilyMembers, useWeather } from "@/api";
 import { useDashboardEvents } from "@/components/home/hooks/use-dashboard-events";
 import { useDashboardNow } from "@/components/home/hooks/use-hero-state";
 import { GoogleStatusBanner } from "@/components/shared/google-status-banner";
@@ -47,7 +47,6 @@ export function LargeHomeDashboard({
 }: {
   nowOverride?: Date;
 } = {}) {
-  const familyName = useFamilyName();
   const members = useFamilyMembers();
   const personId = useThemeStore((s) => s.person?.memberId ?? null);
   const liveNow = useDashboardNow();
@@ -116,33 +115,15 @@ export function LargeHomeDashboard({
       className="flex-1 overflow-y-auto bg-background"
     >
       <div className={LARGE_HOME_GRID_CLASS}>
-        <div className="flex min-w-0 flex-col gap-5">
+        {/* Left: now and doing. What is happening now leads, the household's
+          state follows, a vote shows only while one is open, and the calm
+          extras (home lab, thermostat, movie night, memories) sit at the bottom. */}
+        <div
+          data-testid="large-home-main"
+          className="flex min-w-0 flex-col gap-5"
+        >
           <GoogleStatusBanner />
           <ThemeHomeBanner />
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-normal text-muted-foreground">
-              {familyName || "Family Hub"}
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold text-foreground">
-              Home
-            </h1>
-          </div>
-          <ExtensionStrip />
-          <BirthdaysCard />
-          <CountdownChips />
-          <FamilyProgressRings />
-          <FamilyPollCard />
-          <MovieNightCard />
-          <OnThisDayCard />
-          {!headerHasWeather && (
-            <WeatherCard
-              variant="large"
-              weather={weather.data?.data}
-              isLoading={weather.isLoading}
-              onOpen={openWeather}
-            />
-          )}
-          <ThermostatCard />
           <LargeNowHero
             state={heroState}
             member={heroMember}
@@ -153,7 +134,24 @@ export function LargeHomeDashboard({
             summaries={[summaries.chores, summaries.meals, summaries.lists]}
             onSelect={openSummary}
           />
+          <FamilyProgressRings />
+          <FamilyPollCard />
+          <div className="mt-auto flex flex-col gap-5 pt-2">
+            <ExtensionStrip />
+            {!headerHasWeather && (
+              <WeatherCard
+                variant="large"
+                weather={weather.data?.data}
+                isLoading={weather.isLoading}
+                onOpen={openWeather}
+              />
+            )}
+            <ThermostatCard />
+            <MovieNightCard />
+            <OnThisDayCard />
+          </div>
         </div>
+        {/* Right: time. Today, tomorrow, then countdowns and birthdays. */}
         <LargeTodayRail
           currentDate={now}
           todayItems={todayItems}
@@ -161,7 +159,10 @@ export function LargeHomeDashboard({
           isTomorrow={tomorrowPeek.isTomorrow}
           members={members}
           onSelect={openEvent}
-        />
+        >
+          <CountdownChips />
+          <BirthdaysCard className="border-0 bg-transparent p-0" />
+        </LargeTodayRail>
       </div>
     </div>
   );

@@ -70,7 +70,7 @@ export function BirthdaysCard({ className }: { className?: string }) {
         <>
           <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
             <Cake className="h-4 w-4" />
-            Coming up
+            Birthdays
           </p>
           <ul className="space-y-1">
             {later.map(({ member, daysUntil, turning }) => (
