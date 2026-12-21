@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, Users } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useFamilyMemberMap, useFamilyMembers } from "@/api";
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
 import { type PartOfDay, partOfDay } from "@/lib/chore-times";
@@ -23,6 +23,15 @@ interface ChoreAssigneeGroupProps {
   /** `completedByMemberId` is set when a chore for anyone was claimed by someone. */
   onComplete?: (chore: ChoreBoardItem, completedByMemberId?: string) => void;
   onUncomplete?: (chore: ChoreBoardItem) => void;
+  /** Inside a person's column, which already names them: no header of its own. */
+  hideHeader?: boolean;
+  /**
+   * Done chores to keep in view above the Done fold (a kid's chore waiting for a
+   * parent, while Parent mode can decide on it).
+   */
+  keepInView?: (chore: ChoreBoardItem) => boolean;
+  /** Something to show under a row, such as Approve and Not yet buttons. */
+  renderAfterRow?: (chore: ChoreBoardItem) => ReactNode;
 }
 
 const ANYONE_HEADING_ID = "assignee-anyone";
@@ -60,6 +69,9 @@ export function ChoreAssigneeGroup({
   onArchive,
   onComplete,
   onUncomplete,
+  hideHeader = false,
+  keepInView,
+  renderAfterRow,
 }: ChoreAssigneeGroupProps) {
   const familyMembers = useFamilyMembers();
   const memberMap = useFamilyMemberMap();
@@ -80,7 +92,20 @@ export function ChoreAssigneeGroup({
     return memberMap.get(by)?.name ?? null;
   };
 
-  const renderRow = (chore: ChoreBoardItem) => (
+  const renderRow = (chore: ChoreBoardItem) => {
+    const after = renderAfterRow?.(chore);
+    const row = renderChoreRow(chore);
+    return after ? (
+      <div key={chore.templateId} className="space-y-1.5">
+        {row}
+        {after}
+      </div>
+    ) : (
+      row
+    );
+  };
+
+  const renderChoreRow = (chore: ChoreBoardItem) => (
     <ChoreRow
       key={chore.templateId}
       chore={chore}
@@ -98,8 +123,78 @@ export function ChoreAssigneeGroup({
   );
 
   const remainingChores = group.chores.filter((c) => !c.completed);
-  const doneChores = group.chores.filter((c) => c.completed);
+  const keptChores = group.chores.filter((c) => c.completed && keepInView?.(c));
+  const doneChores = group.chores.filter(
+    (c) => c.completed && !keepInView?.(c),
+  );
   const sections = byPartOfDay(remainingChores);
+
+  const body = (
+    <>
+      {remainingChores.length > 0 &&
+        (sections ? (
+          <div className="space-y-4">
+            {sections.map((section) => (
+              // biome-ignore lint/a11y/useSemanticElements: a fieldset would read as a form
+              <div
+                key={section.part}
+                role="group"
+                aria-label={section.part}
+                className="space-y-2"
+              >
+                <h4 className="text-xs font-semibold text-muted-foreground">
+                  {section.part}
+                </h4>
+                {section.chores.map(renderRow)}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-2">{remainingChores.map(renderRow)}</div>
+        ))}
+
+      {keptChores.length > 0 && (
+        // biome-ignore lint/a11y/useSemanticElements: a fieldset would read as a form
+        <div
+          role="group"
+          aria-label="Waiting for a parent"
+          className={cn("space-y-2", remainingChores.length > 0 && "mt-3")}
+        >
+          <h4 className="text-xs font-semibold text-muted-foreground">
+            Waiting for a parent
+          </h4>
+          {keptChores.map(renderRow)}
+        </div>
+      )}
+
+      {doneChores.length > 0 && (
+        <div
+          className={cn(
+            (remainingChores.length > 0 || keptChores.length > 0) && "mt-3",
+          )}
+        >
+          <button
+            type="button"
+            aria-expanded={showDone}
+            onClick={() => setShowDone((open) => !open)}
+            className="flex min-h-10 w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+          >
+            {showDone ? (
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>Done ({doneChores.length})</span>
+          </button>
+          {showDone && (
+            <div className="mt-2 space-y-2">{doneChores.map(renderRow)}</div>
+          )}
+        </div>
+      )}
+    </>
+  );
+
+  if (hideHeader) return <div className="space-y-0">{body}</div>;
 
   return (
     <section aria-labelledby={headingId}>
@@ -160,49 +255,7 @@ export function ChoreAssigneeGroup({
           />
         </div>
       </header>
-
-      {remainingChores.length > 0 &&
-        (sections ? (
-          <div className="space-y-4">
-            {sections.map((section) => (
-              // biome-ignore lint/a11y/useSemanticElements: a fieldset would read as a form
-              <div
-                key={section.part}
-                role="group"
-                aria-label={section.part}
-                className="space-y-2"
-              >
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {section.part}
-                </h4>
-                {section.chores.map(renderRow)}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="space-y-2">{remainingChores.map(renderRow)}</div>
-        ))}
-
-      {doneChores.length > 0 && (
-        <div className={cn(remainingChores.length > 0 && "mt-3")}>
-          <button
-            type="button"
-            aria-expanded={showDone}
-            onClick={() => setShowDone((open) => !open)}
-            className="flex min-h-10 w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-          >
-            {showDone ? (
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>Done ({doneChores.length})</span>
-          </button>
-          {showDone && (
-            <div className="mt-2 space-y-2">{doneChores.map(renderRow)}</div>
-          )}
-        </div>
-      )}
+      {body}
     </section>
   );
 }

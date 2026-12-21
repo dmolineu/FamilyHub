@@ -3,33 +3,33 @@ import {
   ClipboardList,
   Lock,
   Plus,
-  Settings2,
   ShieldCheck,
+  UserCog,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  type ApiException,
+  ApiException,
   isStaleChorePeriodError,
-  useChorePoints,
+  useAdjustPoints,
   useChoresBoard,
   useCompleteChoreForCurrentPeriod,
   useCreateChoreTemplate,
+  useDecideChoreApprovals,
   useFamilyMemberMap,
   useFamilyMembers,
+  useOpenPendingApprovals,
   usePendingApprovalCount,
-  useRewardShop,
   useUncompleteChoreForCurrentPeriod,
   useUpdateChoreTemplate,
 } from "@/api";
 import { ChoreApprovalsSheet } from "@/components/chores/chore-approvals-sheet";
 import { ChoreFormSheet } from "@/components/chores/chore-form-sheet";
+import { buildChoreLanes } from "@/components/chores/chore-lanes";
 import { ChoreLogSheet } from "@/components/chores/chore-log-sheet";
-import { ChoresBoardLarge } from "@/components/chores/chores-board-large";
-import { ChoreScopeColumn } from "@/components/chores/chores-scope-column";
 import {
-  type ChoreScopeKey,
-  ChoreScopeSwitcher,
-} from "@/components/chores/chores-scope-switcher";
+  type ChoresParentTools,
+  ChoresPeopleBoard,
+} from "@/components/chores/chores-people-board";
 import { ParentPinPad } from "@/components/chores/parent-pin-pad";
 import {
   FloatingActionButton,
@@ -48,43 +48,8 @@ import {
   cadenceTakesAGap,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import type { ChoreFormData } from "@/lib/validations";
+import type { ChoreFormData, ChoreFormInput } from "@/lib/validations";
 import { useAppStore, useParentGraceStore, useThemeStore } from "@/stores";
-
-function hasAnyRoutines(board: ChoresBoard): boolean {
-  return [board.today, board.thisWeek, board.thisMonth].some(
-    (scope) => scope.summary.total > 0,
-  );
-}
-
-function selectedScope(board: ChoresBoard, scope: ChoreScopeKey) {
-  if (scope === "today") return board.today;
-  if (scope === "thisWeek") return board.thisWeek;
-  return board.thisMonth;
-}
-
-/**
- * Filters a scope board to one member's chores first, plus "Anyone" chores below
- * so they can still claim unassigned tasks, and recomputes the scope summary.
- */
-function filterScopeForMember(
-  scope: ChoreScopeBoard,
-  memberId: string,
-): ChoreScopeBoard {
-  const mine = scope.assignees.filter((g) => g.member?.id === memberId);
-  const anyone = scope.assignees.filter(
-    (g) => g.member === null && g.chores.length > 0,
-  );
-  const assignees = [...mine, ...anyone];
-  const total = assignees.reduce((sum, g) => sum + g.summary.total, 0);
-  const completed = assignees.reduce((sum, g) => sum + g.summary.completed, 0);
-  const remaining = assignees.reduce((sum, g) => sum + g.summary.remaining, 0);
-  return {
-    ...scope,
-    assignees,
-    summary: { total, completed, remaining },
-  };
-}
 
 function showStalePeriodRecovery(error: ApiException) {
   if (!isStaleChorePeriodError(error)) return;
@@ -96,47 +61,6 @@ function showStalePeriodRecovery(error: ApiException) {
   });
 }
 
-/** Kids' points balances; nothing at all when the family has no kids yet. */
-function KidsPointsStrip({
-  onSelectKid,
-}: {
-  onSelectKid: (memberId: string) => void;
-}) {
-  const points = useChorePoints();
-  const waiting = useRewardShop().data?.waiting ?? [];
-  const kids = (points.data ?? []).filter((p) => p.role === "KID");
-  if (kids.length === 0) return null;
-  return (
-    <section aria-label="Kids' points" className="flex flex-wrap gap-2">
-      {kids.map((kid) => {
-        const held = waiting
-          .filter((r) => r.memberId === kid.memberId)
-          .reduce((sum, r) => sum + r.points, 0);
-        const available = Math.max(0, kid.points - held);
-        return (
-          <button
-            key={kid.memberId}
-            type="button"
-            onClick={() => onSelectKid(kid.memberId)}
-            className="flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 transition-colors hover:bg-muted active:scale-[0.98]"
-          >
-            <span className="text-sm font-semibold text-foreground">
-              {kid.memberName}
-            </span>
-            <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-              <span aria-hidden="true">⭐</span>
-              <span>
-                {available} point{available === 1 ? "" : "s"}
-              </span>
-              {held > 0 && <span className="text-xs">({held} waiting)</span>}
-            </span>
-          </button>
-        );
-      })}
-    </section>
-  );
-}
-
 interface PinUntick {
   scope: ChoreScopeBoard;
   chore: ChoreBoardItem;
@@ -145,9 +69,12 @@ interface PinUntick {
 export function ChoresView() {
   const isMobile = useIsMobile();
   const isLargeScreen = useIsLargeScreen();
-  const [selectedScopeKey, setSelectedScopeKey] =
-    useState<ChoreScopeKey>("today");
-  const [isCreateOpen, setCreateOpen] = useState(false);
+  // A new chore's starting values: who it is for and whether it is a one-time job.
+  const [createDefaults, setCreateDefaults] =
+    useState<Partial<ChoreFormInput> | null>(null);
+  const isCreateOpen = createDefaults !== null;
+  const setCreateOpen = (open: boolean) => setCreateDefaults(open ? {} : null);
+  const [pointsBusy, setPointsBusy] = useState(false);
   const [editingChore, setEditingChore] = useState<ChoreBoardItem | null>(null);
   const [isApprovalsOpen, setApprovalsOpen] = useState(false);
   const [isLogOpen, setLogOpen] = useState(false);
@@ -177,7 +104,7 @@ export function ChoresView() {
   useEffect(() => {
     if (isKidProfile && isManaging) {
       setManaging(false);
-      setCreateOpen(false);
+      setCreateDefaults(null);
       setEditingChore(null);
     }
   }, [isKidProfile, isManaging]);
@@ -185,7 +112,7 @@ export function ChoresView() {
   useEffect(() => {
     if (isManaging && !grace) {
       setManaging(false);
-      setCreateOpen(false);
+      setCreateDefaults(null);
       setEditingChore(null);
     }
   }, [isManaging, grace]);
@@ -203,25 +130,134 @@ export function ChoresView() {
     onError: showStalePeriodRecovery,
   });
 
-  const rawBoard = data?.data;
-  const board: ChoresBoard | undefined =
-    rawBoard && activeMember
-      ? {
-          ...rawBoard,
-          today: filterScopeForMember(rawBoard.today, activeMember.id),
-          thisWeek: filterScopeForMember(rawBoard.thisWeek, activeMember.id),
-          thisMonth: filterScopeForMember(rawBoard.thisMonth, activeMember.id),
-        }
-      : rawBoard;
-
-  const hasRoutines = board ? hasAnyRoutines(board) : false;
-  const visibleScopes = board
-    ? isMobile
-      ? [selectedScope(board, selectedScopeKey)]
-      : [board.today, board.thisWeek, board.thisMonth]
-    : [];
-  const activeFrom = rawBoard?.today.periodStartDate;
+  const board: ChoresBoard | undefined = data?.data;
+  const lanes = useMemo(
+    () => (board ? buildChoreLanes(board, members, activeMemberId) : []),
+    [board, members, activeMemberId],
+  );
+  const hasRoutines =
+    lanes.length > 0 &&
+    lanes.some((lane) => lane.today || lane.thisWeek || lane.thisMonth);
+  const activeFrom = board?.today.periodStartDate;
   const canCreate = Boolean(activeFrom) && !isLoading && !isError;
+
+  // Parent mode's quick tools need the parent's 5-minute unlock: points and
+  // decisions go to the server with it. Without any parent PIN set up there is
+  // no unlock, so only adding and editing chores is offered.
+  const parentMode = effectiveManaging && grace !== null;
+  const adjustPoints = useAdjustPoints();
+  const decide = useDecideChoreApprovals();
+  const openPending = useOpenPendingApprovals();
+  const openPendingAsync = openPending.mutateAsync;
+  const [pending, setPending] = useState<Map<string, string>>(new Map());
+  const boardStamp = data ? JSON.stringify(data.data.today.summary) : "";
+
+  // The waiting chores behind the board's "waiting for a parent" ticks, so Parent
+  // mode can approve them in place. Read again whenever the board changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: boardStamp re-reads after a tick or a decision
+  useEffect(() => {
+    if (!parentMode || !grace) {
+      setPending(new Map());
+      return;
+    }
+    let cancelled = false;
+    openPendingAsync({
+      approverMemberId: grace.approverMemberId,
+      pin: grace.pin,
+    })
+      .then((response) => {
+        if (cancelled) return;
+        // The newest period wins: that is the tick the board shows.
+        const sorted = [...response.data].sort((a, b) =>
+          a.periodStartDate.localeCompare(b.periodStartDate),
+        );
+        setPending(
+          new Map(
+            sorted.map((item) => [item.choreTemplateId, item.completionId]),
+          ),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setPending(new Map());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    parentMode,
+    grace?.approverMemberId,
+    grace?.pin,
+    boardStamp,
+    openPendingAsync,
+  ]);
+
+  const failedAsParent = (error: unknown, fallback: string) => {
+    // A refused pass (locked from another screen) ends Parent mode.
+    if (error instanceof ApiException && error.status === 403) {
+      endGrace(error.message);
+      return;
+    }
+    toast({
+      title: fallback,
+      description: error instanceof Error ? error.message : undefined,
+      variant: "destructive",
+    });
+  };
+
+  const parentTools: ChoresParentTools | undefined =
+    parentMode && grace
+      ? {
+          busy: pointsBusy,
+          onGive: async (memberId, points) => {
+            const who = memberMap.get(memberId)?.name ?? "them";
+            setPointsBusy(true);
+            try {
+              const result = await adjustPoints.mutateAsync({
+                approverMemberId: grace.approverMemberId,
+                pin: grace.pin,
+                memberId,
+                points,
+              });
+              toast({
+                title:
+                  points > 0
+                    ? `Gave ${who} ${points} point${points === 1 ? "" : "s"}`
+                    : `Took ${-points} point${points === -1 ? "" : "s"} from ${who}`,
+                description: `${who} has ${result.data.points} now.`,
+              });
+            } catch (error) {
+              failedAsParent(error, "Points didn't change");
+            } finally {
+              setPointsBusy(false);
+            }
+          },
+          onAdd: (memberId, oneTime) =>
+            setCreateDefaults({
+              assignedToMemberIds: memberId ? [memberId] : [],
+              ...(oneTime ? { cadence: "ONCE" as const } : {}),
+            }),
+          completionFor: (chore) =>
+            chore.completed && chore.status === "PENDING"
+              ? pending.get(chore.templateId)
+              : undefined,
+          onDecide: async (completionId, approve) => {
+            setPointsBusy(true);
+            try {
+              await decide.mutateAsync({
+                approverMemberId: grace.approverMemberId,
+                pin: grace.pin,
+                ...(approve
+                  ? { approve: [completionId] }
+                  : { reject: [completionId] }),
+              });
+            } catch (error) {
+              failedAsParent(error, "That didn't go through");
+            } finally {
+              setPointsBusy(false);
+            }
+          },
+        }
+      : undefined;
 
   const handleOpenManage = () => {
     if (grace) {
@@ -315,10 +351,6 @@ export function ChoresView() {
     });
   };
 
-  const handleSelectKidPill = () => {
-    setActiveModule("rewards");
-  };
-
   return (
     <>
       <div
@@ -339,19 +371,11 @@ export function ChoresView() {
           )}
         >
           <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-            <div className="space-y-3">
-              {!isMobile && (
-                <h1 className="text-[24px] leading-8 font-semibold text-foreground">
-                  Chores
-                </h1>
-              )}
-              {isMobile && (
-                <ChoreScopeSwitcher
-                  value={selectedScopeKey}
-                  onChange={setSelectedScopeKey}
-                />
-              )}
-            </div>
+            {!isMobile && (
+              <h1 className="text-[24px] leading-8 font-semibold text-foreground">
+                Chores
+              </h1>
+            )}
 
             <div className="flex flex-wrap items-center gap-2">
               {pendingCount > 0 && (
@@ -384,8 +408,8 @@ export function ChoresView() {
                   className="min-h-11 gap-2"
                   onClick={handleOpenManage}
                 >
-                  <Settings2 className="h-4 w-4" aria-hidden="true" />
-                  Manage chores
+                  <UserCog className="h-4 w-4" aria-hidden="true" />
+                  Parent mode
                 </Button>
               )}
 
@@ -414,7 +438,7 @@ export function ChoresView() {
                       }}
                     >
                       <Lock className="h-4 w-4" aria-hidden="true" />
-                      Lock
+                      Leave parent mode
                     </Button>
                   )}
                 </>
@@ -426,12 +450,6 @@ export function ChoresView() {
             className="mb-4"
             detail={(name) => `${name}'s chores and the ones anyone can do`}
           />
-
-          {board && !activeMember && (
-            <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-              <KidsPointsStrip onSelectKid={handleSelectKidPill} />
-            </div>
-          )}
 
           {isLoading && (
             <div className="py-16 text-center text-sm text-muted-foreground">
@@ -466,52 +484,25 @@ export function ChoresView() {
             </div>
           )}
 
-          {!isLoading &&
-            !isError &&
-            board &&
-            hasRoutines &&
-            (isLargeScreen ? (
-              <ChoresBoardLarge
-                today={board.today}
-                thisWeek={board.thisWeek}
-                thisMonth={board.thisMonth}
-                activeMemberId={activeMember?.id ?? null}
-                onEdit={
-                  effectiveManaging
-                    ? (_scope, chore) => setEditingChore(chore)
-                    : undefined
-                }
-                onArchive={effectiveManaging ? handleArchive : undefined}
-                onComplete={handleComplete}
-                onUncomplete={handleUncomplete}
-              />
-            ) : (
-              // grid-cols-1, not the implicit column: that one grows to the longest
-              // chore title and pushes the card off a phone's screen.
-              <div
-                className={cn(
-                  "grid grid-cols-1 gap-4",
-                  !isMobile && "lg:grid-cols-3",
-                )}
-              >
-                {visibleScopes.map((scope) => (
-                  <ChoreScopeColumn
-                    key={scope.scope}
-                    scope={scope}
-                    showHeading={!isMobile}
-                    activeMemberId={activeMember?.id ?? null}
-                    onEdit={
-                      effectiveManaging
-                        ? (_s, chore) => setEditingChore(chore)
-                        : undefined
-                    }
-                    onArchive={effectiveManaging ? handleArchive : undefined}
-                    onComplete={handleComplete}
-                    onUncomplete={handleUncomplete}
-                  />
-                ))}
-              </div>
-            ))}
+          {!isLoading && !isError && board && hasRoutines && (
+            <ChoresPeopleBoard
+              board={board}
+              lanes={lanes}
+              isMobile={isMobile}
+              fillHeight={isLargeScreen}
+              activeMemberId={activeMember?.id ?? null}
+              onEdit={
+                effectiveManaging
+                  ? (_scope, chore) => setEditingChore(chore)
+                  : undefined
+              }
+              onArchive={effectiveManaging ? handleArchive : undefined}
+              onComplete={handleComplete}
+              onUncomplete={handleUncomplete}
+              onOpenRewards={() => setActiveModule("rewards")}
+              parent={parentTools}
+            />
+          )}
         </div>
       </div>
 
@@ -524,12 +515,12 @@ export function ChoresView() {
       <MobileSheet
         isOpen={isManagePinOpen}
         onClose={() => setManagePinOpen(false)}
-        title="Manage chores"
+        title="Parent mode"
         initialHeight="half"
       >
         <div className="py-2">
           <ParentPinPad
-            prompt="Enter a parent PIN to add, edit, or remove chores"
+            prompt="Enter a parent PIN to change chores and give points"
             submitLabel="Unlock"
             memberId={
               activeMember?.role === "PARENT" ? activeMember.id : undefined
@@ -588,6 +579,10 @@ export function ChoresView() {
       <ChoreFormSheet
         isOpen={isCreateOpen}
         onClose={() => setCreateOpen(false)}
+        title={
+          createDefaults?.cadence === "ONCE" ? "New one-time job" : undefined
+        }
+        defaultValues={createDefaults ?? undefined}
         onSubmit={handleCreate}
         isPending={createTemplate.isPending}
       />

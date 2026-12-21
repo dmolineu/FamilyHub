@@ -66,9 +66,10 @@ test.describe("Chore approvals", () => {
     });
     await openChores(page);
 
-    const strip = page.getByRole("region", { name: "Kids' points" });
-    await expect(strip).toContainText("Maya");
-    await expect(strip).toContainText("0 points");
+    // Maya's column shows her points beside her name.
+    await expect(
+      page.getByRole("button", { name: "Maya has 0 points. Open rewards" }),
+    ).toBeVisible();
 
     await page
       .getByRole("button", { name: /mark feed the cat complete/i })

@@ -239,43 +239,37 @@ describe("ChoresView", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows one selected scope at a time on mobile", async () => {
+  it("shows one person at a time on mobile, with a tab for each", async () => {
     viewport.isMobile = true;
     seedMockChoresBoard(sampleChoresBoard());
 
     const { user } = renderWithUser(<ChoresView />);
 
-    expect(await screen.findByRole("button", { name: "Day" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(await screen.findByRole("region", { name: "Today" })).toBeVisible();
+    const tabs = await screen.findByRole("tablist", { name: "Whose chores" });
+    expect(screen.getByRole("region", { name: "Leo's chores" })).toBeVisible();
     expect(
-      screen.queryByRole("heading", { name: "Today" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("region", { name: "This Week" }),
+      screen.queryByRole("region", { name: "Maya's chores" }),
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Week" }));
-
-    expect(screen.getByRole("region", { name: "This Week" })).toBeVisible();
-    expect(
-      screen.queryByRole("heading", { name: "This Week" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("region", { name: "Today" }),
-    ).not.toBeInTheDocument();
+    await user.click(within(tabs).getByRole("tab", { name: /maya/i }));
+    expect(screen.getByRole("region", { name: "Maya's chores" })).toBeVisible();
   });
 
-  it("shows today, this week, and this month columns on larger screens", async () => {
+  it("gives each person a column on larger screens, with today, this week and this month inside", async () => {
     seedMockChoresBoard(sampleChoresBoard());
 
     render(<ChoresView />);
 
-    expect(await screen.findByRole("heading", { name: "Today" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "This Week" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "This Month" })).toBeVisible();
+    const leo = await screen.findByRole("region", { name: "Leo's chores" });
+    expect(within(leo).getByText("Brush teeth")).toBeVisible();
+    expect(
+      within(leo).getByRole("button", { name: "This week, 1 left" }),
+    ).toBeVisible();
+    expect(within(leo).getByText("Take out trash")).toBeVisible();
+    const maya = screen.getByRole("region", { name: "Maya's chores" });
+    expect(
+      within(maya).getByRole("button", { name: "This month, all done" }),
+    ).toBeVisible();
   });
 
   it("shows a family-level empty state when no recurring routines exist anywhere", async () => {
@@ -286,33 +280,19 @@ describe("ChoresView", () => {
     expect(await screen.findByText("No recurring chores yet")).toBeVisible();
   });
 
-  it("shows a scope empty state when one timeframe has no routines", async () => {
-    const board = sampleChoresBoard();
-    board.thisWeek = {
-      scope: "THIS_WEEK",
-      periodStartDate: "2026-05-17",
-      periodEndDate: "2026-05-23",
-      summary: { total: 0, completed: 0, remaining: 0 },
-      assignees: [],
-    };
-    seedMockChoresBoard(board);
-
-    render(<ChoresView />);
-
-    expect(
-      await screen.findByText("No routines in this timeframe"),
-    ).toBeVisible();
-    expect(screen.getByText("Brush teeth")).toBeVisible();
-  });
-
-  it("shows all caught up while tucking completed routines into a collapsible Done section", async () => {
+  it("says when a person has nothing today, and folds finished chores away", async () => {
     seedMockChoresBoard(sampleChoresBoard());
 
     const { user } = renderWithUser(<ChoresView />);
 
-    expect(await screen.findByText("All caught up")).toBeVisible();
-    expect(screen.queryByText("Deep clean fridge")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Done (1)" }));
+    const maya = await screen.findByRole("region", { name: "Maya's chores" });
+    expect(within(maya).getByText("No chores today.")).toBeVisible();
+    const month = within(maya).getByRole("button", {
+      name: "This month, all done",
+    });
+    expect(month).toHaveAttribute("aria-expanded", "false");
+    await user.click(month);
+    await user.click(within(maya).getByRole("button", { name: "Done (1)" }));
     expect(screen.getByText("Deep clean fridge")).toBeVisible();
     expect(screen.getByTestId("chore-row-fridge-id")).toHaveClass(
       "bg-muted/40",
@@ -568,6 +548,81 @@ describe("ChoresView", () => {
       seedFamilyStore({ members: PARENT_AND_KID });
     });
 
+    it("approves a kid's waiting chore and gives points right on the board in Parent mode", async () => {
+      let decided: unknown = null;
+      let adjusted: unknown = null;
+      server.use(
+        http.post(`${API_BASE}/chores/approvals/pending`, () =>
+          HttpResponse.json({
+            data: [
+              {
+                completionId: "completion-fridge",
+                choreTemplateId: "fridge-id",
+                choreTitle: "Deep clean fridge",
+                memberId: "maya",
+                memberName: "Maya",
+                completedAt: "2026-05-10T09:00:00Z",
+                periodStartDate: "2026-05-01",
+                periodEndDate: "2026-05-31",
+                points: 5,
+              },
+            ],
+          }),
+        ),
+        http.post(`${API_BASE}/chores/approvals`, async ({ request }) => {
+          decided = await request.json();
+          return HttpResponse.json({ data: { approved: 1, rejected: 0 } });
+        }),
+        http.post(`${API_BASE}/chores/points/adjust`, async ({ request }) => {
+          adjusted = await request.json();
+          return HttpResponse.json({
+            data: {
+              memberId: "maya",
+              memberName: "Maya",
+              role: "KID",
+              points: 10,
+            },
+          });
+        }),
+      );
+      seedMockChoresBoard(boardWithMayasFridge("PENDING"));
+      useParentGraceStore.getState().start({
+        approverMemberId: "mom",
+        approverName: "Mom",
+        pin: "pp_pass",
+        expiresAt: Date.now() + 300_000,
+      });
+      const { user } = renderWithUser(<ChoresView />);
+
+      await user.click(
+        await screen.findByRole("button", { name: /parent mode/i }),
+      );
+      await user.click(
+        await screen.findByRole("button", {
+          name: "Approve Deep clean fridge",
+        }),
+      );
+      await waitFor(() =>
+        expect(decided).toEqual({
+          approverMemberId: "mom",
+          pin: "pp_pass",
+          approve: ["completion-fridge"],
+        }),
+      );
+
+      await user.click(
+        screen.getByRole("button", { name: "Give Maya 5 points" }),
+      );
+      await waitFor(() =>
+        expect(adjusted).toEqual({
+          approverMemberId: "mom",
+          pin: "pp_pass",
+          memberId: "maya",
+          points: 5,
+        }),
+      );
+    });
+
     it("says how many kids' chores are waiting for a parent", async () => {
       server.use(
         http.get(`${API_BASE}/chores/approvals/count`, () =>
@@ -596,10 +651,16 @@ describe("ChoresView", () => {
       seedMockChoresBoard(sampleChoresBoard());
       render(<ChoresView />);
 
-      const strip = await screen.findByRole("region", { name: "Kids' points" });
-      expect(strip).toHaveTextContent("Maya");
-      expect(strip).toHaveTextContent("12 points");
-      expect(strip).not.toHaveTextContent("Mom");
+      // Each column shows its person's points; someone without chores has no column.
+      const maya = await screen.findByRole("region", { name: "Maya's chores" });
+      expect(
+        await within(maya).findByRole("button", {
+          name: "Maya has 12 points. Open rewards",
+        }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole("region", { name: "Mom's chores" }),
+      ).not.toBeInTheDocument();
     });
 
     it("asks a parent's PIN before taking back a kid's approved points", async () => {
@@ -633,6 +694,9 @@ describe("ChoresView", () => {
       seedMockChoresBoard(boardWithMayasFridge("APPROVED"));
       const { user } = renderWithUser(<ChoresView />);
 
+      await user.click(
+        await screen.findByRole("button", { name: /^This month/ }),
+      );
       await user.click(await screen.findByRole("button", { name: "Done (1)" }));
       await user.click(
         await screen.findByRole("button", {
@@ -685,6 +749,9 @@ describe("ChoresView", () => {
       seedMockChoresBoard(boardWithMayasFridge("PENDING"));
       const { user } = renderWithUser(<ChoresView />);
 
+      await user.click(
+        await screen.findByRole("button", { name: /^This month/ }),
+      );
       await user.click(await screen.findByRole("button", { name: "Done (1)" }));
       await user.click(
         await screen.findByRole("button", {
@@ -730,14 +797,15 @@ describe("ChoresView", () => {
   });
 
   it("keeps the phone's one column as wide as the screen, however long a chore's title is", async () => {
-    // An implicit grid column grows to its widest one-line title and runs off
-    // the screen; grid-cols-1 is minmax(0, 1fr). Measured in mobile-chores e2e.
+    // A column sized by its content grows to its widest one-line title and runs
+    // off the screen; on a phone it takes the screen's width and may shrink.
     viewport.isMobile = true;
     seedMockChoresBoard(sampleChoresBoard());
     renderWithUser(<ChoresView />);
 
-    const column = await screen.findByRole("region", { name: "Today" });
-    expect(column.parentElement).toHaveClass("grid", "grid-cols-1");
+    const column = await screen.findByRole("region", { name: "Leo's chores" });
+    expect(column).toHaveClass("w-full", "min-w-0");
+    expect(column).not.toHaveClass("min-w-[18rem]");
   });
 
   describe("ChoresView create action placement", () => {
@@ -813,21 +881,16 @@ describe("ChoresView", () => {
       viewport.isLargeScreen = true;
     });
 
-    it("renders the full-height board with Today emphasized", async () => {
+    it("renders full-height person columns that scroll inside", async () => {
       seedMockChoresBoard(sampleChoresBoard());
 
       render(<ChoresView />);
 
-      const today = await screen.findByRole("region", { name: "Today" });
-      const thisWeek = screen.getByRole("region", { name: "This Week" });
-      const thisMonth = screen.getByRole("region", { name: "This Month" });
-
-      expect(today).toBeVisible();
-      expect(thisWeek).toBeVisible();
-      expect(thisMonth).toBeVisible();
-      expect(today).toHaveAttribute("data-emphasis", "true");
-      expect(thisWeek).not.toHaveAttribute("data-emphasis");
-      expect(thisMonth).not.toHaveAttribute("data-emphasis");
+      const leo = await screen.findByRole("region", { name: "Leo's chores" });
+      expect(leo).toHaveClass("min-h-0");
+      expect(leo.querySelector('[data-slot="lane-body"]')).toHaveClass(
+        "overflow-y-auto",
+      );
     });
 
     it("completes a Today routine through the full-height board", async () => {
@@ -926,19 +989,19 @@ describe("ChoresView", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("lets parents unlock Manage chores with their PIN to add, edit, and remove chores", async () => {
+    it("lets parents unlock Parent mode with their PIN to add, edit and remove chores and give points", async () => {
       seedMockChoresBoard(sampleChoresBoard());
       const { user } = renderWithUser(<ChoresView />);
 
       // Locked until parent enters PIN.
       expect(
-        await screen.findByRole("button", { name: /manage chores/i }),
+        await screen.findByRole("button", { name: /parent mode/i }),
       ).toBeVisible();
       expect(
         screen.queryByRole("button", { name: /edit brush teeth/i }),
       ).not.toBeInTheDocument();
 
-      await user.click(screen.getByRole("button", { name: /manage chores/i }));
+      await user.click(screen.getByRole("button", { name: /parent mode/i }));
       await user.click(await screen.findByRole("button", { name: "Mom" }));
       await user.type(screen.getByLabelText("Mom's PIN"), "2468");
 
@@ -951,9 +1014,15 @@ describe("ChoresView", () => {
       expect(
         screen.getByRole("button", { name: /archive brush teeth/i }),
       ).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Give Leo 5 points" }),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Add a one-time job for Leo" }),
+      ).toBeVisible();
     });
 
-    it("opens Manage chores at once on a parent's trusted phone, whoever's chores are showing", async () => {
+    it("opens Parent mode at once on a parent's trusted phone, whoever's chores are showing", async () => {
       seedMockChoresBoard(sampleChoresBoard());
       useParentGraceStore.getState().start({
         approverMemberId: "someone-else",
@@ -964,7 +1033,7 @@ describe("ChoresView", () => {
       });
       const { user } = renderWithUser(<ChoresView />);
       await user.click(
-        await screen.findByRole("button", { name: /manage chores/i }),
+        await screen.findByRole("button", { name: /parent mode/i }),
       );
       expect(
         await screen.findByRole("button", { name: /add recurring chore/i }),

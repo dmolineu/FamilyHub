@@ -50,15 +50,17 @@ test.describe("Mobile Chores", () => {
     await dialog.getByRole("button", { name: "Save Chore" }).click();
     await expect(dialog).toBeHidden();
 
-    await page.getByRole("button", { name: "Week" }).click();
-    const weekRegion = page.getByRole("region", { name: "This Week" });
-    await expect(weekRegion).toBeVisible();
-    await expect(page.getByRole("heading", { name: "This Week" })).toHaveCount(
-      0,
-    );
-    // The column's own summary is a direct child <p>; the assignee group inside
-    // now states progress the same way, so an unscoped match is ambiguous.
-    await expect(weekRegion.locator("> p")).toHaveText("1 left · 0 of 1 done");
+    // A phone shows one person at a time; Leo's weekly chore sits under
+    // "This week" in his column, open while it is still to do.
+    await page
+      .getByRole("tablist", { name: "Whose chores" })
+      .getByRole("tab", { name: /leo/i })
+      .click();
+    const leoColumn = page.getByRole("region", { name: "Leo's chores" });
+    await expect(leoColumn).toBeVisible();
+    await expect(
+      leoColumn.getByRole("button", { name: "This week, 1 left" }),
+    ).toHaveAttribute("aria-expanded", "true");
 
     const row = page
       .locator('[data-testid^="chore-row-"]')
@@ -202,8 +204,8 @@ test.describe("Mobile Chores", () => {
       .getByRole("button", { name: "Chores" })
       .click();
 
-    const card = page.getByRole("region", { name: "Today", exact: true });
-    await expect(card.getByText("1 left", { exact: true })).toBeVisible();
+    const card = page.getByRole("region", { name: /'s chores$/ }).first();
+    await expect(card.getByText("1 left today", { exact: true })).toBeVisible();
     const right = await card.evaluate((el) => el.getBoundingClientRect().right);
     expect(right).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
   });

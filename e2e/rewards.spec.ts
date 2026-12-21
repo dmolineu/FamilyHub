@@ -82,8 +82,8 @@ test.describe("Rewards shop", () => {
     await waitForHydration(page);
     await openChores(page, isMobile);
     await expect(
-      page.getByRole("region", { name: "Kids' points" }),
-    ).toContainText("30 points");
+      page.getByRole("button", { name: "Maya has 30 points. Open rewards" }),
+    ).toBeVisible();
 
     // A parent adds a reward behind their own PIN on the dedicated Rewards screen.
     if (isMobile) {
