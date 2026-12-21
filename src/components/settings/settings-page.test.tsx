@@ -9,10 +9,9 @@ import {
   seedFamilyStore,
   within,
 } from "@/test/test-utils";
-import { SettingsSheet } from "./settings-sheet";
+import { SettingsPage } from "./settings-page";
 
-// The responsive wrapper switches on useIsMobile; default to desktop so the
-// assertions exercise the centered dialog.
+// Sections nested inside switch on useIsMobile; default to desktop.
 vi.mock("@/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/hooks")>();
   return { ...actual, useIsMobile: () => false };
@@ -26,6 +25,7 @@ const noop = () => {};
 
 const TABS = [
   "Family",
+  "Home page",
   "This screen",
   "Alerts",
   "Weather",
@@ -38,13 +38,14 @@ beforeEach(() => {
   seedFamilyStore({ name: "Test Family", members: [ALICE] });
 });
 
-describe("SettingsSheet", () => {
-  it("is one Settings screen with six tabs, opening on Family", () => {
-    render(<SettingsSheet open onOpenChange={noop} />);
+describe("SettingsPage", () => {
+  it("is one Settings page with its sections listed, opening on Family", () => {
+    render(<SettingsPage onClose={noop} />);
 
     expect(
-      screen.getByRole("dialog", { name: "Settings" }),
+      screen.getByRole("region", { name: "Settings" }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(
       screen.getAllByRole("tab").map((tab) => tab.textContent?.trim()),
     ).toEqual(TABS);
@@ -59,6 +60,7 @@ describe("SettingsSheet", () => {
       "Family",
       ["Family Name", "Family Timezone", "Family Members", "Character packs"],
     ],
+    ["Home page", ["Home strip tiles"]],
     ["This screen", ["Display", "Screensaver", "Appearance"]],
     [
       "Alerts",
@@ -73,7 +75,7 @@ describe("SettingsSheet", () => {
     ["Accounts", ["Family inbox", "Sign-in password"]],
     ["Backup", ["Backup", "Reset this family"]],
   ])("keeps the %s tab's sections together", async (tab, headings) => {
-    const { user } = renderWithUser(<SettingsSheet open onOpenChange={noop} />);
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />);
 
     await user.click(screen.getByRole("tab", { name: tab }));
 
@@ -93,7 +95,7 @@ describe("SettingsSheet", () => {
       name: "Test Family",
       members: [{ ...ALICE, role: "PARENT", hasPin: true }],
     });
-    const { user } = renderWithUser(<SettingsSheet open onOpenChange={noop} />);
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />);
 
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     await user.click(
@@ -117,10 +119,8 @@ describe("SettingsSheet", () => {
   });
 
   it("keeps a half-typed weather location across tabs and asks before closing", async () => {
-    const onOpenChange = vi.fn();
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={onOpenChange} />,
-    );
+    const onClose = vi.fn();
+    const { user } = renderWithUser(<SettingsPage onClose={onClose} />);
 
     await user.click(screen.getByRole("tab", { name: "Weather" }));
     await user.type(screen.getByLabelText("Weather location"), "San Diego");
@@ -129,19 +129,16 @@ describe("SettingsSheet", () => {
     expect(screen.getByLabelText("Weather location")).toHaveValue("San Diego");
 
     await user.click(screen.getByRole("tab", { name: "Backup" }));
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
     expect(
       await screen.findByRole("dialog", { name: "Discard unsaved changes?" }),
     ).toBeInTheDocument();
-    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("sends people to the Sports page, where teams moved (user, 2026-12-13)", async () => {
-    useAppStore.setState({ activeModule: "calendar" });
-    const onOpenChange = vi.fn();
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={onOpenChange} />,
-    );
+    useAppStore.setState({ activeModule: "settings" });
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />);
 
     await user.click(screen.getByRole("tab", { name: "Weather" }));
     expect(screen.queryByRole("heading", { name: "Teams" })).toBeNull();
@@ -150,36 +147,55 @@ describe("SettingsSheet", () => {
     );
 
     expect(useAppStore.getState().activeModule).toBe("sports");
-    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("moves between tabs with the arrow keys", async () => {
-    const { user } = renderWithUser(<SettingsSheet open onOpenChange={noop} />);
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />);
 
     await user.click(screen.getByRole("tab", { name: "Family" }));
-    await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("tab", { name: "This screen" })).toHaveFocus();
-    expect(screen.getByRole("tab", { name: "This screen" })).toHaveAttribute(
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("tab", { name: "Home page" })).toHaveFocus();
+    expect(screen.getByRole("tab", { name: "Home page" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
 
-    await user.keyboard("{ArrowLeft}{ArrowLeft}");
+    await user.keyboard("{ArrowUp}{ArrowUp}");
     expect(screen.getByRole("tab", { name: "Backup" })).toHaveFocus();
   });
 
   it("opens on Family again the next time", async () => {
-    const { user, rerender } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-    );
+    const { user, unmount } = renderWithUser(<SettingsPage onClose={noop} />);
     await user.click(screen.getByRole("tab", { name: "Backup" }));
 
-    rerender(<SettingsSheet open={false} onOpenChange={noop} />);
-    rerender(<SettingsSheet open onOpenChange={noop} />);
+    unmount();
+    renderWithUser(<SettingsPage onClose={noop} />);
 
     expect(await screen.findByRole("tab", { name: "Family" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
+  });
+
+  it("opens at the section asked for", () => {
+    render(<SettingsPage initialTab="notifications" onClose={noop} />);
+    expect(screen.getByRole("tab", { name: "Alerts" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("asks before another page takes over while a change is half typed", async () => {
+    useAppStore.setState({ activeModule: "settings" });
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />);
+
+    await user.click(screen.getByRole("tab", { name: "Weather" }));
+    await user.type(screen.getByLabelText("Weather location"), "San Diego");
+    useAppStore.getState().setActiveModule("calendar");
+
+    expect(
+      await screen.findByRole("dialog", { name: "Discard unsaved changes?" }),
+    ).toBeInTheDocument();
+    expect(useAppStore.getState().activeModule).toBe("settings");
   });
 });

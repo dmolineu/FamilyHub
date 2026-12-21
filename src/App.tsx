@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { useSetupComplete } from "@/api";
 import { HomeDashboard } from "@/components/home";
 import { MealieOverlayHost } from "@/components/mealie/mealie-overlay-host";
@@ -104,9 +104,23 @@ const PinPromptHost = lazy(() =>
     default: m.PinPromptHost,
   })),
 );
-const SettingsSheet = lazy(() =>
-  import("@/components/settings").then((m) => ({ default: m.SettingsSheet })),
+const SettingsPage = lazy(() =>
+  import("@/components/settings").then((m) => ({ default: m.SettingsPage })),
 );
+
+/** Settings as a page; Back returns to the page it was opened from. */
+function SettingsModule() {
+  const initialTab = useAppStore((state) => state.settingsInitialTab);
+  const closeSettings = useAppStore((state) => state.closeSettings);
+  return (
+    <LazyModule label="settings">
+      <SettingsPage
+        initialTab={initialTab ?? undefined}
+        onClose={closeSettings}
+      />
+    </LazyModule>
+  );
+}
 
 function renderModule(activeModule: ModuleType | null) {
   if (activeModule === null) {
@@ -180,6 +194,8 @@ function renderModule(activeModule: ModuleType | null) {
           <WeatherView />
         </LazyModule>
       );
+    case "settings":
+      return <SettingsModule />;
     default:
       return null;
   }
@@ -206,9 +222,11 @@ export default function FamilyHub() {
   const closeApprovals = useAppStore((state) => state.closeApprovals);
   const isThermostatOpen = useAppStore((state) => state.isThermostatOpen);
   const closeThermostat = useAppStore((state) => state.closeThermostat);
-  const isSettingsOpen = useAppStore((state) => state.isSettingsOpen);
-  const settingsInitialTab = useAppStore((state) => state.settingsInitialTab);
-  const closeSettings = useAppStore((state) => state.closeSettings);
+
+  const goHomeWhenIdle = useCallback(
+    (module: ModuleType | null) => setActiveModule(module, { force: true }),
+    [setActiveModule],
+  );
 
   useFamilyStream(isAuthenticated && setupComplete);
 
@@ -222,7 +240,9 @@ export default function FamilyHub() {
   useLargeScreenHomeIdleReturn({
     enabled: isAuthenticated && setupComplete && !isMobile,
     activeModule,
-    setActiveModule,
+    // The wall's idle return to Home is never held, not even by Settings with a
+    // half-typed change (user, 2026-12-21).
+    setActiveModule: goHomeWhenIdle,
     // Fire-time read on purpose: no shell re-render when blockers flip.
     isBlocked: () =>
       Object.keys(useAppStore.getState().idleReturnBlockers).length > 0,
@@ -306,17 +326,6 @@ export default function FamilyHub() {
         {isThermostatOpen && (
           <Suspense fallback={null}>
             <ThermostatSheet onClose={closeThermostat} />
-          </Suspense>
-        )}
-        {isSettingsOpen && (
-          <Suspense fallback={null}>
-            <SettingsSheet
-              open={isSettingsOpen}
-              onOpenChange={(next) => {
-                if (!next) closeSettings();
-              }}
-              initialTab={settingsInitialTab ?? undefined}
-            />
           </Suspense>
         )}
       </div>

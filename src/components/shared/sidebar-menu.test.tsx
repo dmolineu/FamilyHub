@@ -70,19 +70,17 @@ describe("SidebarMenu", () => {
     ]);
   });
 
-  it("opens the one Settings screen from the Settings row", async () => {
+  it("opens the Settings page from the Settings row, closing the menu", async () => {
+    useAppStore.setState({ activeModule: "meals", isSidebarOpen: true });
     const { user } = renderWithUser(<SidebarMenu />);
 
     await user.click(screen.getByRole("button", { name: "Settings" }));
 
-    // The sheet is code-split, so it appears once its chunk has loaded.
-    expect(
-      await screen.findByRole(
-        "dialog",
-        { name: "Settings" },
-        { timeout: 5000 },
-      ),
-    ).toBeInTheDocument();
+    expect(useAppStore.getState().activeModule).toBe("settings");
+    expect(useAppStore.getState().isSidebarOpen).toBe(false);
+    // Back returns to the page it came from.
+    useAppStore.getState().closeSettings();
+    expect(useAppStore.getState().activeModule).toBe("meals");
   });
 
   it("requires confirmation before signing out", async () => {

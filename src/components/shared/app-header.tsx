@@ -27,6 +27,7 @@ const MODULE_TITLES: Record<Exclude<ModuleType, "calendar">, string> = {
   sports: "Sports",
   learn: "Learn",
   weather: "Weather",
+  settings: "Settings",
 };
 
 export function AppHeader() {

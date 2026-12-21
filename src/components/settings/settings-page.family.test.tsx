@@ -34,7 +34,7 @@ import {
   waitFor,
   within,
 } from "@/test/test-utils";
-import { SettingsSheet } from "./settings-sheet";
+import { SettingsPage } from "./settings-page";
 
 // The responsive wrapper switches on useIsMobile; default to desktop so the
 // existing dialog-role assertions below keep exercising the centered dialog.
@@ -104,10 +104,9 @@ describe("Settings — parent lock", () => {
     client.setQueryData<FamilyApiResponse>(familyKeys.family(), {
       data: family,
     });
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
 
     expect(screen.queryByText("Family Name")).not.toBeInTheDocument();
     await user.click(
@@ -141,7 +140,7 @@ describe("Settings — pending member controls", () => {
       data: family,
     });
 
-    render(<SettingsSheet open onOpenChange={noop} />, {
+    render(<SettingsPage onClose={noop} />, {
       queryClient: client,
     });
 
@@ -162,7 +161,7 @@ describe("Settings — pending member controls", () => {
       data: baseFamily(),
     });
 
-    render(<SettingsSheet open onOpenChange={noop} />, {
+    render(<SettingsPage onClose={noop} />, {
       queryClient: client,
     });
     showTab("Backup");
@@ -177,7 +176,7 @@ describe("Settings — pending member controls", () => {
       data: baseFamily(),
     });
 
-    render(<SettingsSheet open onOpenChange={noop} />, {
+    render(<SettingsPage onClose={noop} />, {
       queryClient: client,
     });
 
@@ -230,10 +229,9 @@ describe("Settings — add then immediately edit", () => {
       data: family,
     });
 
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
 
     // --- Add "Bob" (POST is gated, so Bob stays optimistic) ---
     await user.click(screen.getByRole("button", { name: "Add" }));
@@ -304,10 +302,9 @@ describe("Settings — renaming keeps the rest of the profile", () => {
         });
       }),
     );
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
 
     await user.click(await screen.findByRole("button", { name: "Edit Maya" }));
     const editDialog = await screen.findByRole("dialog", {
@@ -342,37 +339,24 @@ describe("Settings — responsive surface", () => {
     return client;
   }
 
-  it("renders a centered dialog with an X close button on desktop", () => {
-    mockIsMobile = false;
-    render(<SettingsSheet open onOpenChange={noop} />, {
-      queryClient: seededClient(),
-    });
+  it.each([false, true])(
+    "is a page of its own with a Back button, never a panel over another (phone: %s)",
+    (isMobile) => {
+      mockIsMobile = isMobile;
+      render(<SettingsPage onClose={noop} />, {
+        queryClient: seededClient(),
+      });
 
-    expect(
-      screen.getByRole("dialog", { name: "Settings" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
-    // The mobile sheet's Cancel chrome is absent on desktop.
-    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
-  });
-
-  it("renders the content in a bottom sheet with Cancel (no X) on mobile", () => {
-    mockIsMobile = true;
-    render(<SettingsSheet open onOpenChange={noop} />, {
-      queryClient: seededClient(),
-    });
-
-    expect(
-      screen.getByRole("dialog", { name: "Settings" }),
-    ).toBeInTheDocument();
-    // Sheet supplies the Cancel affordance; the in-content X close is desktop-only.
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
-    // Content still renders inside the sheet.
-    expect(
-      screen.getByRole("button", { name: "Edit Alice" }),
-    ).toBeInTheDocument();
-  });
+      expect(
+        screen.getByRole("region", { name: "Settings" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Edit Alice" }),
+      ).toBeInTheDocument();
+    },
+  );
 });
 
 // ============================================================================
@@ -415,10 +399,9 @@ describe("Settings — backup and restore", () => {
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => {});
 
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: seededClient() },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: seededClient(),
+    });
     showTab("Backup");
 
     await user.click(screen.getByRole("button", { name: /download backup/i }));
@@ -452,10 +435,9 @@ describe("Settings — backup and restore", () => {
       }),
     );
 
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: seededClient() },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: seededClient(),
+    });
     showTab("Backup");
 
     const file = new File(
@@ -482,10 +464,9 @@ describe("Settings — backup and restore", () => {
   });
 
   it("refuses a file that is not a backup", async () => {
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: seededClient() },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: seededClient(),
+    });
     showTab("Backup");
 
     // A JSON file that is not a backup: right type, wrong contents.
@@ -509,20 +490,19 @@ describe("Settings — unsaved changes", () => {
     client.setQueryData<FamilyApiResponse>(familyKeys.family(), {
       data: baseFamily(),
     });
-    const onOpenChange = vi.fn();
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={onOpenChange} />,
-      { queryClient: client },
-    );
+    const onClose = vi.fn();
+    const { user } = renderWithUser(<SettingsPage onClose={onClose} />, {
+      queryClient: client,
+    });
 
     await user.type(screen.getByPlaceholderText("Enter family name"), "s");
-    await user.click(screen.getAllByRole("button", { name: "Close" })[0]);
+    await user.click(screen.getByRole("button", { name: "Back" }));
 
     expect(
       await screen.findByRole("dialog", { name: "Discard unsaved changes?" }),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Keep editing" }));
-    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(onClose).not.toHaveBeenCalled();
     // Still there to save.
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
   });
@@ -532,16 +512,15 @@ describe("Settings — unsaved changes", () => {
     client.setQueryData<FamilyApiResponse>(familyKeys.family(), {
       data: baseFamily(),
     });
-    const onOpenChange = vi.fn();
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={onOpenChange} />,
-      { queryClient: client },
-    );
+    const onClose = vi.fn();
+    const { user } = renderWithUser(<SettingsPage onClose={onClose} />, {
+      queryClient: client,
+    });
     showTab("Accounts");
 
     await user.click(screen.getByRole("button", { name: "Change password" }));
     await user.type(screen.getByLabelText("New password"), "half-typed");
-    await user.click(screen.getAllByRole("button", { name: "Close" })[0]);
+    await user.click(screen.getByRole("button", { name: "Back" }));
 
     const confirm = await screen.findByRole("dialog", {
       name: "Discard unsaved changes?",
@@ -549,7 +528,7 @@ describe("Settings — unsaved changes", () => {
     await user.click(
       within(confirm).getByRole("button", { name: "Discard changes" }),
     );
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onClose).toHaveBeenCalled();
     // The modal stays mounted, so the draft must not greet the next person.
     expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
   });
@@ -559,10 +538,9 @@ describe("Settings — unsaved changes", () => {
     client.setQueryData<FamilyApiResponse>(familyKeys.family(), {
       data: baseFamily(),
     });
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={vi.fn()} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={vi.fn()} />, {
+      queryClient: client,
+    });
 
     await user.click(screen.getByRole("button", { name: "Add" }));
     const addDialog = await screen.findByRole("dialog", {

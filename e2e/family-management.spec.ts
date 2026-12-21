@@ -46,9 +46,8 @@ test.describe("Family Member Management", () => {
     // Click Settings button
     await page.getByRole("button", { name: "Settings", exact: true }).click();
 
-    // Wait for Settings modal. Scope by accessible name — the menu
-    // side-sheet is also a dialog (aria-hidden behind this modal).
-    const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
+    // Settings opens as a page of its own.
+    const dialog = page.getByRole("region", { name: "Settings", exact: true });
     await expect(dialog).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Settings", exact: true }),
@@ -150,18 +149,12 @@ test.describe("Family Member Management", () => {
     // CLOSE SETTINGS
     // ============================================
 
-    // Close the settings modal using Escape (more reliable than clicking Close button
-    // which can be unstable due to layout shift after member removal)
-    await page.keyboard.press("Escape");
+    // Settings is a page: Back returns to the page it was opened from, and
+    // opening it already closed the menu.
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(
-      page.getByRole("dialog", { name: "Settings", exact: true }),
+      page.getByRole("region", { name: "Settings", exact: true }),
     ).toBeHidden();
-
-    // The menu side-sheet is still open behind the modal. Wait until it is
-    // exposed again, then close the concrete sheet instead of racing a generic
-    // "any dialog hidden" check against the nested sheet's exit animation.
-    await expect(sidebar).toBeVisible();
-    await sidebar.getByRole("button", { name: "Close menu" }).click();
     await expect(sidebar).toBeHidden();
 
     // Verify we're back to the main app

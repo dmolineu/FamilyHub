@@ -24,7 +24,7 @@ async function tapPin(page: Page, pin: string) {
 async function openSettings(page: Page) {
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  const settings = page.getByRole("region", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
   return settings;
 }

@@ -28,17 +28,6 @@ import { sleepScreen } from "@/lib/games-agent";
 import { cn } from "@/lib/utils";
 import { OptionalChunkBoundary } from "./lazy-module";
 
-// The settings sheet carries the family's whole configuration surface
-// (timezone, weather, looks and theme packs, backup/restore) and is only
-// opened from this menu, so it is code-split out of the entry chunk the
-// bundle budget guards. It stays mounted while closed, so its open/close
-// animations and in-sheet state are unchanged; the chunk simply loads right
-// after boot instead of inside it.
-const SettingsSheet = lazy(() =>
-  import("@/components/settings/settings-sheet").then((m) => ({
-    default: m.SettingsSheet,
-  })),
-);
 // Sending a message to the wall is opened only from here; split out like the
 // profile and mounted on first open.
 const WallMessageSheet = lazy(() =>
@@ -101,7 +90,6 @@ export function SidebarMenu() {
   const needsPinToSignOut = isWall && anyParentHasPin && !grace;
 
   const { data: observatory } = useObservatoryConfig();
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMessageOpen, setIsMessageOpen] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
@@ -167,7 +155,11 @@ export function SidebarMenu() {
     {
       icon: Settings,
       label: "Settings",
-      action: () => setIsSettingsOpen(true),
+      // Settings is a page of its own (user, 2026-12-21), not a panel over this one.
+      action: () => {
+        closeSidebar();
+        useAppStore.getState().openSettings();
+      },
     },
     {
       icon: LogOut,
@@ -310,16 +302,6 @@ export function SidebarMenu() {
           </Suspense>
         </OptionalChunkBoundary>
       )}
-
-      {/* Settings sheet (code-split, see above) */}
-      <OptionalChunkBoundary>
-        <Suspense fallback={null}>
-          <SettingsSheet
-            open={isSettingsOpen}
-            onOpenChange={setIsSettingsOpen}
-          />
-        </Suspense>
-      </OptionalChunkBoundary>
 
       {/* Member Profile Modal */}
       {selectedMemberId && (

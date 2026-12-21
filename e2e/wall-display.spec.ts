@@ -237,11 +237,11 @@ test.describe("Wall display mode", () => {
     await safeClick(
       menu.getByRole("button", { name: "Settings", exact: true }),
     );
-    const preferences = page.getByRole("dialog", {
+    const preferences = page.getByRole("region", {
       name: "Settings",
       exact: true,
     });
-    await waitForSheetSettled(preferences);
+    await expect(preferences).toBeVisible();
     await safeClick(preferences.getByRole("tab", { name: "This screen" }));
 
     const wallSwitch = preferences.getByRole("switch", {

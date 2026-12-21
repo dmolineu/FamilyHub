@@ -11,7 +11,8 @@ export type ModuleType =
   | "games"
   | "sports"
   | "learn"
-  | "weather";
+  | "weather"
+  | "settings";
 
 /**
  * The nav entry that stands for a module. Recipes has no entry of its own: it is a view
@@ -59,8 +60,15 @@ interface AppState {
   isSidebarOpen: boolean;
   isApprovalsOpen: boolean;
   isThermostatOpen: boolean;
-  isSettingsOpen: boolean;
+  /** The Settings section to show, when Settings was opened at one. */
   settingsInitialTab: string | null;
+  /** Where Settings' Back goes: the page it was opened from (null: Home). */
+  settingsReturnModule: ModuleType | null;
+  /**
+   * A page holding unsaved changes (Settings) can stop a move to another page;
+   * it gets the page asked for and says whether to go now.
+   */
+  leaveGuard: ((next: ModuleType | null) => boolean) | null;
   mealPlacementDraft: MealPlacementDraft | null;
   recipeCreationDraft: RecipeCreationDraft | null;
   listDetailIntent: string | null;
@@ -70,7 +78,16 @@ interface AppState {
   idleReturnBlockers: Record<string, true>;
 
   // Actions
-  setActiveModule: (module: ModuleType | null) => void;
+  /**
+   * Shows a page. A leave guard may hold the move; `force` skips it (the wall's
+   * idle return to Home, or a move the guard itself has already allowed).
+   */
+  setActiveModule: (
+    module: ModuleType | null,
+    options?: { force?: boolean },
+  ) => void;
+  /** Sets the leave guard; returns a function that removes it. */
+  setLeaveGuard: (guard: (next: ModuleType | null) => boolean) => () => void;
   startMealPlacementFromRecipe: (draft: MealPlacementDraft) => void;
   consumeMealPlacementDraft: () => MealPlacementDraft | null;
   startRecipeCreationFromMealSlot: (draft: RecipeCreationDraft) => void;
@@ -101,8 +118,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   isSidebarOpen: false,
   isApprovalsOpen: false,
   isThermostatOpen: false,
-  isSettingsOpen: false,
   settingsInitialTab: null,
+  settingsReturnModule: null,
+  leaveGuard: null,
   mealPlacementDraft: null,
   recipeCreationDraft: null,
   listDetailIntent: null,
@@ -112,14 +130,44 @@ export const useAppStore = create<AppState>((set, get) => ({
   idleReturnBlockers: {},
 
   // Actions
-  setActiveModule: (module) => set({ activeModule: module }),
+  setActiveModule: (module, options) => {
+    const { activeModule, leaveGuard } = get();
+    if (
+      !options?.force &&
+      leaveGuard &&
+      module !== activeModule &&
+      !leaveGuard(module)
+    ) {
+      return;
+    }
+    set({ activeModule: module });
+  },
+  setLeaveGuard: (guard) => {
+    set({ leaveGuard: guard });
+    return () => {
+      if (get().leaveGuard === guard) set({ leaveGuard: null });
+    };
+  },
   openApprovals: () => set({ isApprovalsOpen: true }),
   closeApprovals: () => set({ isApprovalsOpen: false }),
   openThermostat: () => set({ isThermostatOpen: true }),
   closeThermostat: () => set({ isThermostatOpen: false }),
-  openSettings: (tab) =>
-    set({ isSettingsOpen: true, settingsInitialTab: tab ?? null }),
-  closeSettings: () => set({ isSettingsOpen: false, settingsInitialTab: null }),
+  openSettings: (tab) => {
+    const current = get().activeModule;
+    set({
+      activeModule: "settings",
+      settingsInitialTab: tab ?? null,
+      // Opening a section while Settings shows keeps the way back.
+      settingsReturnModule:
+        current === "settings" ? get().settingsReturnModule : current,
+    });
+  },
+  closeSettings: () =>
+    set({
+      activeModule: get().settingsReturnModule,
+      settingsInitialTab: null,
+      settingsReturnModule: null,
+    }),
   startMealPlacementFromRecipe: (draft) =>
     set({ mealPlacementDraft: draft, activeModule: "meals" }),
   consumeMealPlacementDraft: () => {

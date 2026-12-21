@@ -36,32 +36,25 @@ test.describe("Mobile settings bottom sheets", () => {
     return menu;
   }
 
-  test("Settings opens as a sheet and dismisses with Escape", async ({
-    page,
-  }) => {
+  test("Settings opens as a page that only Back closes", async ({ page }) => {
     const menu = await openMenu(page);
     await safeClick(
       menu.getByRole("button", { name: "Settings", exact: true }),
     );
 
-    const settings = page.getByRole("dialog", {
+    const settings = page.getByRole("region", {
       name: "Settings",
       exact: true,
     });
     await expect(settings).toBeVisible();
-    // The sheet supplies the Cancel affordance; no in-content X close on mobile.
-    await expect(
-      settings.getByRole("button", { name: "Cancel" }),
-    ).toBeVisible();
-    await expect(settings.getByRole("button", { name: "Close" })).toHaveCount(
-      0,
-    );
-
+    // A page, not a sheet: Escape or a stray tap doesn't close it, Back does.
     await page.keyboard.press("Escape");
+    await expect(settings).toBeVisible();
+    await safeClick(settings.getByRole("button", { name: "Back" }));
     await expect(settings).toHaveCount(0);
   });
 
-  test("Add member sheet stacks above Settings and adds the member", async ({
+  test("Add member sheet opens over the Settings page and adds the member", async ({
     page,
   }) => {
     const menu = await openMenu(page);
@@ -69,11 +62,11 @@ test.describe("Mobile settings bottom sheets", () => {
       menu.getByRole("button", { name: "Settings", exact: true }),
     );
 
-    const settings = page.getByRole("dialog", {
+    const settings = page.getByRole("region", {
       name: "Settings",
       exact: true,
     });
-    await waitForSheetSettled(settings);
+    await expect(settings).toBeVisible();
 
     await safeClick(settings.getByRole("button", { name: "Add", exact: true }));
 
@@ -116,14 +109,14 @@ test.describe("Mobile settings bottom sheets", () => {
     await safeClick(
       menu.getByRole("button", { name: "Settings", exact: true }),
     );
-    const settings = page.getByRole("dialog", {
+    const settings = page.getByRole("region", {
       name: "Settings",
       exact: true,
     });
-    await waitForSheetSettled(settings);
+    await expect(settings).toBeVisible();
 
     await settings.getByPlaceholder("Enter family name").fill("Renamed Family");
-    await safeClick(settings.getByRole("button", { name: "Cancel" }));
+    await safeClick(settings.getByRole("button", { name: "Back" }));
 
     const question = page.getByRole("dialog", {
       name: "Discard unsaved changes?",

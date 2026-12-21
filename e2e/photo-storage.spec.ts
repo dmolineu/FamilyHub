@@ -41,7 +41,7 @@ test.describe("Photo storage", () => {
       page.getByRole("button", { name: "Settings", exact: true }),
       isMobile,
     );
-    const settings = page.getByRole("dialog", {
+    const settings = page.getByRole("region", {
       name: "Settings",
       exact: true,
     });

@@ -125,6 +125,9 @@ function resetAllStores(): void {
     calendarEventIntent: null,
     mealSlotIntent: null,
     idleReturnBlockers: {},
+    settingsInitialTab: null,
+    settingsReturnModule: null,
+    leaveGuard: null,
   });
 
   // Reset auth store

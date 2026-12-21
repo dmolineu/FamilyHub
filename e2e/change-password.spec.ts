@@ -43,7 +43,7 @@ test.describe("Changing the sign-in password", () => {
 
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    const settings = page.getByRole("dialog", {
+    const settings = page.getByRole("region", {
       name: "Settings",
       exact: true,
     });

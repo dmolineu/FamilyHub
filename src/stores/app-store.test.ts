@@ -302,4 +302,48 @@ describe("AppStore", () => {
       expect(useAppStore.getState().idleReturnBlockers).toEqual({});
     });
   });
+
+  describe("settings page", () => {
+    it("opens Settings as a page at a section and goes back where it came from", () => {
+      useAppStore.setState({ activeModule: "chores" });
+      useAppStore.getState().openSettings("notifications");
+
+      expect(useAppStore.getState().activeModule).toBe("settings");
+      expect(useAppStore.getState().settingsInitialTab).toBe("notifications");
+
+      useAppStore.getState().closeSettings();
+      expect(useAppStore.getState().activeModule).toBe("chores");
+      expect(useAppStore.getState().settingsInitialTab).toBeNull();
+    });
+
+    it("goes back to Home when Settings was opened from Home", () => {
+      useAppStore.setState({ activeModule: null });
+      useAppStore.getState().openSettings();
+      useAppStore.getState().openSettings("backup");
+      useAppStore.getState().closeSettings();
+      expect(useAppStore.getState().activeModule).toBeNull();
+    });
+
+    it("lets a page with unsaved changes hold a move to another page, unless forced", () => {
+      useAppStore.setState({ activeModule: "settings" });
+      const asked: Array<string | null> = [];
+      const stop = useAppStore.getState().setLeaveGuard((next) => {
+        asked.push(next);
+        return false;
+      });
+
+      useAppStore.getState().setActiveModule("calendar");
+      expect(useAppStore.getState().activeModule).toBe("settings");
+      expect(asked).toEqual(["calendar"]);
+
+      // The wall's idle return to Home is not held (user, 2026-12-21).
+      useAppStore.getState().setActiveModule(null, { force: true });
+      expect(useAppStore.getState().activeModule).toBeNull();
+
+      stop();
+      useAppStore.getState().setActiveModule("chores");
+      expect(useAppStore.getState().activeModule).toBe("chores");
+      expect(asked).toEqual(["calendar"]);
+    });
+  });
 });

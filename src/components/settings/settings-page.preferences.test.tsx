@@ -35,7 +35,7 @@ import {
   waitFor,
   within,
 } from "@/test/test-utils";
-import { SettingsSheet } from "./settings-sheet";
+import { SettingsPage } from "./settings-page";
 
 // ============================================================================
 // Test Setup
@@ -112,10 +112,9 @@ describe("Settings — parent lock", () => {
       },
     ];
     const client = seedClient(family);
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
 
     expect(
       screen.queryByRole("switch", { name: "Wall display" }),
@@ -140,12 +139,9 @@ describe("Settings — wall display", () => {
   it("switches this device to the wall's larger text and controls", async () => {
     useDisplayStore.setState({ mode: "standard" });
     const client = seedClient(baseFamily("America/Chicago"));
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      {
-        queryClient: client,
-      },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
     showTab("This screen");
 
     const toggle = screen.getByRole("switch", { name: "Wall display" });
@@ -160,7 +156,7 @@ describe("Settings — timezone", () => {
   it("shows the timezone from the family API, not a hardcoded default", () => {
     const client = seedClient(baseFamily("America/Chicago"));
 
-    render(<SettingsSheet open onOpenChange={noop} />, {
+    render(<SettingsPage onClose={noop} />, {
       queryClient: client,
     });
 
@@ -171,7 +167,7 @@ describe("Settings — timezone", () => {
     // Pre-1.6.0 localStorage cache: family exists but carries no timezone.
     const client = seedClient(baseFamily(undefined));
 
-    render(<SettingsSheet open onOpenChange={noop} />, {
+    render(<SettingsPage onClose={noop} />, {
       queryClient: client,
     });
 
@@ -181,7 +177,7 @@ describe("Settings — timezone", () => {
   it("offers the current non-curated zone as a selectable option", () => {
     const client = seedClient(baseFamily("Asia/Manila"));
 
-    render(<SettingsSheet open onOpenChange={noop} />, {
+    render(<SettingsPage onClose={noop} />, {
       queryClient: client,
     });
 
@@ -206,12 +202,9 @@ describe("Settings — timezone", () => {
     );
 
     const client = seedClient(baseFamily("America/Chicago"));
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      {
-        queryClient: client,
-      },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
 
     await user.selectOptions(getTimezoneSelect(), "America/New_York");
 
@@ -239,12 +232,9 @@ describe("Settings — timezone", () => {
     );
 
     const client = seedClient(baseFamily("America/Chicago"));
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      {
-        queryClient: client,
-      },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
 
     await user.click(
       screen.getByRole("button", { name: /use this device's timezone/i }),
@@ -267,12 +257,9 @@ describe("Settings — timezone", () => {
     );
 
     const client = seedClient(baseFamily("America/Chicago"));
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      {
-        queryClient: client,
-      },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
 
     await user.selectOptions(getTimezoneSelect(), "America/Denver");
 
@@ -293,7 +280,7 @@ describe("Settings — alerts tab", () => {
   it("renders the live Alerts tab with device owner and push controls", () => {
     const client = seedClient(baseFamily("America/Chicago"));
 
-    render(<SettingsSheet open onOpenChange={noop} />, {
+    render(<SettingsPage onClose={noop} />, {
       queryClient: client,
     });
     showTab("Alerts");
@@ -327,7 +314,7 @@ describe("Settings — appearance", () => {
 
   it("offers the three built-in looks as a radio group with Default selected", () => {
     const client = seedClient(baseFamily("America/Chicago"));
-    render(<SettingsSheet open onOpenChange={noop} />, {
+    render(<SettingsPage onClose={noop} />, {
       queryClient: client,
     });
     showTab("This screen");
@@ -351,10 +338,9 @@ describe("Settings — appearance", () => {
 
   it("a sun switch reveals a daytime look and a night-time look", async () => {
     const client = seedClient(baseFamily("America/Chicago"));
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
     showTab("This screen");
 
     const sunSwitch = screen.getByRole("switch", {
@@ -397,7 +383,7 @@ describe("Settings — appearance", () => {
       latitude: 32.7157,
       longitude: -117.1647,
     });
-    const { unmount } = render(<SettingsSheet open onOpenChange={noop} />, {
+    const { unmount } = render(<SettingsPage onClose={noop} />, {
       queryClient: located,
     });
     showTab("This screen");
@@ -405,7 +391,7 @@ describe("Settings — appearance", () => {
     unmount();
 
     const unlocated = seedClient(baseFamily("America/Chicago"));
-    render(<SettingsSheet open onOpenChange={noop} />, {
+    render(<SettingsPage onClose={noop} />, {
       queryClient: unlocated,
     });
     showTab("This screen");
@@ -414,10 +400,9 @@ describe("Settings — appearance", () => {
 
   it("choosing Midnight stores the selection on this device", async () => {
     const client = seedClient(baseFamily("America/Chicago"));
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
     showTab("This screen");
 
     await user.click(screen.getByRole("radio", { name: "Midnight" }));
@@ -501,34 +486,26 @@ function setViewportWidth(width: number) {
 }
 
 describe("Settings — breakpoints", () => {
-  it("renders the full-height mobile sheet below the 768px md breakpoint", () => {
-    setViewportWidth(767);
-    const client = seedClient(baseFamily("America/Chicago"));
+  it.each([767, 769])(
+    "lists its sections and offers Back at %ipx, with no sheet chrome",
+    (width) => {
+      setViewportWidth(width);
+      const client = seedClient(baseFamily("America/Chicago"));
 
-    render(<SettingsSheet open onOpenChange={noop} />, {
-      queryClient: client,
-    });
+      render(<SettingsPage onClose={noop} />, {
+        queryClient: client,
+      });
 
-    expect(
-      screen.getByRole("dialog", { name: "Settings" }),
-    ).toBeInTheDocument();
-    // The mobile sheet supplies the Cancel chrome.
-    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
-  });
-
-  it("renders the centered dialog above the 768px app mobile breakpoint", () => {
-    setViewportWidth(769);
-    const client = seedClient(baseFamily("America/Chicago"));
-
-    render(<SettingsSheet open onOpenChange={noop} />, {
-      queryClient: client,
-    });
-
-    expect(
-      screen.getByRole("dialog", { name: "Settings" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
-  });
+      expect(
+        screen.getByRole("region", { name: "Settings" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("tablist", { name: "Settings sections" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    },
+  );
 });
 
 // ============================================================================
@@ -541,7 +518,7 @@ describe("Settings — Haptics section", () => {
   it("is absent when navigator.vibrate is unsupported", () => {
     setVibrate(false);
     const client = seedClient(baseFamily("America/Chicago"));
-    render(<SettingsSheet open onOpenChange={noop} />, {
+    render(<SettingsPage onClose={noop} />, {
       queryClient: client,
     });
     showTab("This screen");
@@ -551,10 +528,9 @@ describe("Settings — Haptics section", () => {
   it("shows the master switch and reveals sub-switches when enabled", async () => {
     setVibrate(true);
     const client = seedClient(baseFamily("America/Chicago"));
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
     showTab("This screen");
     expect(
       screen.getByRole("heading", { name: /haptics/i }),
@@ -595,10 +571,9 @@ describe("Settings — weather location", () => {
       weatherLocation: "Tustin, California",
     });
 
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
     showTab("Weather");
 
     const input = screen.getByLabelText(/weather location/i);
@@ -630,10 +605,9 @@ describe("Settings — weather location", () => {
     );
     const client = seedClient(baseFamily("America/Los_Angeles"));
 
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
     showTab("Weather");
 
     await user.type(screen.getByLabelText(/weather location/i), "nowhere");
@@ -680,10 +654,9 @@ describe("Settings — theme packs", () => {
   it("lists imported packs beside the built-in looks and applies one when chosen", async () => {
     seedMockThemePacks([PADRES_PACK]);
     const client = seedClient(baseFamily("America/Chicago"));
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
     showTab("This screen");
 
     const padres = await screen.findByRole("radio", { name: "Padres" });
@@ -704,10 +677,9 @@ describe("Settings — theme packs", () => {
 
   it("imports a pack from a file and shows it", async () => {
     const client = seedClient(baseFamily("America/Chicago"));
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
     showTab("This screen");
 
     const file = new File(
@@ -727,10 +699,9 @@ describe("Settings — theme packs", () => {
 
   it("explains a rejected file instead of failing silently", async () => {
     const client = seedClient(baseFamily("America/Chicago"));
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
     showTab("This screen");
 
     const file = new File(["{not json"], "broken.json", {
@@ -769,10 +740,9 @@ describe("Settings — theme packs", () => {
       clicks.push(this.download);
     };
     try {
-      const { user } = renderWithUser(
-        <SettingsSheet open onOpenChange={noop} />,
-        { queryClient: client },
-      );
+      const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+        queryClient: client,
+      });
       showTab("This screen");
       await screen.findByRole("radio", { name: "Padres" });
 
@@ -804,20 +774,19 @@ describe("Settings — theme packs", () => {
 describe("Settings — unsaved changes", () => {
   it("warns before closing with an unsaved weather location", async () => {
     const client = seedClient(baseFamily("America/Chicago"));
-    const onOpenChange = vi.fn();
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={onOpenChange} />,
-      { queryClient: client },
-    );
+    const onClose = vi.fn();
+    const { user } = renderWithUser(<SettingsPage onClose={onClose} />, {
+      queryClient: client,
+    });
     showTab("Weather");
 
     await user.type(screen.getByLabelText("Weather location"), "San Diego");
-    await user.click(screen.getAllByRole("button", { name: "Close" })[0]);
+    await user.click(screen.getByRole("button", { name: "Back" }));
 
     expect(
       await screen.findByRole("dialog", { name: "Discard unsaved changes?" }),
     ).toBeInTheDocument();
-    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
@@ -825,10 +794,9 @@ describe("Settings — screensaver", () => {
   it("chooses when this device starts the screensaver, and can show it now", async () => {
     const { useScreensaverStore } = await import("@/stores");
     const client = seedClient(baseFamily("America/Chicago"));
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
     showTab("This screen");
 
     const select = screen.getByLabelText("Start the screensaver after");
@@ -846,10 +814,9 @@ describe("Settings — screensaver", () => {
       night: { enabled: false, from: "22:00", to: "06:30" },
     });
     const client = seedClient(baseFamily("America/Chicago"));
-    const { user } = renderWithUser(
-      <SettingsSheet open onOpenChange={noop} />,
-      { queryClient: client },
-    );
+    const { user } = renderWithUser(<SettingsPage onClose={noop} />, {
+      queryClient: client,
+    });
     showTab("This screen");
 
     expect(screen.queryByLabelText("Dark from")).not.toBeInTheDocument();
