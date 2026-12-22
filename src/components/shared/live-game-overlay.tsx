@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores";
 import { useScreensaverStore } from "@/stores/screensaver-store";
 import { useSportsStore } from "@/stores/sports-store";
+import { LogoImage } from "./logo-image";
 
 /** About a third of the wall's height: more games fold into "+N more". */
 const MAX_CARDS = 3;
@@ -50,16 +51,7 @@ function cardName(game: SportsGame, shown: boolean): string {
 function SideRow({ side, shown }: { side: GameSideInfo; shown: boolean }) {
   return (
     <div className="flex items-center gap-2">
-      {side.logoUrl ? (
-        <img
-          src={side.logoUrl}
-          alt=""
-          draggable={false}
-          className="h-6 w-6 shrink-0 object-contain"
-        />
-      ) : (
-        <span aria-hidden="true" className="h-6 w-6 shrink-0" />
-      )}
+      <LogoImage url={side.logoUrl} className="h-6 w-6" keepSpace />
       <span className="flex-1 truncate font-semibold">{label(side)}</span>
       {shown && (
         <span className="text-xl font-bold tabular-nums">

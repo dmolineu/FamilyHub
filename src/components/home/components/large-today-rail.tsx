@@ -35,7 +35,7 @@ function EventRow({
       <span className="w-20 shrink-0 text-sm font-medium text-foreground/60">
         {time}
       </span>
-      <span className="min-w-0 flex-1 truncate text-lg font-semibold leading-7 text-foreground">
+      <span className="min-w-0 flex-1 line-clamp-2 break-words text-lg font-semibold leading-7 text-foreground">
         {event.title}
       </span>
       {member && (

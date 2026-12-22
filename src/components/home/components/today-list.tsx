@@ -88,13 +88,13 @@ export const TodayList = memo(function TodayList({
               </div>
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-start gap-2">
                   {!event.isAllDay && (
                     <span className="shrink-0 text-[15px] leading-5 text-foreground/65">
                       {formatEventTimeForDisplay(event.startTime)}
                     </span>
                   )}
-                  <span className="truncate text-[17px] leading-6 font-semibold text-foreground">
+                  <span className="min-w-0 line-clamp-2 break-words text-[17px] leading-6 font-semibold text-foreground">
                     {event.title}
                   </span>
                   {/* Opacity alone conveys nothing to assistive tech or to anyone

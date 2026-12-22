@@ -71,4 +71,21 @@ describe("LargeTodayRail", () => {
     await user.click(screen.getByRole("button", { name: /dentist/i }));
     expect(onSelect).toHaveBeenCalledWith(dentist);
   });
+
+  it("wraps a long title onto a second line instead of cutting it off", () => {
+    render(
+      <LargeTodayRail
+        currentDate={new Date(2026, 6, 5)}
+        todayItems={[event("a", "Community Heroes Breakfast at school")]}
+        tomorrowItems={[]}
+        isTomorrow={false}
+        members={members}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    const title = screen.getByText("Community Heroes Breakfast at school");
+    expect(title).not.toHaveClass("truncate");
+    expect(title).toHaveClass("line-clamp-2");
+  });
 });

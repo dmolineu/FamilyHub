@@ -10,6 +10,7 @@ import {
   useUpdateFollowedTeam,
 } from "@/api";
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
+import { LogoImage } from "@/components/shared/logo-image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,15 +37,7 @@ function TeamLogo({
   url: string | null;
   className?: string;
 }) {
-  if (!url) return null;
-  return (
-    <img
-      src={url}
-      alt=""
-      draggable={false}
-      className={cn("h-8 w-8 shrink-0 object-contain", className)}
-    />
-  );
+  return <LogoImage url={url} className={cn("h-8 w-8", className)} />;
 }
 
 /** One followed team: its fans, colour and switches. */

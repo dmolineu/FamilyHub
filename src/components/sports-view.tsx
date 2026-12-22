@@ -9,6 +9,7 @@ import {
 import { MemberAvatar } from "@/components/calendar/components/member-avatar";
 import { ParentLock } from "@/components/settings/parent-lock";
 import { TeamsSection } from "@/components/settings/teams-section";
+import { LogoImage } from "@/components/shared/logo-image";
 import { LiveGameDetails } from "@/components/sports/live-game-details";
 import { Button } from "@/components/ui/button";
 import { ResponsiveFormDialog } from "@/components/ui/responsive-form-dialog";
@@ -61,15 +62,7 @@ function useScoreShown(): (game: SportsGame) => boolean {
 }
 
 function TeamLogo({ team, size }: { team: FollowedTeam; size: string }) {
-  if (!team.logoUrl) return null;
-  return (
-    <img
-      src={team.logoUrl}
-      alt=""
-      draggable={false}
-      className={cn("shrink-0 object-contain", size)}
-    />
-  );
+  return <LogoImage url={team.logoUrl} className={size} />;
 }
 
 /** "Score hidden": tapping reveals it on this device, as on the calendar. */
