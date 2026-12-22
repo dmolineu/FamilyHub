@@ -306,7 +306,7 @@ export function WeeklyCalendar({
                       title={event.title}
                       aria-label={`${event.title} - All day event`}
                       className={cn(
-                        "text-[10px] font-medium px-2 py-1 min-h-[28px] rounded-md text-white truncate w-full text-left transition-all hover:brightness-110",
+                        "text-[10px] font-medium px-2 py-1 min-h-[28px] rounded-md text-white truncate w-full text-left transition hover:brightness-110",
                         colors?.bg || "bg-muted",
                       )}
                     >

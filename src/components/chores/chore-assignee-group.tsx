@@ -250,7 +250,7 @@ export function ChoreAssigneeGroup({
           className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
         >
           <div
-            className={cn("h-full rounded-full transition-all", barColor)}
+            className={cn("h-full rounded-full transition-[width]", barColor)}
             style={{ width: `${progressPercent}%` }}
           />
         </div>

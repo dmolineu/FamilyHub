@@ -58,7 +58,7 @@ export function FamilyFilterPills() {
       <button
         onClick={handleToggleAll}
         className={cn(
-          "flex min-h-11 min-w-11 items-center justify-center px-2.5 py-1 rounded-full text-xs font-medium transition-all border",
+          "flex min-h-11 min-w-11 items-center justify-center px-2.5 py-1 rounded-full text-xs font-medium transition border",
           allSelected
             ? "bg-foreground text-background border-foreground"
             : noneSelected
@@ -72,7 +72,7 @@ export function FamilyFilterPills() {
       <button
         onClick={toggleAllDayEvents}
         className={cn(
-          "flex min-h-11 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all border",
+          "flex min-h-11 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition border",
           filter.showAllDayEvents
             ? "bg-primary/10 text-primary border-primary/30"
             : "bg-muted/50 text-muted-foreground border-border hover:bg-muted",
@@ -89,7 +89,7 @@ export function FamilyFilterPills() {
         aria-label="Meals"
         onClick={() => setShowMeals(!showMeals)}
         className={cn(
-          "flex min-h-11 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all border",
+          "flex min-h-11 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition border",
           showMeals
             ? "bg-primary/10 text-primary border-primary/30"
             : "bg-muted/50 text-muted-foreground border-border hover:bg-muted",
@@ -107,7 +107,7 @@ export function FamilyFilterPills() {
           aria-label="Sports"
           onClick={() => setHideSports(!hideSports)}
           className={cn(
-            "flex min-h-11 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all border",
+            "flex min-h-11 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition border",
             !hideSports
               ? "bg-primary/10 text-primary border-primary/30"
               : "bg-muted/50 text-muted-foreground border-border hover:bg-muted",
@@ -130,7 +130,7 @@ export function FamilyFilterPills() {
             key={member.id}
             onClick={() => toggleMember(member.id)}
             className={cn(
-              "flex min-h-11 items-center gap-1.5 px-2 py-1 rounded-full text-xs font-medium transition-all",
+              "flex min-h-11 items-center gap-1.5 px-2 py-1 rounded-full text-xs font-medium transition",
               isSelected
                 ? `${colors?.bg} text-white shadow-sm`
                 : "bg-muted text-muted-foreground hover:bg-muted/80 opacity-50",

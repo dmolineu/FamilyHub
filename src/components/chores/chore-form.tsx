@@ -306,7 +306,7 @@ export function ChoreForm({
                     aria-pressed={pressed}
                     onClick={() => toggleDay(day.value)}
                     className={cn(
-                      "flex h-11 w-11 items-center justify-center rounded-full text-sm font-semibold transition-all",
+                      "flex h-11 w-11 items-center justify-center rounded-full text-sm font-semibold transition",
                       pressed
                         ? "bg-primary text-primary-foreground"
                         : "bg-muted text-muted-foreground hover:opacity-80",
@@ -357,7 +357,7 @@ export function ChoreForm({
                   })
                 }
                 className={cn(
-                  "flex h-11 w-11 items-center justify-center rounded-full text-xl transition-all",
+                  "flex h-11 w-11 items-center justify-center rounded-full text-xl transition",
                   pressed ? "bg-primary/20 ring-2 ring-primary" : "bg-muted",
                 )}
               >

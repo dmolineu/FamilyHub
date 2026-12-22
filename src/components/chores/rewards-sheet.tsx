@@ -421,7 +421,7 @@ export function RewardsContent({
                     aria-label={`${available} of ${reward.points} points toward ${reward.title}`}
                   >
                     <div
-                      className="h-full rounded-full bg-primary/70 transition-all"
+                      className="h-full rounded-full bg-primary/70 transition-[width]"
                       style={{ width: `${pct}%` }}
                     />
                   </div>

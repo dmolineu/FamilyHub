@@ -23,7 +23,7 @@ export function ListCard({ list, onOpen }: ListCardProps) {
       onClick={onOpen}
       onPointerDown={pressable.onPointerDown}
       className={cn(
-        "min-h-32 rounded-lg border border-border bg-card p-4 text-left shadow-sm transition-all hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "min-h-32 rounded-lg border border-border bg-card p-4 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         pressable.className,
       )}
     >

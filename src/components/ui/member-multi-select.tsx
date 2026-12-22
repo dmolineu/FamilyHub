@@ -14,7 +14,7 @@ interface MemberMultiSelectProps {
 }
 
 const CHIP_CLASS =
-  "flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-all";
+  "flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition";
 
 /**
  * Toggleable member chips plus an "anyone" chip. Clicking a member adds or removes

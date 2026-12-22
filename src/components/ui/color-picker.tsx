@@ -57,7 +57,7 @@ export function ColorPicker({
               disabled={isUsed}
               aria-pressed={isSelected}
               className={cn(
-                "w-11 h-11 rounded-full flex items-center justify-center transition-all",
+                "w-11 h-11 rounded-full flex items-center justify-center transition",
                 colors.bg,
                 isSelected && "ring-2 ring-offset-2 ring-foreground",
                 isUsed && "opacity-30 cursor-not-allowed",
@@ -77,7 +77,7 @@ export function ColorPicker({
           aria-expanded={choosing}
           aria-controls={choosing ? chooserId : undefined}
           className={cn(
-            "w-11 h-11 rounded-full flex items-center justify-center transition-all",
+            "w-11 h-11 rounded-full flex items-center justify-center transition",
             custom ? "ring-2 ring-offset-2 ring-foreground" : "hover:scale-110",
           )}
           style={{ backgroundImage: WHEEL }}

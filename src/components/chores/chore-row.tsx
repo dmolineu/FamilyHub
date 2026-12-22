@@ -260,7 +260,7 @@ export function ChoreRow({
                   type="button"
                   onClick={() => claimFor(member.id)}
                   className={cn(
-                    "flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-all hover:opacity-80",
+                    "flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition hover:opacity-80",
                     colors?.light,
                     colors?.text,
                   )}

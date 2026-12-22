@@ -33,7 +33,7 @@ export function CalendarNavigation({
         onClick={onToday}
         disabled={isViewingToday}
         className={cn(
-          "flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-all",
+          "flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition",
           isViewingToday
             ? "bg-primary/10 text-primary cursor-default"
             : "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm",

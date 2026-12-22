@@ -35,7 +35,7 @@ function MemberSelector({
             type="button"
             onClick={() => onChange(member.id)}
             className={cn(
-              "flex items-center gap-2 px-3 py-2 rounded-full text-sm font-medium transition-all",
+              "flex items-center gap-2 px-3 py-2 rounded-full text-sm font-medium transition",
               isSelected
                 ? `${colors?.bg} text-white`
                 : `${colors?.light} ${colors?.text} hover:opacity-80`,

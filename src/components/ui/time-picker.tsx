@@ -262,7 +262,7 @@ function WheelColumn<T extends string | number>({
               type="button"
               onClick={() => handleItemClick(actualIndex)}
               className={cn(
-                "flex w-full items-center justify-center transition-all duration-150",
+                "flex w-full items-center justify-center transition-[color,font-size] duration-150",
                 isSelected
                   ? "text-xl font-bold text-primary"
                   : "text-base text-muted-foreground/70",

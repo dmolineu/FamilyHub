@@ -320,6 +320,18 @@
   border-radius: 20px;
 }
 
+/*
+ * No backdrop blur on the wall. A blur redraws everything under it on every frame,
+ * and the Pi 5's graphics chip at 2560x1440 has no time to spare: a frame that runs
+ * a little long halves the frame rate (wall-performance-rule.test.ts). The top and
+ * bottom bars are 85-95% solid anyway; dialogs keep their dimmed backdrop, unblurred.
+ * Outside any @layer, so it beats Tailwind's utilities. Phones and tablets keep it.
+ */
+:root[data-display="wall"] [class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none; /* last: the minifier keeps only the last of the pair */
+}
+
 
 /* A game is open (game-player.tsx): nothing under it needs drawing. Hidden rather than
    display:none, so the app keeps its layout and sizes for when the game closes. The

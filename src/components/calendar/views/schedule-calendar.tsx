@@ -168,7 +168,7 @@ function ScheduleCalendarCompact({
                       }}
                       className={cn(
                         "flex min-h-14 w-full cursor-pointer items-center rounded-xl p-3 text-left",
-                        "transition-all hover:shadow-md hover:scale-[1.005]",
+                        "transition hover:shadow-md hover:scale-[1.005]",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
                         "border-l-4 ring-1 ring-inset ring-black/5",
                         // `border-muted-foreground` is a border utility, so the
@@ -449,7 +449,7 @@ function ScheduleCalendarLarge({
                       }}
                       className={cn(
                         "flex min-h-14 w-full cursor-pointer items-center gap-4 rounded-xl border-l-4 p-3 text-left",
-                        "ring-1 ring-inset ring-black/5 transition-all hover:scale-[1.005] hover:shadow-md motion-reduce:transition-none motion-reduce:hover:scale-100",
+                        "ring-1 ring-inset ring-black/5 transition hover:scale-[1.005] hover:shadow-md motion-reduce:transition-none motion-reduce:hover:scale-100",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
                         member ? memberColor(member.color).light : "bg-muted",
                       )}

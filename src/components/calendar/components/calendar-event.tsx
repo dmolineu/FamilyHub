@@ -103,7 +103,7 @@ export function CalendarEventCard({
       <button
         onClick={onClick}
         className={cn(
-          "h-full w-full text-left rounded-xl p-4 transition-all hover:scale-[1.01] hover:shadow-md",
+          "h-full w-full text-left rounded-xl p-4 transition hover:scale-[1.01] hover:shadow-md",
           colors?.light || "bg-gray-100",
         )}
       >
@@ -150,7 +150,7 @@ export function CalendarEventCard({
       <button
         onClick={onClick}
         className={cn(
-          "@container block h-full w-full text-left rounded-lg px-2 transition-all hover:scale-[1.01] hover:shadow-md",
+          "@container block h-full w-full text-left rounded-lg px-2 transition hover:scale-[1.01] hover:shadow-md",
           colors?.light || "bg-gray-100",
         )}
       >
@@ -187,7 +187,7 @@ export function CalendarEventCard({
       <button
         onClick={onClick}
         className={cn(
-          "h-full w-full text-left rounded-xl p-2 transition-all hover:scale-[1.01] hover:shadow-md",
+          "h-full w-full text-left rounded-xl p-2 transition hover:scale-[1.01] hover:shadow-md",
           colors?.light || "bg-gray-100",
         )}
       >
@@ -223,7 +223,7 @@ export function CalendarEventCard({
     <button
       onClick={onClick}
       className={cn(
-        "h-full w-full text-left rounded-xl p-3 transition-all hover:scale-[1.02] hover:shadow-md",
+        "h-full w-full text-left rounded-xl p-3 transition hover:scale-[1.02] hover:shadow-md",
         colors?.light || "bg-gray-100",
       )}
     >

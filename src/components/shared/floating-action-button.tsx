@@ -32,7 +32,7 @@ export function FloatingActionButton({
     <Button
       onClick={onClick}
       disabled={disabled}
-      className="fixed right-8 z-40 w-14 h-14 rounded-full bg-primary hover:bg-primary/90 shadow-lg hover:shadow-xl transition-all"
+      className="fixed right-8 z-40 w-14 h-14 rounded-full bg-primary hover:bg-primary/90 shadow-lg hover:shadow-xl transition"
       style={{
         bottom: isMobile
           ? MOBILE_FAB_BOTTOM_OFFSET
