@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Button } from "@/components/ui/button";
 import { useUnsavedChangesGuard } from "@/components/ui/unsaved-changes-dialog";
+import { useIsMobile } from "@/hooks";
 import { cn } from "@/lib/utils";
 import { type ModuleType, useAppStore } from "@/stores";
 import { BackupTab } from "./backup-tab";
@@ -93,6 +94,7 @@ export function SettingsPage({ initialTab, onClose }: SettingsPageProps) {
   };
 
   // Where a guarded leave was going: Back (onClose) or another page.
+  const isMobile = useIsMobile();
   const leavingTo = useRef<{ module: ModuleType | null } | null>(null);
   const leave = useCallback(() => {
     const target = leavingTo.current;
@@ -155,7 +157,8 @@ export function SettingsPage({ initialTab, onClose }: SettingsPageProps) {
       aria-label="Settings"
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
     >
-      {/* The app header already names the page; this row only holds the way out. */}
+      {/* A phone's app header names the page; the large-screen header shows
+        the family name instead, so the page names itself there. */}
       <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2 sm:px-6">
         <Button
           type="button"
@@ -169,6 +172,11 @@ export function SettingsPage({ initialTab, onClose }: SettingsPageProps) {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back
         </Button>
+        {!isMobile && (
+          <h2 className="text-lg leading-7 font-semibold text-foreground">
+            Settings
+          </h2>
+        )}
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">

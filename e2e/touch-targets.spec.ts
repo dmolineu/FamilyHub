@@ -157,12 +157,19 @@ test.describe("touch targets meet the 44px minimum", () => {
         /^Mark /,
         /^Archive /,
         "Add recurring chore",
-        // ChoreScopeSwitcher is isMobile-gated (chores-view.tsx:144), so its
-        // Day/Week/Month pills exist below 769px only — at 900px the board
-        // renders scope columns instead. Asserting them at both widths would
-        // fail on a control that legitimately is not there.
-        ...(width < 769 ? ["Day", "Week", "Month"] : []),
       ]);
+      // A phone shows one person's column at a time, chosen by tabs.
+      if (width < 769) {
+        const tabs = page
+          .getByRole("tablist", { name: "Whose chores" })
+          .getByRole("tab");
+        await expect(tabs.first()).toBeVisible();
+        for (const box of await tabs.evaluateAll((els) =>
+          els.map((el) => el.getBoundingClientRect().height),
+        )) {
+          expect(box).toBeGreaterThanOrEqual(44);
+        }
+      }
     });
 
     test(`lists at ${width}px`, async ({ page, request }) => {

@@ -124,13 +124,14 @@ test.describe("Mobile settings bottom sheets", () => {
     await expect(question).toBeVisible();
     await safeClick(question.getByRole("button", { name: "Keep editing" }));
     await expect(question).toHaveCount(0);
-    // Back in the sheet with the draft intact, ready to save.
+    // Back on the page with the draft intact, ready to save.
     await expect(settings).toBeVisible();
     await expect(settings.getByPlaceholder("Enter family name")).toHaveValue(
       "Renamed Family",
     );
 
-    await page.keyboard.press("Escape");
+    // Settings is a page now, not a sheet: Back is the way out.
+    await safeClick(settings.getByRole("button", { name: "Back" }));
     await expect(question).toBeVisible();
     await safeClick(question.getByRole("button", { name: "Discard changes" }));
     await expect(settings).toHaveCount(0);

@@ -55,6 +55,14 @@ describe("SettingsPage", () => {
     );
   });
 
+  it("names itself on a large screen, where the app header shows the family name", () => {
+    render(<SettingsPage onClose={noop} />);
+
+    expect(
+      screen.getByRole("heading", { name: "Settings", level: 2 }),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     [
       "Family",

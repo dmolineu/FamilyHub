@@ -101,7 +101,9 @@ test.describe("Chore approvals", () => {
     await expect(approvals.getByText("All caught up.")).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await expect(strip).toContainText("5 points");
+    await expect(
+      page.getByRole("button", { name: "Maya has 5 points. Open rewards" }),
+    ).toBeVisible();
     await expect(row).not.toContainText("Waiting for a parent");
     await expect(page.getByRole("button", { name: /to approve$/ })).toHaveCount(
       0,
