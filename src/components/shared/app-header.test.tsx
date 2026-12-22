@@ -227,7 +227,7 @@ describe("AppHeader (desktop)", () => {
   });
 
   it("shows the date without the year, to save space (user, 2026-12-21)", () => {
-    useAppStore.setState({ currentDate: new Date(2026, 11, 21) });
+    useCalendarStore.setState({ currentDate: new Date(2026, 11, 21) });
     render(<AppHeader />);
     expect(screen.getByText("December 21")).toBeInTheDocument();
     expect(screen.queryByText("December 21, 2026")).not.toBeInTheDocument();
