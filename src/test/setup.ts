@@ -78,6 +78,7 @@ import {
 } from "@/stores/haptics-store";
 import { useParentGraceStore } from "@/stores/parent-grace-store";
 import { THEME_STORAGE_KEY, useThemeStore } from "@/stores/theme-store";
+import { TRIVIA_STORAGE_KEY, useTriviaStore } from "@/stores/trivia-store";
 import { useTrustedPhoneStore } from "@/stores/trusted-phone-store";
 import { resetTestQueryClient } from "@/test/test-utils";
 
@@ -149,6 +150,9 @@ function resetAllStores(): void {
   // Reset the games' per-device mute
   useGameSoundStore.setState({ muted: false });
   localStorage.removeItem(GAME_SOUND_STORAGE_KEY);
+  // Reset what Trivia Trio remembers
+  useTriviaStore.setState({ choices: {}, seen: [] });
+  localStorage.removeItem(TRIVIA_STORAGE_KEY);
   // Reset the per-device look and whatever it painted on <html>
   useThemeStore.setState({
     mode: "single",

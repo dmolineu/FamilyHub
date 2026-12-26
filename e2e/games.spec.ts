@@ -176,6 +176,15 @@ test.describe("Games", () => {
       target: (player: Locator) => Locator;
     }> = [
       {
+        name: "Trivia Trio",
+        enter: "Start",
+        target: (player) =>
+          player
+            .getByRole("group", { name: "Answers" })
+            .getByRole("button")
+            .last(),
+      },
+      {
         name: "Memory Match",
         target: (player) => player.getByRole("button", { name: /^Card 16,/ }),
       },

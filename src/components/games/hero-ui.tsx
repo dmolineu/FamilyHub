@@ -11,14 +11,17 @@ export function HeroPortrait({
   size = "md",
 }: {
   hero: KidHero;
-  size?: "sm" | "md" | "lg";
+  /** `fill`: as big as the box it is put in. */
+  size?: "sm" | "md" | "lg" | "fill";
 }) {
   const box =
     size === "sm"
       ? "h-7 w-7 lg:h-9 lg:w-9"
       : size === "lg"
         ? "h-24 w-24"
-        : "h-12 w-12";
+        : size === "fill"
+          ? "h-full w-full"
+          : "h-12 w-12";
   return (
     <span
       aria-hidden="true"

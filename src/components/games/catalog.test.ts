@@ -25,9 +25,18 @@ describe("HUB_GAMES order", () => {
     }
   });
 
+  it("has the family quiz next, with no place on the leaderboard", () => {
+    // Everybody's stars are shown at the end; one score can't stand for three players.
+    expect(HUB_GAMES[6]).toMatchObject({
+      id: "trivia-trio",
+      scored: false,
+      hasSound: true,
+    });
+  });
+
   it("still lists every game exactly once", () => {
     const ids = HUB_GAMES.map((g) => g.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(15);
+    expect(ids).toHaveLength(16);
   });
 });

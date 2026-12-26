@@ -41,6 +41,9 @@ const RainbowBridgeGame = lazy(() =>
     default: m.RainbowBridgeGame,
   })),
 );
+const TriviaGame = lazy(() =>
+  import("./trivia-game").then((m) => ({ default: m.TriviaGame })),
+);
 
 /** What the player hands every game. */
 export interface HubGameProps {
@@ -121,6 +124,15 @@ export const HUB_GAMES: readonly HubGame[] = [
     emoji: "🌻",
     component: GardenGrowGame,
     scored: true,
+    hasSound: true,
+  },
+  {
+    id: "trivia-trio",
+    name: "Trivia Trio",
+    blurb: "Take turns: questions made for each of you",
+    emoji: "🧠",
+    component: TriviaGame,
+    scored: false,
     hasSound: true,
   },
   {
